@@ -36,6 +36,9 @@ export interface NationRow {
   last_flag_change_at: number | null;
   starter_template_id: number | null;
   created_at: number;
+  government: string;
+  religion: string;
+  at_war_since: number | null;
 }
 
 /** raw row shape of `nation_economy` (snake_case, as stored in D1) */
@@ -154,9 +157,13 @@ export async function ensureNationExt(db: Db, nationId: number) {
     fuel_level: number;
     ammo_level: number;
     equipment_health: number;
+    satisfaction: number;
+    stability: number;
+    last_disaster_at: number | null;
+    last_disaster_type: string | null;
   }>(
     sql`SELECT nation_id, police, border_level, infra_level, education_level, housing_level, hospital_level,
-               fuel_level, ammo_level, equipment_health
+               fuel_level, ammo_level, equipment_health, satisfaction, stability, last_disaster_at, last_disaster_type
           FROM nation_state_ext WHERE nation_id = ${nationId}`,
   );
 }

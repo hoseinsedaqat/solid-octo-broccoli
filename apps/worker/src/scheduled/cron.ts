@@ -7,6 +7,10 @@ import { expireProposal, finalizeWar, listDueWars, listExpiredProposals, listOve
 import { expireRequests } from '../services/diplomacyService';
 import { purgeExpiredSessions } from '../services/authService';
 import { isCronPaused, markJob, record, snapshotQuota, flushQuota } from '../services/quotaService';
+import { autoResolveDueStrikes } from '../services/strikeService';
+import { autoDisasterJob } from '../services/disasterService';
+import { publishToChannel } from '../services/channelService';
+import { listRankings } from '../services/newsService';
 import type { Env } from '../types';
 
 export interface JobResult {
@@ -70,13 +74,15 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   // income is claim-based («دریافت درآمد» in بانک مرکزی) — no auto-credit cron
   await run('wars', () => warJob(db, settings, now));
   await run('war_expiry', () => warExpiryJob(db, settings, now));
+  await run('strikes', () => strikeJob(db, env, now));
   if (paused) {
     push({ job: 'ranking', processed: 0, ok: true, detail: 'skipped:quota-guard' });
     push({ job: 'diplomacy_expiry', processed: 0, ok: true, detail: 'skipped:quota-guard' });
     push({ job: 'housekeeping', processed: 0, ok: true, detail: 'skipped:quota-guard' });
   } else {
     await run('diplomacy_expiry', () => diplomacyExpiryJob(db, now));
-    await run('ranking', () => rankingJob(db, settings, now));
+    await run('ranking', () => rankingJob(db, settings, now, env));
+    await run('disasters', () => disasterJob(db, env, now));
     await run('housekeeping', () => housekeepingJob(db, now));
   }
 
@@ -116,12 +122,44 @@ async function diplomacyExpiryJob(db: Db, now: number): Promise<JobOutput> {
   return { processed: expired, detail: String(expired) };
 }
 
-async function rankingJob(db: Db, settings: SettingsBundle, now: number): Promise<JobOutput> {
+async function strikeJob(db: Db, env: Env, now: number): Promise<JobOutput> {
+  const done = await autoResolveDueStrikes(db, env, now, 12);
+  return { processed: done, detail: String(done) };
+}
+
+async function disasterJob(db: Db, env: Env, now: number): Promise<JobOutput> {
+  return autoDisasterJob(db, env, now);
+}
+
+/** گزارش روزانهٔ رتبه‌بندی در کانال رسمی (با فاصلهٔ حداقل ۲۰ ساعته) */
+async function maybePostRankings(db: Db, env: Env, settings: SettingsBundle, now: number): Promise<void> {
+  try {
+    const last = await db.first<{ last_success_at: number }>(sql`SELECT last_success_at FROM job_checkpoints WHERE job_key = 'ranking_post'`);
+    if (last?.last_success_at && now - Number(last.last_success_at) < 20 * 3600) return;
+    const rows = await listRankings(db, settings, { limit: 10 });
+    if (rows.length === 0) return;
+    const medals = ['🥇', '🥈', '🥉'];
+    const lines = [
+      '🏆 <b>رتبه‌بندی قدرت کشورهای جهان</b>',
+      '',
+      ...rows.map((r, i) => `${medals[i] ?? `#${i + 1}`} ${r.flag} <b>${r.name}</b> — امتیاز ${Math.round(r.score).toLocaleString('en-US')}`),
+      '',
+      'قدرت براساس نظامی، تجهیزات، اقتصاد، منابع و زیرساخت محاسبه می‌شود.',
+    ];
+    await publishToChannel(db, env, { kind: 'news', title: '🏆 رتبه‌بندی قدرت‌های جهان', body: lines.join('\n') });
+    await markJob(db, 'ranking_post', { rowsProcessed: rows.length, success: true });
+  } catch (err) {
+    console.error('[ranking_post] ارسال ناموفق بود:', err instanceof Error ? err.message : err);
+  }
+}
+
+async function rankingJob(db: Db, settings: SettingsBundle, now: number, env?: Env): Promise<JobOutput> {
   const last = await db.first<{ last_success_at: number }>(sql`SELECT last_success_at FROM job_checkpoints WHERE job_key = 'ranking'`);
   if (last?.last_success_at && now - Number(last.last_success_at) < 600) {
     return { processed: 0, detail: 'too-soon' };
   }
   const total = await recomputeRankings(db, settings);
+  if (env) await maybePostRankings(db, env, settings, now);
   // counts + snapshots in the same pass keeps the leaderboard and charts cheap
   await db.batch([
     sql`UPDATE nations SET
@@ -176,13 +214,19 @@ export async function triggerJobsManually(env: Env, db: Db, jobs: string[]): Pro
         await runOne(job, () => warExpiryJob(db, settings, now));
         break;
       case 'ranking':
-        await runOne(job, () => rankingJob(db, settings, now));
+        await runOne(job, () => rankingJob(db, settings, now, env));
         break;
       case 'diplomacy_expiry':
         await runOne(job, () => diplomacyExpiryJob(db, now));
         break;
       case 'housekeeping':
         await runOne(job, () => housekeepingJob(db, now));
+        break;
+      case 'strikes':
+        await runOne(job, () => strikeJob(db, env, now));
+        break;
+      case 'disasters':
+        await runOne(job, () => disasterJob(db, env, now));
         break;
       default:
         results.push({ job, processed: 0, ok: false, detail: 'unknown job' });

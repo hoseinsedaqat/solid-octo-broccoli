@@ -13,6 +13,7 @@ const PLAYER_NAV: { path: string; label: string; emoji: string }[] = [
   { path: '/app/build', label: 'ساخت‌وساز', emoji: '🏗️' },
   { path: '/app/ranking', label: 'رتبه‌', emoji: '🏆' },
   { path: '/app/bank', label: 'بانک', emoji: '🏦' },
+  { path: '/app/fx', label: 'بازار ارز', emoji: '💱' },
   { path: '/app/rewards', label: 'جوایز', emoji: '🎁' },
   { path: '/app/friends', label: 'دیپلماسی', emoji: '🕊️' },
   { path: '/app/statements', label: 'بیانیه', emoji: '📣' },

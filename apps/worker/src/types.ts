@@ -18,6 +18,10 @@ export interface Env {
   CRON_DISABLED?: string;
   /** سرعت تکمیل پروژه‌های ساخت (۰ = آنی؛ فقط برای توسعه/تست) */
   BUILD_SPEED?: string;
+  /** کانال رسمی انتشار اخبار و گزارش‌ها (مثلاً @Worldwar140) */
+  TELEGRAM_CHANNEL_ID?: string;
+  /** مهلت واکنش مدافع به حمله، به ثانیه (پیش‌فرض 1800) */
+  DEFENSE_REACTION_SECONDS?: string;
 }
 
 export interface SessionUser {

@@ -75,17 +75,24 @@ describe('bot attack wizard (آرایش حمله, step by step)', () => {
     await botCallback(world, TID_A, `atk:preview:${nationB}`);
     expect(sentTexts().some((t) => t.includes('پیش‌نمایش حمله'))).toBe(true);
 
-    // confirm → war proposed with the committed plan persisted
+    // confirm → missile/strike operation is launched and persisted
     world.sent.length = 0;
     await botCallback(world, TID_A, `war:go:${nationB}`);
-    expect(sentTexts().some((t) => t.includes('حمله آغاز شد'))).toBe(true);
+    expect(sentTexts().some((t) => t.includes('حمله موشکی انجام شد'))).toBe(true);
 
-    const war = await first<any>(world.db, `SELECT * FROM wars WHERE attacker_nation_id = ? AND defender_nation_id = ?`, nationA, nationB);
-    expect(war).toBeTruthy();
-    expect(JSON.parse(String(war!.attack_plan))).toEqual([{ templateId: fighterTpl, quantity: 25 }]);
+    const strike = await first<any>(world.db, `SELECT * FROM missile_strikes WHERE attacker_nation_id = ? AND defender_nation_id = ?`, nationA, nationB);
+    expect(strike).toBeTruthy();
+    expect(Number(strike!.missiles_fired)).toBe(25);
+    expect(String(strike!.status)).toBe('pending');
+    const committed = JSON.parse(String(strike!.equipment_json)) as { templateId: number; quantity: number }[];
+    expect(committed).toEqual([expect.objectContaining({ templateId: fighterTpl, quantity: 25 })]);
 
-    // the defender was notified with the red-alert push
-    const warnings = await all<any>(world.db, `SELECT * FROM notifications WHERE nation_id = ? AND kind = 'war_warning'`, nationB);
+    // الزامات: فقط واحدهای متعهد از انبار کسر می‌شوند
+    const left = await first<{ quantity: number }>(world.db, `SELECT quantity FROM nation_inventory WHERE nation_id = ? AND template_id = ?`, nationA, fighterTpl);
+    expect(Number(left!.quantity)).toBe(0);
+
+    // the defender was notified with the strike alert
+    const warnings = await all<any>(world.db, `SELECT * FROM notifications WHERE nation_id = ? AND title LIKE '%حمله موشکی%'`, nationB);
     expect(warnings).toHaveLength(1);
   });
 

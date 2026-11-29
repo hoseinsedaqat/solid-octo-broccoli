@@ -38,14 +38,27 @@ describe('bot onboarding (the real /start flow, offline)', () => {
     expect(inline.some((b) => Boolean(b.web_app) || Boolean(b.url))).toBe(true); // Mini App launcher
   });
 
-  it('country management installs the 18-category keypad; category taps open the in-bot shop card', async () => {
+  it('country management opens the in-chat management hub with inline sections', async () => {
     await onboardViaBot(world, 900_030, 'دشت کیپد', 'سارا', 2);
     world.sent.length = 0;
     await botText(world, 900_030, '🛡️ مدیریت کشور');
     const markups = world.sent
       .filter((s) => s.method === 'sendMessage')
       .map((s) => (s.payload.reply_markup ?? {}) as { keyboard?: { text: string }[][]; inline_keyboard?: { text: string }[][] });
-    // the country page itself, and the keypad entry message with all 18 purchase buttons
+    const inlineText = markups.flatMap((m) => (m.inline_keyboard ?? []).flat().map((b) => b.text));
+    for (const needle of ['اقتصاد', 'منابع', 'صنایع', 'ساخت', 'ارتش', 'انبار', 'جمعیت', 'امنیت']) {
+      expect(inlineText.some((t) => t.includes(needle))).toBe(true);
+    }
+  });
+
+  it('the purchase keypad installs from «🛒 خرید تجهیزات»; category taps open the in-bot shop card', async () => {
+    await onboardViaBot(world, 900_031, 'دشت کیپد دو', 'سارا2', 2);
+    world.sent.length = 0;
+    await botText(world, 900_031, '🛒 خرید تجهیزات');
+    const markups = world.sent
+      .filter((s) => s.method === 'sendMessage')
+      .map((s) => (s.payload.reply_markup ?? {}) as { keyboard?: { text: string }[][]; inline_keyboard?: { text: string }[][] });
+    // the marketplace page itself, and the keypad entry message with all 18 purchase buttons
     const keypad = markups.find((m) => (m.keyboard ?? []).flat().some((b) => b.text === 'خرید تانک'));
     expect(keypad).toBeTruthy();
     const keys = (keypad!.keyboard ?? []).flat().map((b) => b.text);
@@ -54,7 +67,7 @@ describe('bot onboarding (the real /start flow, offline)', () => {
     expect(sentTexts().some((t) => t.includes('خب، حالا چه کاری برای انجام بدم'))).toBe(true);
 
     world.sent.length = 0;
-    await botText(world, 900_030, 'خرید تانک');
+    await botText(world, 900_031, 'خرید تانک');
     const card = world.sent.find((s) => s.method === 'sendMessage');
     const inline = ((card?.payload.reply_markup ?? {}) as { inline_keyboard?: { text: string }[][] }).inline_keyboard ?? [];
     expect(inline.flat().some((b) => /Abrams|Leopard/.test(String(b.text)))).toBe(true);

@@ -89,6 +89,33 @@ async function inventoryHandler(c: any) {
   return c.json({ groups: out, totalCategories: groups.length });
 }
 
+playerRoutes.get('/currency', async (c) => {
+  const db = c.get('db');
+  const { listCurrencyRates, getHoldings } = await import('../../services/currencyService');
+  const rates = await listCurrencyRates(db);
+  const holdings = await getHoldings(db, c.get('nation').id);
+  return c.json({
+    treasury: c.get('nation').treasury,
+    rates: rates.map((r) => ({ ...r, owned: holdings.get(r.currency_key) ?? 0 })),
+  });
+});
+
+playerRoutes.post('/currency/buy', async (c) => {
+  const db = c.get('db');
+  const body = parse(z.object({ currencyKey: z.string().min(1).max(10), quantity: z.coerce.number().positive() }), await parseJson(c));
+  const { buyCurrency } = await import('../../services/currencyService');
+  const res = await buyCurrency(db, c.get('nation'), body.currencyKey, body.quantity, actorOf(c.get('user')));
+  return c.json(res);
+});
+
+playerRoutes.post('/currency/sell', async (c) => {
+  const db = c.get('db');
+  const body = parse(z.object({ currencyKey: z.string().min(1).max(10), quantity: z.coerce.number().positive() }), await parseJson(c));
+  const { sellCurrency } = await import('../../services/currencyService');
+  const res = await sellCurrency(db, c.get('nation'), body.currencyKey, body.quantity, actorOf(c.get('user')));
+  return c.json(res);
+});
+
 playerRoutes.get('/defense', async (c) => {
   const db = c.get('db');
   const settings = await settingsFor(c);

@@ -830,6 +830,18 @@ export async function finalizeWar(db: Db, warId: number, settings: SettingsBundl
   );
   await db.batch(stmts);
 
+  // رضایت مردم از نتیجهٔ جنگ اثر می‌گیرد: برد ↑، باخت ↓، تساوی بی‌تفاوت
+  const { adjustSatisfaction, adjustStability } = await import('./satisfactionService');
+  if (winnerSide === 'draw') {
+    await adjustSatisfaction(db, attacker.id, -2, 'تساوی در جنگ');
+    await adjustSatisfaction(db, defender.id, -2, 'تساوی در جنگ');
+  } else {
+    await adjustSatisfaction(db, winner.id, 12, 'پیروزی در جنگ');
+    await adjustSatisfaction(db, loser.id, -12, 'شکست در جنگ');
+    await adjustStability(db, loser.id, -8, 'شکست در جنگ');
+    await adjustStability(db, winner.id, 5, 'پیروزی در جنگ');
+  }
+
   const summaryLine = winnerSide === 'draw' ? 'نتیجه: تساوی' : `برنده: ${winner.name}`;
   await notify(db, { nationId: attacker.id, kind: 'war_end', title: '🏁 جنگ پایان یافت', body: summaryLine, data: { warId } });
   await notify(db, { nationId: defender.id, kind: 'war_end', title: '🏁 جنگ پایان یافت', body: summaryLine, data: { warId } });

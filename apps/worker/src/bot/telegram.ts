@@ -103,7 +103,7 @@ export class TelegramApi {
   }
 
   async sendMessage(
-    chatId: number,
+    chatId: number | string,
     text: string,
     opts: {
       inline?: KeyboardRow<InlineKeyboardButton>[];

@@ -5,6 +5,7 @@ export { ShopPage } from './Shop';
 export { WarRoomPage } from './War';
 export { RankingPage, FriendsPage, StatementsPage } from './Social';
 export { BankPage } from './Bank';
+export { FxPage } from './Fx';
 export { BuildingsPage } from './Buildings';
 export { IndustriesPage } from './Industries';
 export { ArsenalPage } from './Arsenal';

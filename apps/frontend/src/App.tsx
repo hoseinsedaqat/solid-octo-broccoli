@@ -50,6 +50,7 @@ const PLAYER_ROUTES: { pattern: string; Comp: Page }[] = [
   { pattern: '/app/security', Comp: player('SecurityPage') },
   { pattern: '/app/population', Comp: player('PopulationPage') },
   { pattern: '/app/bank', Comp: player('BankPage') },
+  { pattern: '/app/fx', Comp: player('FxPage') },
   { pattern: '/app/manage', Comp: player('ManagePage') },
   { pattern: '/app/soon', Comp: player('SoonPage') },
   { pattern: '/app/resources', Comp: player('ResourcesPage') },
