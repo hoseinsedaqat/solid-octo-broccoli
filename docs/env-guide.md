@@ -48,6 +48,13 @@
 ### `CRON_DISABLED`
 - هر مقدار غیرخالی = کران ۳۰ دقیقه‌ای خاموش (برای دیباگ). پروداکشن: خالی.
 
+### `TELEGRAM_CHANNEL_ID`
+- کانال رسمی انتشار اخبار و گزارش‌های جنگ (پیش‌فرض داخلی: `@Worldwar140`). به‌صورت **Var** تعریف کنید اگر کانال چیز دیگری است.
+- ⚠️ ربات باید در آن کانال **ادمین** باشد (پست‌کردن + embed preview). بدون آن، خبر فقط در فید بازی ذخیره می‌شود و به کانال نمی‌رسد.
+
+### `DEFENSE_REACTION_SECONDS`
+- مهلت واکنش مدافع به حملهٔ موشکی بر حسب ثانیه (پیش‌فرض داخلی: `1800` = ۳۰ دقیقه). به‌صورت **Var** تعریف کنید.
+
 ### D1 — binding و `database_id` (در `wrangler.jsonc`، نه env)
 - **از کجا:** `npx wrangler d1 create world-war-db` → خروجی `database_id` را در `apps/worker/wrangler.jsonc` جای `{{D1_DATABASE_ID}}` بگذارید؛ یا dashboard → Storage & Databases → **D1** → world-war-db → **View details** → `Database ID` (کپی).
 - بعد: `npm run db:migrate:remote && npm run db:seed:remote`

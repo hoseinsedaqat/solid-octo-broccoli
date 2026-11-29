@@ -99,7 +99,9 @@ npx wrangler deploy --config apps/worker/wrangler.jsonc
 
 ```bash
 npx wrangler d1 migrations apply DB --remote --config apps/worker/wrangler.jsonc
-#   ✅ 0001_init.sql … 0010_catalog_operations.sql
+#   ✅ 0001_init.sql … 0011_channel_operations.sql
+#   ⚠️ اگر قبلاً deploy داشتید، مایگریشن 0011 (دین/حکومت، رضایت/ثبات، بازار ارز،
+#      missile_strikes، disasters، war_declarations) با همین دستور روی ریموت اعمال می‌شود — بدون آن ربات روی صفحات جدید خطا می‌دهد.
 
 npx wrangler d1 execute DB --remote --file=apps/worker/seeds/seed.sql --config apps/worker/wrangler.jsonc
 #   🚣 بذر پایه (۴۰ آیتم، ۱۸ دسته، بسته اولیه)

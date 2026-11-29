@@ -130,6 +130,11 @@ export async function upgradePopulation(db: Db, nation: NationRow, kind: Populat
         ? sql`UPDATE nation_state_ext SET education_level = education_level + 1, updated_at = ${now} WHERE nation_id = ${nation.id} RETURNING hospital_level, education_level, housing_level`
         : sql`UPDATE nation_state_ext SET housing_level = housing_level + 1, updated_at = ${now} WHERE nation_id = ${nation.id} RETURNING hospital_level, education_level, housing_level`,
   );
+  // ارتقای زیرساخت‌های ملی (بهداشت/آموزش/مسکن) رضایت مردم را بالا می‌برد
+  const { adjustSatisfaction, adjustStability } = await import('./satisfactionService');
+  await adjustSatisfaction(db, nation.id, 4, `ارتقای ${KIND_LABEL[kind]}`);
+  if (kind === 'housing') await adjustStability(db, nation.id, 2, 'ارتقای رفاه مسکن');
+
   await audit(db, {
     actor: null,
     action: 'population.upgrade',

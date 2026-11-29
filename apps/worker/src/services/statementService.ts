@@ -1,5 +1,6 @@
 import { MAX_STATEMENT_CHARS, STATEMENT_STATUS_LABELS_FA, type StatementStatus } from '@ww/shared';
 import type { Db } from '../core/db';
+import type { Env } from '../types';
 import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
 import { nowSeconds, toIso, truncate } from '../core/format';
@@ -40,6 +41,7 @@ export async function createStatement(
   input: CreateStatementInput,
   settings: SettingsBundle,
   actor: { userId: number; telegramId: number },
+  env?: Env,
 ) {
   if (!settings.features.statementsEnabled) throw ApiError.disabled('بیانیه‌ها');
   if (nation.status === 'banned' || nation.status === 'frozen') throw ApiError.forbidden('امکان انتشار بیانیه برای این کشور وجود ندارد.');
@@ -63,6 +65,16 @@ export async function createStatement(
     sql`INSERT INTO announcements (kind, title, body, audience, nation_id, statement_id, is_active, created_at)
          VALUES ('statement', ${`${nation.flag} بیانیه رسمی ${nation.name}`}, ${truncate(text, 900)}, 'global', ${nation.id}, ${statementId}, ${status === 'published' ? 1 : 0}, ${at})`,
   );
+  if (status === 'published' && env) {
+    const { publishToChannel } = await import('./channelService');
+    await publishToChannel(db, env, {
+      kind: 'statement',
+      title: `📜 بیانیه رسمی ${nation.name}`,
+      body: `${nation.flag} <b>${escapeHtml(nation.name)}</b> — ${escapeHtml(nation.leader_name)}:\n\n${escapeHtml(truncate(text, 900))}`,
+      nationId: nation.id,
+      statementId,
+    }).catch((err) => console.error('[statement] channel publish failed', err));
+  }
   if (status === 'pending_review') {
     await db.run(
       sql`INSERT INTO notifications (nation_id, user_id, kind, title, body, is_read, created_at)
@@ -153,6 +165,7 @@ export async function adminReviewStatement(
   decision: 'approve' | 'reject' | 'remove',
   note: string | null,
   actor: { userId: number; telegramId: number },
+  env?: Env,
 ) {
   const row = await db.first<{ id: number; nation_id: number; status: string; text: string }>(
     sql`SELECT id, nation_id, status, text FROM statements WHERE id = ${statementId}`,
@@ -164,6 +177,19 @@ export async function adminReviewStatement(
       sql`UPDATE statements SET status = 'published', published_at = ${at}, review_note = ${note}, reviewed_by = ${actor.userId}, reviewed_at = ${at}, updated_at = ${at} WHERE id = ${statementId}`,
       sql`UPDATE announcements SET is_active = 1, title = ${'بیانیه رسمی'}, body = ${row.text.slice(0, 900)} WHERE statement_id = ${statementId}`,
     ]);
+    if (env) {
+      const nation = await db.first<{ name: string; flag: string; leader_name: string }>(
+        sql`SELECT name, flag, leader_name FROM nations WHERE id = ${row.nation_id}`,
+      );
+      const { publishToChannel } = await import('./channelService');
+      await publishToChannel(db, env, {
+        kind: 'statement',
+        title: `📜 بیانیه رسمی ${nation?.name ?? ''}`,
+        body: `${nation?.flag ?? ''} <b>${escapeHtml(nation?.name ?? '')}</b> — ${escapeHtml(nation?.leader_name ?? '')}:\n\n${escapeHtml(truncate(row.text, 900))}`,
+        nationId: row.nation_id,
+        statementId,
+      }).catch((err) => console.error('[statement] channel publish failed', err));
+    }
   } else if (decision === 'reject') {
     await db.batch([
       sql`UPDATE statements SET status = 'rejected', review_note = ${note}, reviewed_by = ${actor.userId}, reviewed_at = ${at}, updated_at = ${at} WHERE id = ${statementId}`,
@@ -179,4 +205,8 @@ export async function adminReviewStatement(
   }
   await audit(db, { actor, action: `statement.${decision}`, targetType: 'statement', targetId: statementId, reason: note });
   return { status: decision === 'approve' ? 'published' : decision === 'reject' ? 'rejected' : 'removed' };
+}
+
+function escapeHtml(v: string): string {
+  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

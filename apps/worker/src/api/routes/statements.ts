@@ -31,7 +31,7 @@ statementRoutes.post('/', async (c) => {
   const settings = await settingsFor(c);
   const body = parse(statementCreateSchema, await parseJson(c));
   await enforceRateLimit(db, `statement:${c.get('user').userId}`, 6, 3600, { durable: true });
-  const res = await createStatement(db, c.get('nation'), { text: body.text, via: 'webapp' }, settings, actorOf(c.get('user')));
+  const res = await createStatement(db, c.get('nation'), { text: body.text, via: 'webapp' }, settings, actorOf(c.get('user')), c.env);
   return c.json(res);
 });
 

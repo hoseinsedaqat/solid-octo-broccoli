@@ -469,7 +469,7 @@ adminRoutes.get('/statements', requireAdmin('statements'), async (c) =>
 
 adminRoutes.post('/statements/:id/review', write('statements'), async (c) => {
   const body = parse(z.object({ decision: z.enum(['approve', 'reject', 'remove']), note: z.string().trim().max(200).optional() }), await parseJson(c));
-  return c.json(await adminReviewStatement(c.get('db'), Number(c.req.param('id')), body.decision, body.note ?? null, adminActorOf(c.get('user'))));
+  return c.json(await adminReviewStatement(c.get('db'), Number(c.req.param('id')), body.decision, body.note ?? null, adminActorOf(c.get('user')), c.env));
 });
 
 adminRoutes.post('/announcements', write('statements'), async (c) => {
@@ -618,6 +618,19 @@ adminRoutes.post('/backup/restore', write('backup'), async (c) => {
   }
   await audit(db, { actor: adminActorOf(c.get('user')), action: 'backup.restore', after: { tables: applied } });
   return c.json({ applied });
+});
+
+adminRoutes.get('/currency-rates', async (c) => {
+  const { listCurrencyRates } = await import('../../services/currencyService');
+  return c.json({ rates: await listCurrencyRates(c.get('db')) });
+});
+
+adminRoutes.put('/currency-rates/:key', async (c) => {
+  const db = c.get('db');
+  const body = parse(z.object({ buyRate: z.coerce.number().positive(), sellRate: z.coerce.number().positive() }), await parseJson(c));
+  const { setCurrencyRate } = await import('../../services/currencyService');
+  const res = await setCurrencyRate(db, c.req.param('key'), body.buyRate, body.sellRate, c.get('user').userId);
+  return c.json(res);
 });
 
 export function mountAdmin(app: Hono<HonoEnv>) {

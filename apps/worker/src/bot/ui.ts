@@ -5,18 +5,15 @@ import { escapeHtml } from './telegram';
 export const REPLY_MENU: KeyboardRow<ReplyKeyboardButton>[] = [
   [{ text: '🛡️ مدیریت کشور' }, { text: '💰 دارایی' }],
   [{ text: '🛒 خرید تجهیزات' }, { text: '⚔️ حمله' }],
-  [{ text: '🛡️ دفاع' }, { text: '🎁 جوایز روزانه' }],
-  [{ text: '📜 بیانیه‌ها' }, { text: '🏗️ ساخت و ساز' }],
-  [{ text: '🏦 بانک مرکزی' }, { text: '🏆 رتبه‌بندی کشورها' }],
+  [{ text: '💱 بازار ارز' }, { text: '🛡️ دفاع' }],
+  [{ text: '🎁 جوایز روزانه' }, { text: '📜 بیانیه‌ها' }],
+  [{ text: '🏗️ ساخت و ساز' }, { text: '🏦 بانک مرکزی' }],
+  [{ text: '🏆 رتبه‌بندی کشورها' }, { text: '🌐 دیپلماسی' }],
 ];
 
 export const REPLY_TO_LABEL: Record<string, PlayerPage | 'menu'> = {
-  '🛡️ مدیریت کشور': 'country',
-  '💰 دارایی': 'economy',
   '🛒 خرید تجهیزات': 'marketplace',
-  '⚔️ حمله': 'war',
   '🛡️ دفاع': 'defense',
-  '🌐 دیپلماسی': 'diplomacy',
   '📜 بیانیه‌ها': 'statements',
 };
 
@@ -29,9 +26,10 @@ export function mainMenu(webAppUrl?: string): KeyboardRow<InlineKeyboardButton>[
   const rows: KeyboardRow<InlineKeyboardButton>[] = [];
   if (webAppUrl) rows.push([{ text: '🤖 ورود به بازی کسب‌درآمد 🤖', web_app: { url: webAppUrl } }]);
   rows.push(
-    [{ text: '💰 دارایی', callback_data: 'nav:economy' }, { text: '🛡️ مدیریت کشور', callback_data: 'nav:country' }],
+    [{ text: '💰 دارایی', callback_data: 'nav:economy' }, { text: '🏛️ مدیریت کشور', callback_data: 'nav:country' }],
     [{ text: '🛒 خرید تجهیزات', callback_data: 'nav:marketplace' }, { text: '⚔️ حمله', callback_data: 'nav:war' }],
-    [{ text: '🛡️ دفاع', callback_data: 'nav:defense' }],
+    [{ text: '💱 بازار ارز', callback_data: 'fx:home' }, { text: '🛡️ دفاع', callback_data: 'nav:defense' }],
+    [{ text: '🌐 دیپلماسی', callback_data: 'diplo:home' }],
     [{ text: 'ℹ️ اطلاعات بیشتر و تنظیمات', callback_data: 'h' }, { text: '🧭 سایر بخش‌ها', callback_data: 'm:more' }],
   );
   return rows;

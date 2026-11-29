@@ -66,6 +66,11 @@ export async function claimIncome(db: Db, nation: NationRow, settings: SettingsB
     }
     break; // not_due / no_change
   }
+  if (total > 0) {
+    // درآمد دوره‌ای واقع شد → رضایت کمی بالا می‌رود
+    const { adjustSatisfaction } = await import('./satisfactionService');
+    await adjustSatisfaction(db, nation.id, 1, 'وصول درآمد دوره‌ای');
+  }
   return { cycles, total, treasury: current.treasury };
 }
 

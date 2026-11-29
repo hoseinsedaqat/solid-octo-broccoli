@@ -15,15 +15,26 @@ import {
 import { loadNationOwnedBy, relationCounts, txLabel } from '../db/queries';
 import { listCategories, listCategoryItems, purchase, inventoryView } from '../services/shopService';
 import { listTransactions } from '../services/financeService';
-import { listNations, proposeWar, respondToWar, getWarsForNation, getWarDetail, resolveRound, requestPeace, mapWar, loadDefensePlan } from '../services/warService';
+import { listNations, respondToWar, getWarsForNation, getWarDetail, resolveRound, requestPeace, mapWar, loadDefensePlan } from '../services/warService';
 import { listIncoming, decideRequest, listRelations } from '../services/diplomacyService';
-import { createStatement, listMyStatements } from '../services/statementService';
+import { createStatement } from '../services/statementService';
 import { prizeState, claimDailyPrize } from '../services/dailyPrizeService';
 import { bankState, claimIncome, takeLoan, repayLoan } from '../services/bankService';
 import { buildState, buildSpeed, construct } from '../services/buildService';
 import { listRankings } from '../services/newsService';
 import { configureTelegramApiBase, TelegramApi, escapeHtml, coins, type TgCallbackQuery, type TgMessage, type TgUpdate, type InlineKeyboardButton, type KeyboardRow } from './telegram';
-import { backButton, CATEGORY_BACK_TEXT, CATEGORY_ENTRY_TEXT, CATEGORY_KEYPAD, CATEGORY_TO_KEY, flagKeyboard, formatNumber, formatNumber as fmt, mainMenu, moreMenu, pager, percent, REPLY_MENU, REPLY_TO_LABEL, statLine, yesNoRows } from './ui';
+import { backButton, CATEGORY_BACK_TEXT, CATEGORY_TO_KEY, CATEGORY_KEYPAD, CATEGORY_ENTRY_TEXT, flagKeyboard, formatNumber, formatNumber as fmt, mainMenu, moreMenu, pager, percent, REPLY_MENU, REPLY_TO_LABEL, statLine, yesNoRows } from './ui';
+import { sendManageMenu, sendAssetsCardFor, renderManageSection } from './manage';
+import { sendCurrencyHome, sendCurrencyRates, sendCurrencyPick, sendCurrencyPageFor, fxConfirmRows, fxPerform } from './fx';
+import { sendAttackIntro, sendDiplomacyMenuFor, sendReligionMenu, sendGovernmentMenu, setReligion, setGovernment, sendPeaceList, doPeace, sendDeclareTargets, pendingStrikesCard } from './warOps';
+import {
+  sendAdminPanel, isAdmin, renderAdminPlayers, setUserBlocked, renderAdminNations, renderAdminWars,
+  sendFactoryPicker, sendDisasterPicker, handleAdminFlowText, encodeFlow, decodeFlow,
+  adminConfirmSummary, ADMIN_CONFIRM_ROWS, dispatchAdminConfirm, recomputeAndPublishRankings, isPrimaryAdmin,
+} from './adminOps';
+import { createStrike, reactToStrike } from '../services/strikeService';
+import { declareWar } from '../services/declarationService';
+import { getCurrencyRate } from '../services/currencyService';
 
 export interface BotCtx {
   db: Db;
@@ -120,6 +131,47 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
     return { handled: 'statement_preview' };
   }
 
+  if (flow?.state === 'fxflow') {
+    return handleFxFlowMessage(ctx, identity.userId, message.chat.id, flow, text);
+  }
+  if (flow?.state === 'wdeclflow') {
+    return handleWDeclFlowMessage(ctx, identity.userId, message.chat.id, flow, text);
+  }
+  if (flow?.state === 'admflow') {
+    return handleAdminFlowMessage(ctx, identity.userId, identity.role, from.id, message.chat.id, flow, text);
+  }
+
+  if (text === '💰 دارایی') {
+    await sendAssetsCardFor(ctx, message.chat.id, identity.userId);
+    return { handled: 'reply:assets' };
+  }
+  if (text === '🛡️ مدیریت کشور') {
+    const nation = await currentNation(ctx, identity.userId);
+    if (!nation) {
+      await ctx.tg.sendMessage(message.chat.id, 'ابتدا کشور بسازید.', { inline: [[{ text: '🏳️ ساخت کشور', callback_data: 'new' }]] });
+      return { handled: 'reply:manage:no_nation' };
+    }
+    await sendManageMenu(ctx, message.chat.id);
+    return { handled: 'reply:manage' };
+  }
+  if (text === '⚔️ حمله') {
+    const nation = await currentNation(ctx, identity.userId);
+    if (!nation) {
+      await ctx.tg.sendMessage(message.chat.id, 'ابتدا کشور بسازید.', { inline: [[{ text: '🏳️ ساخت کشور', callback_data: 'new' }]] });
+      return { handled: 'reply:attack:no_nation' };
+    }
+    await sendAttackIntro(ctx, message.chat.id);
+    return { handled: 'reply:attack' };
+  }
+  if (text === '💱 بازار ارز') {
+    await sendCurrencyHome(ctx, message.chat.id);
+    return { handled: 'reply:fx' };
+  }
+  if (text === '🌐 دیپلماسی') {
+    await sendDiplomacyMenuFor(ctx, message.chat.id, identity.userId);
+    return { handled: 'reply:diplomacy' };
+  }
+
   if (text === '🎁 جوایز روزانه') {
     await sendPrizesCard(ctx, message.chat.id, identity.userId);
     return { handled: 'reply:prizes' };
@@ -130,6 +182,8 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
       await ctx.tg.sendMessage(message.chat.id, 'ابتدا کشور بسازید.', { inline: [[{ text: '🏳️ ساخت کشور', callback_data: 'new' }]] });
       return { handled: 'reply:defense:no_nation' };
     }
+    const pending = await pendingStrikesCard(ctx, nation);
+    if (pending) await ctx.tg.sendMessage(message.chat.id, pending.text, { inline: pending.inline });
     await renderDefenseArranger(ctx, message.chat.id, null, identity.userId, nation);
     return { handled: 'reply:defense' };
   }
@@ -156,7 +210,7 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
     return { handled: 'reply:rankings' };
   }
 
-  // the 18 category buttons of the purchase keypad (installed by «مدیریت کشور»)
+  // the 18 category buttons of the purchase keypad (installed by tapping «🛒 خرید تجهیزات»)
   const catKey = CATEGORY_TO_KEY[text];
   if (catKey) {
     await sendShopCategoryCard(ctx, message.chat.id, identity.userId, catKey);
@@ -171,14 +225,176 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
   const mapped = REPLY_TO_LABEL[text];
   if (mapped) {
     await renderPage(ctx, message.chat.id, identity.userId, mapped === 'menu' ? ('dashboard' as PlayerPage) : mapped, message.message_id);
-    if (mapped === 'country') {
-      // the classic flow: country management installs the category keypad at the bottom
+    if (mapped === 'marketplace') {
+      // direct purchase keypad — a reply keyboard can't run inline callbacks, so the tap texts route to sendShopCategoryCard
       await ctx.tg.sendMessage(message.chat.id, CATEGORY_ENTRY_TEXT, { reply: CATEGORY_KEYPAD });
     }
     return { handled: `reply:${mapped}` };
   }
   await ctx.tg.sendMessage(message.chat.id, 'دستور ناشناخته. از منوی پایین یا /menu استفاده کنید.');
   return { handled: 'unknown' };
+}
+
+
+const ADMIN_STEP_PROMPTS: Record<string, string> = {
+  credit_nation: '💰 <b>افزایش موجودی</b>\n\n🆔 شناسهٔ کشور موردنظر را ارسال کنید:',
+  credit_amount: '💰 مبلغ افزایش موجودی را به سکه وارد کنید:',
+  debit_nation: '💸 <b>کاهش موجودی</b>\n\n🆔 شناسهٔ کشور موردنظر را ارسال کنید:',
+  debit_amount: '💸 مبلغ کسر از خزانه را به سکه وارد کنید:',
+  give_nation: '📦 <b>افزودن تجهیزات</b>\n\n🆔 شناسهٔ کشور موردنظر را ارسال کنید:',
+  give_template: '📦 شناسهٔ تجهیز را ارسال کنید:',
+  give_qty: '📦 تعداد را وارد کنید:',
+  take_nation: '🗑️ <b>حذف تجهیزات</b>\n\n🆔 شناسهٔ کشور موردنظر را ارسال کنید:',
+  take_template: '🗑️ شناسهٔ تجهیز را ارسال کنید:',
+  take_qty: '🗑️ تعداد حذف را وارد کنید:',
+  factory_qty: '🏭 تعداد واحد اضافه‌شده را وارد کنید:',
+  mine_qty: '⛏️ تعداد واحد اضافه‌شده را وارد کنید:',
+  disaster_nation: '🆔 شناسهٔ کشور هدف را ارسال کنید:',
+  disaster_severity: '⚠️ شدت خسارت را بین ۱ تا ۱۰۰ وارد کنید:',
+  reward_nation: '🎁 <b>ارسال جایزه</b>\n\n🆔 شناسهٔ کشور موردنظر را ارسال کنید:',
+  reward_amount: '🎁 مبلغ جایزه را به سکه وارد کنید:',
+  rename_nation: '✏️ <b>تغییر نام کشور</b>\n\n🆔 شناسهٔ کشور موردنظر را ارسال کنید:',
+  rename_name: '✏️ نام جدید کشور را ارسال کنید (۳ تا ۳۰ نویسه):',
+  flag_nation: '🏳️ <b>تغییر پرچم کشور</b>\n\n🆔 شناسهٔ کشور موردنظر را ارسال کنید:',
+  flag_value: '🏳️ پرچم جدید را ایموجی‌وار ارسال کنید (مثلاً 🇮🇷):',
+  assign_telegram: '🏴 <b>تعیین کشور بازیکن</b>\n\n🆔 آیدی عددی تلگرام بازیکن را ارسال کنید:',
+  assign_name: '🏴 نام کشور را ارسال کنید (۳ تا ۳۰ نویسه):',
+  news_text: '📰 <b>اخبار جهان</b>\n\nمتن خبر را بنویسید؛ پس از تأیید در کانال رسمی بازی منتشر می‌شود:',
+  broadcast_text: '📢 <b>پیام همگانی</b>\n\nمتن پیام همگانی را بنویسید؛ برای همهٔ کشورها و کانال رسمی ارسال می‌شود:',
+};
+
+async function handleFxFlowMessage(
+  ctx: BotCtx,
+  userId: number,
+  chatId: number,
+  flow: { state: string; data: string | null },
+  text: string,
+): Promise<{ handled: string }> {
+  const data = safeJson(flow.data);
+  if (data.step !== 'qty') {
+    await clearFlow(ctx.db, userId);
+    return { handled: 'fx:reset' };
+  }
+  const qty = Math.floor(Number(String(text).replace(/[٬,\s]/g, '')));
+  if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000_000) {
+    await ctx.tg.sendMessage(chatId, '⚠️ تعداد معتبر وارد کنید (عدد صحیح بزرگ‌تر از صفر).');
+    return { handled: 'fx:qty:bad' };
+  }
+  const currency = String(data.currency ?? 'usd');
+  const side: 'buy' | 'sell' = data.side === 'sell' ? 'sell' : 'buy';
+  const rate = await getCurrencyRate(ctx.db, currency);
+  if (!rate) {
+    await clearFlow(ctx.db, userId);
+    await ctx.tg.sendMessage(chatId, 'این ارز در بازار موجود نیست.');
+    return { handled: 'fx:bad_currency' };
+  }
+  const unit = side === 'buy' ? rate.buy_rate : rate.sell_rate;
+  const total = Math.round(qty * unit);
+  const nation = await currentNation(ctx, userId);
+  await ctx.db.run(
+    sql`UPDATE bot_flow_states SET state = 'fxflow', data = ${JSON.stringify({ step: 'confirm', side, currency, qty })}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId}`,
+  );
+  await ctx.tg.sendMessage(
+    chatId,
+    [
+      `${side === 'buy' ? '🛒 خرید' : '💸 فروش'} ${rate.emoji} <b>${escapeHtml(rate.name_fa)}</b>`,
+      '',
+      statLine('تعداد', formatNumber(qty)),
+      statLine('نرخ هر واحد', coins(unit)),
+      statLine('مبلغ کل', coins(total)),
+      ...(nation ? [statLine('موجودی خزانه', coins(nation.treasury))] : []),
+      '',
+      'تأیید می‌کنید؟',
+    ].join('\n'),
+    { inline: fxConfirmRows() },
+  );
+  return { handled: 'fx:confirm' };
+}
+
+async function handleWDeclFlowMessage(
+  ctx: BotCtx,
+  userId: number,
+  chatId: number,
+  flow: { state: string; data: string | null },
+  text: string,
+): Promise<{ handled: string }> {
+  const nation = await currentNation(ctx, userId);
+  if (!nation) {
+    await clearFlow(ctx.db, userId);
+    return { handled: 'wdecl:no_nation' };
+  }
+  const data = safeJson(flow.data);
+  if (data.step !== 'description') {
+    await clearFlow(ctx.db, userId);
+    return { handled: 'wdecl:reset' };
+  }
+  const description = text.trim().slice(0, 500);
+  if (description.length < 3) {
+    await ctx.tg.sendMessage(chatId, 'شرح اعلام جنگ خیلی کوتاه است (حداقل ۳ نویسه):');
+    return { handled: 'wdecl:retry' };
+  }
+  const target = await ctx.db.first<{ name: string; flag: string }>(sql`SELECT name, flag FROM nations WHERE id = ${Number(data.targetId)}`);
+  await ctx.db.run(
+    sql`UPDATE bot_flow_states SET state = 'wdeclflow', data = ${JSON.stringify({ step: 'confirm', targetId: Number(data.targetId), description })}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId}`,
+  );
+  await ctx.tg.sendMessage(
+    chatId,
+    [
+      '⚔️ <b>پیش‌نمایش اعلام جنگ</b>',
+      '',
+      `${nation.flag} ${escapeHtml(nation.name)} به ${target?.flag ?? ''} <b>${escapeHtml(target?.name ?? '?')}</b>`,
+      '',
+      '📰 شرح:',
+      escapeHtml(description),
+      '',
+      'تأیید می‌کنید؟ پس از تأیید، خبر در کانال رسمی منتشر می‌شود.',
+    ].join('\n'),
+    { inline: yesNoRows('wdeclc') },
+  );
+  return { handled: 'wdecl:preview' };
+}
+
+async function handleAdminFlowMessage(
+  ctx: BotCtx,
+  userId: number,
+  role: string,
+  telegramId: number,
+  chatId: number,
+  flowRow: { state: string; data: string | null },
+  text: string,
+): Promise<{ handled: string }> {
+  if (!isAdmin(role) || !(await isPrimaryAdmin(ctx, ctx.db, telegramId))) {
+    await clearFlow(ctx.db, userId);
+    await ctx.tg.sendMessage(chatId, 'این بخش فقط برای مدیر اصلی ربات است.');
+    return { handled: 'adm:forbidden' };
+  }
+  const flow = decodeFlow(flowRow.data);
+  if (!flow) {
+    await clearFlow(ctx.db, userId);
+    return { handled: 'adm:bad_flow' };
+  }
+  const outcome = await handleAdminFlowText(ctx, userId, chatId, flow, text);
+  if (outcome.state === 'continue') {
+    await ctx.db.run(
+      sql`UPDATE bot_flow_states SET data = ${encodeFlow(outcome.data)}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId}`,
+    );
+    await ctx.tg.sendMessage(chatId, ADMIN_STEP_PROMPTS[outcome.data.step] ?? 'مرحلهٔ بعدی را تکمیل کنید:');
+    return { handled: `adm:${outcome.data.step}` };
+  }
+  if (outcome.state === 'confirm') {
+    await ctx.db.run(
+      sql`UPDATE bot_flow_states SET state = 'admconfirm', data = ${JSON.stringify(outcome.data)}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId}`,
+    );
+    await ctx.tg.sendMessage(chatId, adminConfirmSummary(outcome.summary), { inline: ADMIN_CONFIRM_ROWS() });
+    return { handled: 'adm:confirm' };
+  }
+  if (outcome.state === 'done') {
+    await clearFlow(ctx.db, userId);
+    await ctx.tg.sendMessage(chatId, outcome.message);
+    return { handled: 'adm:done' };
+  }
+  await ctx.tg.sendMessage(chatId, `⚠️ ${outcome.message}`);
+  return { handled: 'adm:error' };
 }
 
 async function handleCommand(ctx: BotCtx, message: TgMessage, updateId: number): Promise<{ handled: string }> {
@@ -198,9 +414,10 @@ async function handleCommand(ctx: BotCtx, message: TgMessage, updateId: number):
     case '/start': {
       const startParam = parts[1] ?? '';
       if (startParam.startsWith('admin')) {
-        await ctx.tg.sendMessage(message.chat.id, `🛠️ پنل مدیریت: <a href="${ctx.webAppUrl.replace('/app/player', '/app/admin')}">باز کردن</a>`);
-        if (identity.role === 'player') {
-          await ctx.tg.sendMessage(message.chat.id, 'شما نقش مدیریتی ندارید؛ دسترسی از پنل ادمین توسط Super Admin داده می‌شود.');
+        if (await isPrimaryAdmin(ctx, ctx.db, from.id)) {
+          await sendAdminPanel(ctx, message.chat.id);
+        } else {
+          await ctx.tg.sendMessage(message.chat.id, 'این بخش فقط برای مدیر اصلی ربات است.');
         }
         return { handled: 'start:admin' };
       }
@@ -476,11 +693,17 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         await answer();
         return { handled: 'flag' };
       }
-      case 'nav':
-        await renderPageCallback(ctx, chatId, messageId, identity.userId, rest[0] as PlayerPage);
-        if (rest[0] === 'country') await ctx.tg.sendMessage(chatId, CATEGORY_ENTRY_TEXT, { reply: CATEGORY_KEYPAD });
+      case 'nav': {
+        const page = rest[0] as PlayerPage;
+        if (page === 'country') {
+          await sendManageMenu(ctx, chatId, { editMessageId: messageId });
+          await answer();
+          return { handled: 'nav:manage' };
+        }
+        await renderPageCallback(ctx, chatId, messageId, identity.userId, page);
         await answer();
-        return { handled: `nav:${rest[0]}` };
+        return { handled: `nav:${page}` };
+      }
       case 'cat':
         await renderShopCategory(ctx, chatId, messageId, identity.userId, rest[0]!, Number(rest[1] ?? 0));
         await answer();
@@ -547,13 +770,13 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
             await renderAttackPlanPicker(ctx, chatId, messageId, identity.userId, nation, targetIdNum);
             return { handled: 'war:go:plan_required' };
           }
-          const res = await proposeWar(ctx.db, nation, targetIdNum, 0, ctx.settings, { userId: identity.userId, telegramId: from.id }, ctx.env.BOT_TOKEN, planArr);
+          const res = await createStrike(ctx.db, ctx.env, nation, targetIdNum, planArr, { userId: identity.userId, telegramId: from.id });
           await clearFlow(ctx.db, identity.userId);
           const committed = planArr.reduce((sum, e) => sum + e.quantity, 0);
           await ctx.tg.editMessageText(
             chatId,
             messageId,
-            `⚔️ حمله آغاز شد!\nشناسه جنگ: <b>${res.warId}</b>\nنیروهای متعهد: <b>${committed.toLocaleString('en-US')} واحد</b>\nاحتمال پیروزی مهاجم: ${percent(res.preview.attackerWinChance)}\n\nخبر فوری برای دفاع ارسال شد. جنگ بلافاصله شروع می‌شود.`,
+            `🚀 حمله موشکی انجام شد!\nشناسهٔ عملیات: <b>${res.strikeId}</b>\nمهمات شلیک‌شده: <b>${committed.toLocaleString('en-US')} واحد</b>\n\n🚨 هشدار به مدافع ارسال شد؛ نتیجه پس از واکنش او (یا پایان مهلت) محاسبه و در کانال رسمی منتشر می‌شود.`,
             [[{ text: '📜 جنگ‌های من', callback_data: 'war:list' }, { text: '🏠 منو', callback_data: 'm' }]],
           );
           await answer();
@@ -980,7 +1203,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         if (!nation) throw ApiError.forbidden('کشوری یافت نشد.');
         if (rest[0] === 'yes') {
           const text = String(safeJson(flow?.data).text ?? '');
-          const result = await createStatement(ctx.db, nation, { text, via: 'bot' }, ctx.settings, { userId: identity.userId, telegramId: from.id });
+          const result = await createStatement(ctx.db, nation, { text, via: 'bot' }, ctx.settings, { userId: identity.userId, telegramId: from.id }, ctx.env);
           await clearFlow(ctx.db, identity.userId);
           await ctx.tg.editMessageText(
             chatId,
@@ -1023,6 +1246,364 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         await ctx.tg.editMessageText(chatId, messageId, await welcomeText(ctx, identity.userId), mainMenu(ctx.webAppUrl));
         await answer('کشور فعال تغییر کرد');
         return { handled: 'nat' };
+      }
+      case 'mgr': {
+        const sub = rest[0] ?? 'home';
+        if (sub === 'home') {
+          await sendManageMenu(ctx, chatId, { editMessageId: messageId });
+          await answer();
+          return { handled: 'mgr:home' };
+        }
+        if (sub === 'build') {
+          const nation = await currentNation(ctx, identity.userId);
+          if (nation) await sendBuildingsHome(ctx, chatId, nation);
+          await answer();
+          return { handled: 'mgr:build' };
+        }
+        const key = ({ economy: 'economy', resources: 'resources', industries: 'industries', army: 'army', arsenal: 'arsenal', population: 'population', security: 'security', social: 'social', history: 'history' } as Record<string, string>)[sub];
+        if (key) {
+          await renderManageSection(ctx, chatId, messageId, identity.userId, key);
+          await answer();
+          return { handled: `mgr:${key}` };
+        }
+        await answer('بخش ناشناخته', true);
+        return { handled: 'mgr:unknown' };
+      }
+      case 'fx': {
+        const sub = rest[0];
+        if (sub === 'home') {
+          await sendCurrencyHome(ctx, chatId, { editMessageId: messageId });
+          await answer();
+          return { handled: 'fx:home' };
+        }
+        if (sub === 'rates') {
+          await sendCurrencyRates(ctx, chatId, { editMessageId: messageId });
+          await answer();
+          return { handled: 'fx:rates' };
+        }
+        if (sub === 'pick') {
+          await sendCurrencyPick(ctx, chatId, rest[1] === 'sell' ? 'sell' : 'buy', { editMessageId: messageId });
+          await answer();
+          return { handled: 'fx:pick' };
+        }
+        if (sub === 'buy' || sub === 'sell') {
+          await sendCurrencyPageFor(ctx, chatId, identity.userId, String(rest[1] ?? 'usd'), { editMessageId: messageId });
+          await answer();
+          return { handled: 'fx:page' };
+        }
+        if (sub === 'qty') {
+          const side = rest[1] === 'sell' ? 'sell' : 'buy';
+          const currency = String(rest[2] ?? 'usd');
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'fxflow', ${JSON.stringify({ step: 'qty', side, currency })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'fxflow', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+          );
+          await ctx.tg.editMessageText(
+            chatId,
+            messageId,
+            side === 'buy' ? '💵 تعداد واحدهایی که می‌خواهید بخرید را وارد کنید:' : '💰 تعداد واحدهایی که می‌خواهید بفروشید را وارد کنید:',
+            [[{ text: '❌ انصراف', callback_data: 'flow:cancel' }]],
+          );
+          await answer();
+          return { handled: 'fx:qty' };
+        }
+        await answer('دستور ناشناخته', true);
+        return { handled: 'fx:unknown' };
+      }
+      case 'fxc': {
+        const flow = await ctx.db.first<{ state: string; data: string | null }>(
+          sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${identity.userId}`,
+        );
+        const data = flow?.state === 'fxflow' ? safeJson(flow?.data) : null;
+        if (rest[0] === 'yes' && data && data.step === 'confirm') {
+          await clearFlow(ctx.db, identity.userId);
+          await fxPerform(ctx, chatId, identity.userId, data.side === 'sell' ? 'sell' : 'buy', String(data.currency), Number(data.qty));
+          await answer('معامله انجام شد ✅');
+          return { handled: 'fx:done' };
+        }
+        await clearFlow(ctx.db, identity.userId);
+        await ctx.tg.editMessageText(chatId, messageId, '❌ معامله لغو شد.', backButton('🏠 منوی اصلی'));
+        await answer();
+        return { handled: 'fxc:cancel' };
+      }
+      case 'diplo': {
+        if (rest[0] === 'home') {
+          await sendDiplomacyMenuFor(ctx, chatId, identity.userId, { editMessageId: messageId });
+          await answer();
+          return { handled: 'diplo:home' };
+        }
+        await answer('دستور ناشناخته', true);
+        return { handled: 'diplo:unknown' };
+      }
+      case 'rel': {
+        if (rest[0] === 'home') {
+          await sendReligionMenu(ctx, chatId, identity.userId, { editMessageId: messageId });
+          await answer();
+          return { handled: 'rel:home' };
+        }
+        if (rest[0] === 'set') {
+          await setReligion(ctx, chatId, identity.userId, decodeURIComponent(String(rest[1] ?? '')));
+          await answer('دین رسمی تغییر کرد ✅');
+          return { handled: 'rel:set' };
+        }
+        await answer('دستور ناشناخته', true);
+        return { handled: 'rel:unknown' };
+      }
+      case 'gov': {
+        if (rest[0] === 'home') {
+          await sendGovernmentMenu(ctx, chatId, identity.userId, { editMessageId: messageId });
+          await answer();
+          return { handled: 'gov:home' };
+        }
+        if (rest[0] === 'set') {
+          await setGovernment(ctx, chatId, identity.userId, decodeURIComponent(String(rest[1] ?? '')));
+          await answer('نوع حکومت تغییر کرد ✅');
+          return { handled: 'gov:set' };
+        }
+        await answer('دستور ناشناخته', true);
+        return { handled: 'gov:unknown' };
+      }
+      case 'peace': {
+        if (rest[0] === 'list') {
+          await sendPeaceList(ctx, chatId, identity.userId, { editMessageId: messageId });
+          await answer();
+          return { handled: 'peace:list' };
+        }
+        if (rest[0] === 'do') {
+          await doPeace(ctx, chatId, identity.userId, Number(rest[1]), { userId: identity.userId, telegramId: from.id });
+          await answer('صلح ثبت شد 🕊️');
+          return { handled: 'peace:do' };
+        }
+        await answer('دستور ناشناخته', true);
+        return { handled: 'peace:unknown' };
+      }
+      case 'wdecl': {
+        if (rest[0] === 'list') {
+          await sendDeclareTargets(ctx, chatId, identity.userId, Number(rest[1] ?? 0), { editMessageId: messageId });
+          await answer();
+          return { handled: 'wdecl:list' };
+        }
+        if (rest[0] === 'ask') {
+          const targetId = Number(rest[1]);
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'wdeclflow', ${targetId}, ${JSON.stringify({ step: 'description', targetId })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'wdeclflow', nation_id = excluded.nation_id, data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+          );
+          await ctx.tg.editMessageText(
+            chatId,
+            messageId,
+            '⚔️ کشور هدف انتخاب شد!\n\n📝 لطفاً شرح اعلام جنگ خود را بنویسید:',
+            [[{ text: '❌ انصراف', callback_data: 'flow:cancel' }]],
+          );
+          await answer();
+          return { handled: 'wdecl:ask' };
+        }
+        await answer('دستور ناشناخته', true);
+        return { handled: 'wdecl:unknown' };
+      }
+      case 'wdeclc': {
+        const flow = await ctx.db.first<{ state: string; data: string | null }>(
+          sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${identity.userId}`,
+        );
+        const nation = await currentNation(ctx, identity.userId);
+        if (!nation) throw ApiError.forbidden('کشوری یافت نشد.');
+        const data = flow?.state === 'wdeclflow' ? safeJson(flow?.data) : null;
+        if (rest[0] === 'yes' && data && data.step === 'confirm') {
+          const result = await declareWar(ctx.db, ctx.env, nation, Number(data.targetId), String(data.description ?? ''), { userId: identity.userId, telegramId: from.id });
+          await clearFlow(ctx.db, identity.userId);
+          await ctx.tg.editMessageText(
+            chatId,
+            messageId,
+            `⚔️ اعلام جنگ علیه «${result.target.name}» ثبت شد و در کانال رسمی منتشر شد.`,
+            [[{ text: '🌐 دیپلماسی', callback_data: 'diplo:home' }, { text: '🏠 منو', callback_data: 'm' }]],
+          );
+          await answer('اعلام جنگ ثبت شد ⚔️');
+          return { handled: 'wdecl:confirm' };
+        }
+        await clearFlow(ctx.db, identity.userId);
+        await ctx.tg.editMessageText(chatId, messageId, '❌ اعلام جنگ لغو شد.', mainMenu(ctx.webAppUrl));
+        await answer();
+        return { handled: 'wdecl:cancel' };
+      }
+      case 'strike': {
+        const nation = await currentNation(ctx, identity.userId);
+        if (!nation) throw ApiError.forbidden('ابتدا کشور بسازید.');
+        if (rest[0] === 'react') {
+          const strikeId = Number(rest[1]);
+          const reaction = String(rest[2] ?? 'none');
+          const result = await reactToStrike(ctx.db, ctx.env, strikeId, nation.id, reaction as never);
+          await answer(result.alreadyResolved ? 'این حمله قبلاً محاسبه شده است.' : 'واکنش شما ثبت شد؛ نتیجه در کانال منتشر شد ✅', true);
+          return { handled: 'strike:react' };
+        }
+        await answer('دستور ناشناخته', true);
+        return { handled: 'strike:unknown' };
+      }
+      case 'adm': {
+        if (!(await isPrimaryAdmin(ctx, ctx.db, from.id))) {
+          await answer('این بخش فقط برای مدیر اصلی ربات است.', true);
+          return { handled: 'adm:forbidden' };
+        }
+        const sub = rest[0];
+        const actor = { userId: identity.userId, telegramId: from.id, role: identity.role as 'admin' | 'super_admin' };
+        const openFlow = async (step: string) => {
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'admflow', ${JSON.stringify({ step })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'admflow', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+          );
+          await ctx.tg.editMessageText(chatId, messageId, ADMIN_STEP_PROMPTS[step] ?? 'مرحلهٔ بعدی را تکمیل کنید:', [[{ text: '❌ انصراف', callback_data: 'flow:cancel' }]]);
+        };
+        if (sub === 'home') {
+          await sendAdminPanel(ctx, chatId, { editMessageId: messageId });
+          await answer();
+          return { handled: 'adm:home' };
+        }
+        if (sub === 'players') {
+          await renderAdminPlayers(ctx, chatId, messageId, { blockedOnly: rest[1] === 'blocked' });
+          await answer();
+          return { handled: 'adm:players' };
+        }
+        if (sub === 'nations') {
+          await renderAdminNations(ctx, chatId, messageId);
+          await answer();
+          return { handled: 'adm:nations' };
+        }
+        if (sub === 'unblock' && rest.length === 1) {
+          await renderAdminPlayers(ctx, chatId, messageId, { blockedOnly: true });
+          await answer();
+          return { handled: 'adm:unblock' };
+        }
+        if (sub === 'block' && rest.length === 1) {
+          await renderAdminPlayers(ctx, chatId, messageId, {});
+          await answer();
+          return { handled: 'adm:block' };
+        }
+        if (sub === 'block' && rest[1]) {
+          await setUserBlocked(ctx, chatId, Number(rest[1]), true, actor);
+          await answer('مسدود شد 🚫');
+          return { handled: 'adm:blocked' };
+        }
+        if (sub === 'unblock' && rest[1]) {
+          await setUserBlocked(ctx, chatId, Number(rest[1]), false, actor);
+          await answer('رفع مسدودیت ✅');
+          return { handled: 'adm:unblocked' };
+        }
+        if (sub === 'flow') {
+          const step = String(rest[1] ?? '');
+          if (!ADMIN_STEP_PROMPTS[step]) {
+            await answer('مرحلهٔ ناشناخته', true);
+            return { handled: 'adm:flow:bad' };
+          }
+          await openFlow(step);
+          await answer();
+          return { handled: `adm:flow:${step}` };
+        }
+        if (sub === 'factory' && rest.length === 1) {
+          await sendFactoryPicker(ctx, chatId, messageId, 'factory');
+          await answer();
+          return { handled: 'adm:factory' };
+        }
+        if (sub === 'mine' && rest.length === 1) {
+          await sendFactoryPicker(ctx, chatId, messageId, 'mine');
+          await answer();
+          return { handled: 'adm:mine' };
+        }
+        if ((sub === 'factory' || sub === 'mine') && rest[1] === 'tpl') {
+          const templateId = Number(rest[2]);
+          const step = sub === 'factory' ? 'factory_nation' : 'mine_nation';
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'admflow', ${JSON.stringify({ step, templateId })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'admflow', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+          );
+          await ctx.tg.editMessageText(chatId, messageId, '🆔 شناسهٔ کشور هدف را ارسال کنید:', [[{ text: '❌ انصراف', callback_data: 'flow:cancel' }]]);
+          await answer();
+          return { handled: 'adm:tpl' };
+        }
+        if (sub === 'disasters') {
+          await sendDisasterPicker(ctx, chatId, messageId);
+          await answer();
+          return { handled: 'adm:disasters' };
+        }
+        if (sub === 'disaster' && rest[1] === 'type') {
+          const type = String(rest[2] ?? '');
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'admflow', ${JSON.stringify({ step: 'disaster_nation', disasterType: type })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'admflow', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+          );
+          await ctx.tg.editMessageText(chatId, messageId, '🆔 شناسهٔ کشور هدف را ارسال کنید:', [[{ text: '❌ انصراف', callback_data: 'flow:cancel' }]]);
+          await answer();
+          return { handled: 'adm:disaster:type' };
+        }
+        if (sub === 'wars') {
+          await renderAdminWars(ctx, chatId, messageId);
+          await answer();
+          return { handled: 'adm:wars' };
+        }
+        if (sub === 'war' && rest[1] === 'end') {
+          const warId = Number(rest[2]);
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'admconfirm', ${JSON.stringify({ action: 'war_end', warId })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'admconfirm', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+          );
+          await ctx.tg.editMessageText(chatId, messageId, adminConfirmSummary(`🛑 خاتمهٔ ادمین جنگ #${warId}`), ADMIN_CONFIRM_ROWS());
+          await answer();
+          return { handled: 'adm:war:end' };
+        }
+        if (sub === 'rankings') {
+          const r = await recomputeAndPublishRankings(ctx);
+          await ctx.tg.editMessageText(
+            chatId,
+            messageId,
+            `🏆 رتبه‌بندی بازمحاسبه شد (${r.total} کشور) و در کانال رسمی منتشر شد${r.delivered ? ' ✅' : ' (کانال در دسترس نبود)'}.`,
+            [[{ text: '⬅️ بازگشت به پنل', callback_data: 'adm:home' }]],
+          );
+          await answer('منتشر شد 🏆');
+          return { handled: 'adm:rankings' };
+        }
+        if (sub === 'settings') {
+          await ctx.tg.sendMessage(chatId, '⚙️ تنظیمات بازی در Mini App مدیریت:', {
+            inline: [
+              [{ text: '⚙️ باز کردن تنظیمات', web_app: { url: ctx.webAppUrl.replace('/app/player', '/app/admin') + '/settings' } }],
+              [{ text: '⬅️ بازگشت به پنل', callback_data: 'adm:home' }],
+            ],
+          });
+          await answer();
+          return { handled: 'adm:settings' };
+        }
+        await answer('دستور ناشناخته', true);
+        return { handled: 'adm:unknown' };
+      }
+      case 'admconfirm': {
+        if (!(await isPrimaryAdmin(ctx, ctx.db, from.id))) {
+          await answer('این بخش فقط برای مدیر اصلی ربات است.', true);
+          return { handled: 'admconfirm:forbidden' };
+        }
+        const flow = await ctx.db.first<{ state: string; data: string | null }>(
+          sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${identity.userId}`,
+        );
+        const data = flow?.state === 'admconfirm' ? safeJson(flow?.data) : null;
+        if (rest[0] === 'yes' && data) {
+          await clearFlow(ctx.db, identity.userId);
+          try {
+            const message = await dispatchAdminConfirm(ctx, data, { userId: identity.userId, telegramId: from.id, role: identity.role as 'admin' | 'super_admin' });
+            await ctx.tg.editMessageText(chatId, messageId, message, [[{ text: '👑 بازگشت به پنل مدیریت', callback_data: 'adm:home' }]]);
+            await answer('اعمال شد ✅');
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'خطا در اعمال عملیات.';
+            await ctx.tg.editMessageText(chatId, messageId, `⚠️ ${escapeHtml(message)}`, [[{ text: '👑 بازگشت به پنل مدیریت', callback_data: 'adm:home' }]]);
+            await answer('خطا', true);
+          }
+          return { handled: 'admconfirm:yes' };
+        }
+        await clearFlow(ctx.db, identity.userId);
+        await ctx.tg.editMessageText(chatId, messageId, '❌ عملیات لغو شد.', [[{ text: '👑 بازگشت به پنل مدیریت', callback_data: 'adm:home' }]]);
+        await answer();
+        return { handled: 'admconfirm:no' };
       }
       default:
         await answer('نامعلوم', true);
@@ -1506,14 +2087,12 @@ async function renderAttackPlanPreview(ctx: BotCtx, chatId: number, messageId: n
       statLine('واحدهای متعهد', sum.totalUnits.toLocaleString('en-US')),
       statLine('قدرت شما (تهاجم)', fmt(p.attackerPower)),
       statLine('قدرت دفاع حریف', fmt(p.defenderPower)),
-      statLine('احتمال پیروزی شما', percent(p.attackerWinChance)),
       statLine('هزینه ورود', coins(p.entryCost)),
-      statLine('نوبت‌های حداکثری', String(p.maxRounds)),
       '',
-      'پس از ارسال، فقط همین واحدها وارد جنگ می‌شوند و فقط همین‌ها خسارت می‌بینند.',
+      'با زدن دکمهٔ زیر حملهٔ موشکی انجام می‌شود؛ هدف از آن خبر دار می‌شود و فرصت واکنش پیدا می‌کند.',
     ].join('\n'),
     [
-      [{ text: '⚔️ ارسال درخواست جنگ', callback_data: `war:go:${targetId}` }],
+      [{ text: '🚀 انجام حمله موشکی', callback_data: `war:go:${targetId}` }],
       [{ text: '✏️ ویرایش آرایش', callback_data: `atk:back:${targetId}` }],
       [{ text: '❌ انصراف', callback_data: 'nav:war' }],
     ],
@@ -1564,17 +2143,14 @@ async function renderStatements(ctx: BotCtx, chatId: number, messageId: number, 
   await ctx.tg.editMessageText(chatId, messageId, text, inline);
 }
 
-async function renderStatementsBody(ctx: BotCtx, nation: NationRow) {
-  const list = await listMyStatements(ctx.db, [nation.id], 6);
+async function renderStatementsBody(ctx: BotCtx, _nation: NationRow) {
+  // طبق مشخصات: هیچ تاریخچه‌ای از بیانیه‌های قبلی (منتشرشده/منتشرنشده) در این صفحه نمایش داده نمی‌شود
   return {
-    text: [
-      '📜 <b>بیانیه‌های رسمی</b>',
-      '',
-      ...(list.length ? list.map((s) => `${s.statusLabelFa} | ${escapeHtml(s.text.slice(0, 110))}`) : ['هنوز بیانیه‌ای منتشر نکرده‌اید.']),
-      '',
-      'بیانیه پس از ثبت به عنوان موضع رسمی کشور شما منتشر می‌شود.',
-    ].join('\n'),
-    inline: [[{ text: '✍️ صدور بیانیه جدید', callback_data: 'st:new' }], ...backButton()],
+    text: ['📜 <b>بیانیه‌های رسمی</b>', '', 'برای ثبت و انتشار بیانیه رسمی کشور خود، روی دکمه زیر بزنید.'].join('\n'),
+    inline: [
+      [{ text: '✍️ صدور بیانیه جدید', callback_data: 'st:new' }],
+      [{ text: '⬅️ بازگشت به منوی اصلی', callback_data: 'm' }],
+    ],
   };
 }
 

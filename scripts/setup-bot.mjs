@@ -63,6 +63,14 @@ if (MODE === 'poll') {
 if (!BASE) die('PUBLIC_BASE_URL لازم است — آدرس عمومی Worker که مسیر /api/telegram/webhook را سرو می‌کند.');
 if (!SECRET) die('TELEGRAM_WEBHOOK_SECRET لازم است — بدون آن هر کسی می‌تواند جعل آپدیت بفرستد.');
 
+// دکمهٔ «منو» کنار جعبهٔ پیام در تلگرام (کنار میکروفون) — مینی‌اپ را باز می‌کند
+try {
+  await call('setChatMenuButton', { menu_button: { type: 'web_app', text: '🎮 ورود', web_app: { url: `${BASE}/app/player` } } });
+  console.log('✓ دکمهٔ منوی کنار پیام فعال شد (🎮 ورود → مینی‌اپ)');
+} catch (err) {
+  console.log('⚠ setChatMenuButton ناموفق بود (اختیاری است؛ بقیهٔ راه‌اندازی ادامه دارد):', err.message);
+}
+
 const url = `${BASE}/api/telegram/webhook`;
 const ok = await call('setWebhook', {
   url,
