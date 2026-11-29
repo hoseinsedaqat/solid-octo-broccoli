@@ -1,4 +1,4 @@
-import { EQUIPMENT_CATEGORIES, FLAG_CHOICES, PLAYER_PAGES, PLAYER_PAGE_META, type PlayerPage } from '@ww/shared';
+import { EQUIPMENT_CATEGORIES, PLAYER_PAGES, PLAYER_PAGE_META, type PlayerPage } from '@ww/shared';
 import type { InlineKeyboardButton, KeyboardRow, ReplyKeyboardButton } from './telegram';
 import { escapeHtml } from './telegram';
 
@@ -69,14 +69,6 @@ export const CATEGORY_KEYPAD: KeyboardRow<ReplyKeyboardButton>[] = (() => {
 
 export function backButton(label = '⬅️ بازگشت به منوی اصلی'): KeyboardRow<InlineKeyboardButton>[] {
   return [[{ text: label, callback_data: 'm' }]];
-}
-
-export function flagKeyboard(): KeyboardRow<InlineKeyboardButton>[] {
-  const buttons = FLAG_CHOICES.map((flag, index) => ({ text: flag, callback_data: `flag:${index}` }));
-  const rows: KeyboardRow<InlineKeyboardButton>[] = [];
-  for (let i = 0; i < buttons.length; i += 4) rows.push(buttons.slice(i, i + 4));
-  rows.push([{ text: '❌ انصراف', callback_data: 'flow:cancel' }]);
-  return rows;
 }
 
 export function yesNoRows(callbackPrefix: string, yes = '✅ تأیید', no = '❌ لغو'): KeyboardRow<InlineKeyboardButton>[] {

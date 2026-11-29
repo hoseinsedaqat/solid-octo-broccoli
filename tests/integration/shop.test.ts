@@ -223,7 +223,7 @@ describe('buying equipment', () => {
   });
 
   it('keeps the starter economy untouched in a fresh nation', async () => {
-    const fresh = await first<any>(world.db, `SELECT treasury FROM nations WHERE name = 'سنگ‌شهر'`);
+    const fresh = await first<any>(world.db, `SELECT treasury FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 810_002)`);
     expect(Number(fresh!.treasury)).toBe(STARTER_ECONOMY.treasury);
   });
 });

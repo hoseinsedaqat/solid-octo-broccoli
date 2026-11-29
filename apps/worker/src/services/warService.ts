@@ -10,6 +10,9 @@ import { previewBattle, simulateBattle, type Combatant } from '../game-engine/ba
 import { DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN } from '@ww/shared';
 import { audit } from './auditService';
 import { notify } from './notificationService';
+import { publishToChannel } from './channelService';
+import { escapeHtml } from '../bot/telegram';
+import type { Env } from '../types';
 
 const ACTIVE = ['proposed', 'accepted', 'active', 'peace_requested'];
 
@@ -670,7 +673,7 @@ async function notifyAttacker(db: Db, war: WarRow, title: string, body: string, 
 }
 
 /** one battle round (called by the player when due, or by cron) */
-export async function resolveRound(db: Db, warId: number, settings: SettingsBundle, opts: { force?: boolean } = {}) {
+export async function resolveRound(db: Db, warId: number, settings: SettingsBundle, opts: { force?: boolean; env?: Partial<Env> } = {}) {
   const war = await loadWar(db, warId);
   if (!['active', 'peace_requested'].includes(war.status)) throw ApiError.conflict('این جنگ در وضعیت اجرا نیست.');
   const at = nowSeconds();
@@ -732,7 +735,7 @@ export async function resolveRound(db: Db, warId: number, settings: SettingsBund
     await applyLosses(db, defender.id, outcome.defenderLossesByCategory, at);
   }
 
-  if (finished) await finalizeWar(db, warId, settings, at);
+  if (finished) await finalizeWar(db, warId, settings, at, opts.env);
   return { round: nextRound, finished, outcome };
 }
 
@@ -761,7 +764,7 @@ async function applyLosses(db: Db, nationId: number, lossesByCategory: Record<st
  * (initial power minus all recorded round losses), so the outcome always
  * matches the round reports the players saw — it is never a fresh re-roll.
  */
-export async function finalizeWar(db: Db, warId: number, settings: SettingsBundle, at = nowSeconds()) {
+export async function finalizeWar(db: Db, warId: number, settings: SettingsBundle, at = nowSeconds(), env?: Partial<Env>) {
   const war = await loadWar(db, warId);
   if (war.status === 'ended') return { status: 'ended', winnerNationId: war.winner_nation_id, indemnity: 0, winnerSide: 'draw' as const };
   const attacker = await db.first<NationRow>(sql`SELECT * FROM nations WHERE id = ${war.attacker_nation_id}`);
@@ -840,6 +843,26 @@ export async function finalizeWar(db: Db, warId: number, settings: SettingsBundl
     await adjustSatisfaction(db, loser.id, -12, 'شکست در جنگ');
     await adjustStability(db, loser.id, -8, 'شکست در جنگ');
     await adjustStability(db, winner.id, 5, 'پیروزی در جنگ');
+  }
+
+  // «فتح کامل یک کشور!» — فقط وقتی مهاجم با نابودی کامل قدرت مدافع پیروز شده باشد
+  if (winnerSide === 'attacker' && defRemaining === 0 && defStart > 0) {
+    try {
+      const postEnv = (env ?? {}) as Env;
+      await publishToChannel(db, postEnv, {
+        kind: 'war',
+        title: 'فتح کامل یک کشور!',
+        body: [
+          `کشور ${defender.flag} <b>${escapeHtml(defender.name)}</b> توسط ${attacker.flag} <b>${escapeHtml(attacker.name)}</b> به‌طور کامل فتح و منابعش غارت شد!`,
+          '',
+          `امپراتوری ${escapeHtml(attacker.name)} با اقتدار تمام گسترش یافت.`,
+        ].join('\n'),
+        nationId: attacker.id,
+        targetNationId: defender.id,
+      });
+    } catch (err) {
+      console.error('[war] اعلام فتح کامل در کانال ناموفق بود:', err instanceof Error ? err.message : err);
+    }
   }
 
   const summaryLine = winnerSide === 'draw' ? 'نتیجه: تساوی' : `برنده: ${winner.name}`;

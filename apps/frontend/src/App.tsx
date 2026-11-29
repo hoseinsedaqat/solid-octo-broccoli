@@ -91,6 +91,7 @@ const ADMIN_ROUTES: { pattern: string; Comp: Page }[] = [
   { pattern: '/app/admin/diplomacy', Comp: admin('AdminDiplomacy') },
   { pattern: '/app/admin/ranking', Comp: admin('AdminRankingConfig') },
   { pattern: '/app/admin/currency', Comp: admin('AdminFxPage') },
+  { pattern: '/app/admin/vip-prices', Comp: admin('AdminVipPricesPage') },
   { pattern: '/app/admin/branding', Comp: admin('AdminBranding') },
   { pattern: '/app/admin/broadcast', Comp: admin('AdminBroadcast') },
   { pattern: '/app/admin/jobs', Comp: admin('AdminJobs') },

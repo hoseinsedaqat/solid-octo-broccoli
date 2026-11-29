@@ -7,6 +7,9 @@ import { uuid } from '../core/ids';
 import type { NationRow } from '../db/queries';
 import { audit } from './auditService';
 import { notify } from './notificationService';
+import { publishToChannel } from './channelService';
+import { escapeHtml } from '../bot/telegram';
+import type { Env } from '../types';
 
 export interface BuildingView {
   key: string;
@@ -54,6 +57,49 @@ export function buildSpeed(env: { BUILD_SPEED?: string | undefined } | null | un
 
 const BUILDING_BY_KEY = new Map(BUILDINGS.map((b) => [b.key, b] as const));
 
+/** اعلام «پروژهٔ جدید تکمیل شد!» در کانال رسمی — فقط پس از ثبت موفق پروژه در دیتابیس */
+async function announceProjectCompletion(
+  db: Db,
+  nationId: number,
+  building: { nameFa: string; emoji: string },
+  project: { building_key: string; kind: 'build' | 'upgrade'; level: number; cost: number },
+  categoryFa: string,
+  at: number,
+  env?: Partial<Env>,
+): Promise<void> {
+  try {
+    const nation = await db.first<{ id: number; name: string; flag: string }>(
+      sql`SELECT id, name, flag FROM nations WHERE id = ${nationId}`,
+    );
+    if (!nation) return;
+    const def = BUILDING_BY_KEY.get(project.building_key as BuildingKey);
+    let effectLine = '';
+    if (def?.grant.kind === 'fortification') {
+      effectLine = `اثر پروژه: <b>+${def.grant.quantity}</b> سطح استحکامات`;
+    } else if (def?.grant.kind === 'units') {
+      const t = await db.first<{ name_fa: string }>(
+        sql`SELECT name_fa FROM equipment_templates WHERE code = ${def.grant.templateCode ?? ''}`,
+      );
+      effectLine = `اثر پروژه: <b>+${Number(def.grant.quantity).toLocaleString('en-US')}</b> ${escapeHtml(t?.name_fa ?? def.grant.templateCode ?? 'واحد')} به انبار اضافه شد`;
+    }
+    const projectTitle = project.kind === 'build' ? building.nameFa : `ارتقای ${building.nameFa} به سطح ${project.level}`;
+    const body = [
+      `کشور ${nation.flag} <b>${escapeHtml(nation.name)}</b> پروژه‌ی «${escapeHtml(projectTitle)}» (${categoryFa}) را با موفقیت به بهره‌برداری رساند.`,
+      '',
+      `${project.kind === 'build' ? 'هزینه ساخت' : 'هزینه پروژه'}: ${Number(project.cost).toLocaleString('en-US')} سکه`,
+      ...(effectLine ? [effectLine] : []),
+      '',
+      'اقتصاد این کشور در حال رونق‌گیری است!',
+    ].join('\n');
+    const postEnv = (env ?? {}) as Env;
+    await publishToChannel(db, postEnv, { kind: 'news', title: 'پروژه‌ی جدید تکمیل شد!', body, nationId: nation.id });
+  } catch (err) {
+    // کانال هرگز نباید عملیات بازی را خراب کند
+    console.error('[build] اعلام پروژه در کانال ناموفق بود:', err instanceof Error ? err.message : err);
+  }
+}
+
+
 /** پادگان ظرفیت نیرو را بالا می‌برد؛ پایهٔ ظرفیت ۲ است و هر سطح +۱ */
 function barracksCapacity(level: number) {
   return 2 + level;
@@ -68,7 +114,7 @@ function projectHash(nationId: number, key: string, kind: string, level: number)
 }
 
 /** پروژه‌های سررسیده را می‌بندد و اثرشان را اعمال می‌کند؛ هر مسیر خواندن/نوشتن ساخت‌وساز از اینجا رد می‌شود */
-export async function sweepBuildProjects(db: Db, nationId: number, now = nowSeconds()): Promise<number> {
+export async function sweepBuildProjects(db: Db, nationId: number, now = nowSeconds(), env?: Partial<Env>): Promise<number> {
   const due = await db.all<{
     id: string;
     building_key: string;
@@ -111,6 +157,7 @@ export async function sweepBuildProjects(db: Db, nationId: number, now = nowSeco
       );
     }
     await db.batch(statements);
+    await announceProjectCompletion(db, nationId, building, project, building.categoryFa, at, env);
     await audit(db, {
       actor: null,
       action: project.kind === 'build' ? 'build.complete' : 'build.upgrade_complete',
@@ -148,8 +195,8 @@ async function activeProjects(db: Db, nationId: number) {
   );
 }
 
-export async function buildState(db: Db, nation: NationRow, now = nowSeconds()) {
-  await sweepBuildProjects(db, nation.id, now);
+export async function buildState(db: Db, nation: NationRow, now = nowSeconds(), env?: Partial<Env>) {
+  await sweepBuildProjects(db, nation.id, now, env);
   const [rows, projects] = await Promise.all([
     db.all<{ building_key: string; built_at: number; level: number }>(
       sql`SELECT building_key, built_at, COALESCE(level, 1) AS level FROM nation_buildings WHERE nation_id = ${nation.id}`,
@@ -247,11 +294,12 @@ export async function construct(
   key: string,
   now = nowSeconds(),
   speed = 1,
+  env?: Partial<Env>,
 ): Promise<ConstructResult> {
   const building = BUILDING_BY_KEY.get(key as BuildingKey);
   if (!building) throw ApiError.validation('سازهٔ انتخاب‌شده معتبر نیست.');
 
-  await sweepBuildProjects(db, nation.id, now);
+  await sweepBuildProjects(db, nation.id, now, env);
 
   const existing = await db.first<{ level: number }>(
     sql`SELECT COALESCE(level, 1) AS level FROM nation_buildings WHERE nation_id = ${nation.id} AND building_key = ${building.key}`,
@@ -306,7 +354,7 @@ export async function construct(
 
   // با سرعت‌گیر زادهٔ تست (BUILD_SPEED=0) پروژه همین‌جا تکمیل می‌شود — یک مسیر کد برای هر دو حالت
   if (durationSeconds === 0) {
-    await sweepBuildProjects(db, nation.id, now);
+    await sweepBuildProjects(db, nation.id, now, env);
   }
 
   if (durationSeconds > 0) {

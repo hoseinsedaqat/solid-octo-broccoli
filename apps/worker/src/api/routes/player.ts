@@ -305,14 +305,14 @@ playerRoutes.post('/budget/withdraw', async (c) => {
 
 playerRoutes.get('/buildings', async (c) => {
   const db = c.get('db');
-  return c.json(await buildState(db, c.get('nation')));
+  return c.json(await buildState(db, c.get('nation'), nowSeconds(), c.env));
 });
 
 /** ساخت یک سازه — هزینه از خزانه و جایزهٔ آن در همان تراکنش */
 playerRoutes.post('/buildings', async (c) => {
   const db = c.get('db');
   const body = parse(z.object({ buildingKey: z.string().min(1) }), await parseJson(c));
-  const result = await construct(db, c.get('nation'), body.buildingKey, nowSeconds(), buildSpeed(c.env));
+  const result = await construct(db, c.get('nation'), body.buildingKey, nowSeconds(), buildSpeed(c.env), c.env);
   return c.json(result);
 });
 

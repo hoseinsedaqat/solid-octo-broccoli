@@ -407,7 +407,7 @@ export async function dispatchAdminConfirm(
       return `✅ پیام همگانی به ${nations.length} کشور و کانال رسمی ارسال شد.`;
     }
     case 'war_end': {
-      await finalizeWar(ctx.db, Number(data.warId), ctx.settings, nowSeconds());
+      await finalizeWar(ctx.db, Number(data.warId), ctx.settings, nowSeconds(), ctx.env);
       await audit(ctx.db, { actor, action: 'war.admin_finalize', targetType: 'war', targetId: Number(data.warId) });
       return `✅ جنگ #${data.warId} به‌صورت ادمین خاتمه یافت.`;
     }

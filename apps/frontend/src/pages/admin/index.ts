@@ -5,3 +5,4 @@ export { AdminDetermineCountry } from './determineCountry';
 export { AdminEquipment, AdminStarter } from './shop';
 export { AdminWarConfig, AdminDiplomacy, AdminRankingConfig, AdminBranding, AdminBroadcast, AdminSettings } from './configs';
 export { AdminFxPage } from './Fx';
+export { AdminVipPricesPage } from './VipPrices';

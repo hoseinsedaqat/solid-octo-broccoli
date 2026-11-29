@@ -8,6 +8,7 @@ import { expireRequests } from '../services/diplomacyService';
 import { purgeExpiredSessions } from '../services/authService';
 import { isCronPaused, markJob, record, snapshotQuota, flushQuota } from '../services/quotaService';
 import { autoResolveDueStrikes } from '../services/strikeService';
+import { sweepBuildProjects } from '../services/buildService';
 import { autoDisasterJob } from '../services/disasterService';
 import { publishToChannel } from '../services/channelService';
 import { listRankings } from '../services/newsService';
@@ -72,9 +73,10 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   const paused = await isCronPaused(db, settings);
 
   // income is claim-based («دریافت درآمد» in بانک مرکزی) — no auto-credit cron
-  await run('wars', () => warJob(db, settings, now));
+  await run('wars', () => warJob(db, settings, now, env));
   await run('war_expiry', () => warExpiryJob(db, settings, now));
   await run('strikes', () => strikeJob(db, env, now));
+  await run('build_sweep', () => buildSweepJob(db, env, now));
   if (paused) {
     push({ job: 'ranking', processed: 0, ok: true, detail: 'skipped:quota-guard' });
     push({ job: 'diplomacy_expiry', processed: 0, ok: true, detail: 'skipped:quota-guard' });
@@ -91,13 +93,25 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   return { startedAt, finishedAt: nowSeconds(), jobs, ...({ cron: eventCron ?? null } as object) };
 }
 
+/** پروژه‌های ساخت سررسیده را می‌بندد و خبر تکمیل‌شان را در کانال منتشر می‌کند */
+async function buildSweepJob(db: Db, env: Env, now: number): Promise<JobOutput> {
+  const rows = await db.all<{ nation_id: number }>(
+    sql`SELECT DISTINCT nation_id FROM nation_build_projects WHERE completes_at <= ${now} LIMIT 25`,
+  );
+  let done = 0;
+  for (const r of rows) {
+    done += await sweepBuildProjects(db, Number(r.nation_id), now, env);
+  }
+  return { processed: done, detail: String(done) };
+}
+
 /** executes every war round that is due (capped per run) */
-async function warJob(db: Db, settings: SettingsBundle, now: number): Promise<JobOutput> {
+async function warJob(db: Db, settings: SettingsBundle, now: number, env?: Env): Promise<JobOutput> {
   const due = await listDueWars(db, now, 12);
   let done = 0;
   for (const w of due) {
     try {
-      await resolveRound(db, w.id, settings, { force: true });
+      await resolveRound(db, w.id, settings, { force: true, env });
       done++;
     } catch (err) {
       await markJob(db, 'wars', { error: `${w.id}: ${err instanceof Error ? err.message.slice(0, 120) : 'round failed'}` });
@@ -105,7 +119,7 @@ async function warJob(db: Db, settings: SettingsBundle, now: number): Promise<Jo
   }
   const overdue = await listOverdueWars(db, now, 8);
   for (const w of overdue) {
-    await finalizeWar(db, w.id, settings, now);
+    await finalizeWar(db, w.id, settings, now, env);
     done++;
   }
   return { processed: done, detail: String(done) };
@@ -208,7 +222,7 @@ export async function triggerJobsManually(env: Env, db: Db, jobs: string[]): Pro
   for (const job of jobs) {
     switch (job) {
       case 'wars':
-        await runOne(job, () => warJob(db, settings, now));
+        await runOne(job, () => warJob(db, settings, now, env));
         break;
       case 'war_expiry':
         await runOne(job, () => warExpiryJob(db, settings, now));
@@ -224,6 +238,9 @@ export async function triggerJobsManually(env: Env, db: Db, jobs: string[]): Pro
         break;
       case 'strikes':
         await runOne(job, () => strikeJob(db, env, now));
+        break;
+      case 'build_sweep':
+        await runOne(job, () => buildSweepJob(db, env, now));
         break;
       case 'disasters':
         await runOne(job, () => disasterJob(db, env, now));

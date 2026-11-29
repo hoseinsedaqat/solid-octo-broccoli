@@ -126,7 +126,7 @@ export async function execScript(db: D1Database, sql: string): Promise<number> {
 
 export const BOT_TOKEN = '123456:TEST-token-for-harness-only';
 
-export const MIGRATIONS = ['0001_init.sql', '0002_rate_limits.sql', '0003_war_attack_plan.sql', '0004_attack_plan_remaining.sql', '0005_defense_plan_daily_prizes.sql', '0006_transactions_prize_type.sql', '0007_central_bank.sql', '0008_nation_buildings.sql', '0009_resources.sql', '0010_catalog_operations.sql', '0011_channel_operations.sql'].map((f) => ({
+export const MIGRATIONS = ['0001_init.sql', '0002_rate_limits.sql', '0003_war_attack_plan.sql', '0004_attack_plan_remaining.sql', '0005_defense_plan_daily_prizes.sql', '0006_transactions_prize_type.sql', '0007_central_bank.sql', '0008_nation_buildings.sql', '0009_resources.sql', '0010_catalog_operations.sql', '0011_channel_operations.sql', '0012_nation_catalog.sql'].map((f) => ({
   name: f,
   sql: readFileSync(join(ROOT, 'apps/worker/migrations', f), 'utf8'),
 }));
@@ -334,13 +334,23 @@ export async function botCallback(world: World, telegramId: number, data: string
   });
 }
 
-/** full onboarding through the bot, exactly like a real player */
-export async function onboardViaBot(world: World, telegramId: number, nationName: string, leaderName: string, flagIndex = 0) {
+/**
+ * full onboarding through the NEW tiered picker (exactly like a real player):
+ * starts the game, then claims the first available catalog option (معمولی → متوسط → گروهک‌ها).
+ * nationName/leaderName/flagIndex are ignored (options — and their flags — come from the catalog).
+ */
+export async function onboardViaBot(world: World, telegramId: number, _nationName?: string, _leaderName?: string, _flagIndex?: number) {
   await botText(world, telegramId, '/start');
-  await botText(world, telegramId, nationName);
-  await botText(world, telegramId, leaderName);
-  await botCallback(world, telegramId, `flag:${flagIndex}`);
-  const row = await first<{ id: number }>(world.db, `SELECT id FROM nations WHERE name = ?`, nationName);
-  if (!row) throw new Error(`onboarding did not create "${nationName}"`);
-  return Number(row.id);
+  const row = await first<{ key: string }>(
+    world.db,
+    `SELECT key FROM nation_catalog
+      WHERE tier IN ('regular','medium','group') AND owner_user_id IS NULL
+      ORDER BY CASE tier WHEN 'regular' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, sort_order ASC
+      LIMIT 1`,
+  );
+  if (!row) throw new Error('nation catalog exhausted in this test world');
+  await botCallback(world, telegramId, `claim:${row.key}`);
+  const nation = await first<{ id: number }>(world.db, `SELECT id FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = ?)`, telegramId);
+  if (!nation) throw new Error('catalog claim did not create a nation');
+  return Number(nation.id);
 }

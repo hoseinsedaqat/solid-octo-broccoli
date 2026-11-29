@@ -1,4 +1,4 @@
-import { FLAG_CHOICES, DAILY_PRIZES, DEFENSE_ARRANGEMENT, DEFENSE_FORTIFICATION_TOKEN, BANK_LOAN, BUILDINGS, type PlayerPage } from '@ww/shared';
+import { DAILY_PRIZES, DEFENSE_ARRANGEMENT, DEFENSE_FORTIFICATION_TOKEN, BANK_LOAN, BUILDINGS, type PlayerPage } from '@ww/shared';
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
 import { nowSeconds } from '../core/format';
@@ -15,7 +15,7 @@ import {
 import { loadNationOwnedBy, relationCounts, txLabel } from '../db/queries';
 import { listCategories, listCategoryItems, purchase, inventoryView } from '../services/shopService';
 import { listTransactions } from '../services/financeService';
-import { listNations, respondToWar, getWarsForNation, getWarDetail, resolveRound, requestPeace, mapWar, loadDefensePlan } from '../services/warService';
+import { respondToWar, getWarDetail, resolveRound, requestPeace, loadDefensePlan } from '../services/warService';
 import { listIncoming, decideRequest, listRelations } from '../services/diplomacyService';
 import { createStatement } from '../services/statementService';
 import { prizeState, claimDailyPrize } from '../services/dailyPrizeService';
@@ -23,7 +23,8 @@ import { bankState, claimIncome, takeLoan, repayLoan } from '../services/bankSer
 import { buildState, buildSpeed, construct } from '../services/buildService';
 import { listRankings } from '../services/newsService';
 import { configureTelegramApiBase, TelegramApi, escapeHtml, coins, type TgCallbackQuery, type TgMessage, type TgUpdate, type InlineKeyboardButton, type KeyboardRow } from './telegram';
-import { backButton, CATEGORY_BACK_TEXT, CATEGORY_TO_KEY, CATEGORY_KEYPAD, CATEGORY_ENTRY_TEXT, flagKeyboard, formatNumber, formatNumber as fmt, mainMenu, moreMenu, pager, percent, REPLY_MENU, REPLY_TO_LABEL, statLine, yesNoRows } from './ui';
+import { backButton, CATEGORY_BACK_TEXT, CATEGORY_TO_KEY, CATEGORY_KEYPAD, CATEGORY_ENTRY_TEXT, formatNumber, formatNumber as fmt, mainMenu, moreMenu, pager as pagerRows, percent, REPLY_MENU, REPLY_TO_LABEL, statLine, yesNoRows } from './ui';
+import { sendTierPicker, sendTierList, sendPickInfo, sendVipPurchase, claimAndReply, sendTargetGrid } from './catalog';
 import { sendManageMenu, sendAssetsCardFor, renderManageSection } from './manage';
 import { sendCurrencyHome, sendCurrencyRates, sendCurrencyPick, sendCurrencyPageFor, fxConfirmRows, fxPerform } from './fx';
 import { sendAttackIntro, sendDiplomacyMenuFor, sendReligionMenu, sendGovernmentMenu, setReligion, setGovernment, sendPeaceList, doPeace, sendDeclareTargets, pendingStrikesCard } from './warOps';
@@ -101,11 +102,11 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
     return { handled: 'empty' };
   }
 
-  if (flow?.state === 'onb:name') {
-    return continueOnboarding(ctx, identity.userId, from.id, 'name', text);
-  }
-  if (flow?.state === 'onb:leader') {
-    return continueOnboarding(ctx, identity.userId, from.id, 'leader', text);
+  if (flow?.state === 'onb:name' || flow?.state === 'onb:leader' || flow?.state === 'onb:flag') {
+    // انتخاب کشور اکنون از کاتالوگ انجام می‌شود؛ جریان کهنه را پاک کن و دوباره پیشنهاد بده
+    await clearFlow(ctx.db, identity.userId);
+    await sendTierPicker(ctx, message.chat.id);
+    return { handled: 'tier_picker_stale' };
   }
   if (flow?.state === 'stmt:text') {
     const nation = await currentNation(ctx, identity.userId);
@@ -160,7 +161,7 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
       await ctx.tg.sendMessage(message.chat.id, 'ابتدا کشور بسازید.', { inline: [[{ text: '🏳️ ساخت کشور', callback_data: 'new' }]] });
       return { handled: 'reply:attack:no_nation' };
     }
-    await sendAttackIntro(ctx, message.chat.id);
+    await sendAttackIntro(ctx, message.chat.id, nation.id);
     return { handled: 'reply:attack' };
   }
   if (text === '💱 بازار ارز') {
@@ -421,7 +422,7 @@ async function handleCommand(ctx: BotCtx, message: TgMessage, updateId: number):
         }
         return { handled: 'start:admin' };
       }
-      if (nations.length === 0) return startOnboarding(ctx, message, identity.userId);
+      if (nations.length === 0) { await sendTierPicker(ctx, message.chat.id); return { handled: 'start:tier' }; }
       await ctx.tg.sendMessage(message.chat.id, await welcomeText(ctx, identity.userId), { inline: mainMenu(ctx.webAppUrl) });
       return { handled: 'start' };
     }
@@ -452,7 +453,7 @@ async function handleCommand(ctx: BotCtx, message: TgMessage, updateId: number):
       await ctx.tg.sendMessage(message.chat.id, helpText(), { inline: backButton('🏠 منوی اصلی') });
       return { handled: 'help' };
     case '/menu':
-      if (nations.length === 0) return startOnboarding(ctx, message, identity.userId);
+      if (nations.length === 0) { await sendTierPicker(ctx, message.chat.id); return { handled: 'menu:tier' }; }
       await ctx.tg.sendMessage(message.chat.id, await welcomeText(ctx, identity.userId), { inline: mainMenu(ctx.webAppUrl) });
       await sendMainMenu(ctx, message.chat.id);
       return { handled: 'menu' };
@@ -560,71 +561,7 @@ function statusLabel(status: string): string {
   )[status] ?? status;
 }
 
-/* -------------------------------- onboarding ------------------------------- */
-
-async function startOnboarding(ctx: BotCtx, message: TgMessage, userId: number) {
-  await ctx.db.run(
-    sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
-         VALUES (${userId}, 'onb:name', NULL, ${nowSeconds()}, ${nowSeconds() + 86400})
-         ON CONFLICT (user_id) DO UPDATE SET state = 'onb:name', data = NULL, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
-  );
-  await ctx.tg.sendMessage(message.chat.id, `${ctx.settings.branding.welcomeText}\n\n${ctx.settings.branding.nationNamePrompt}`, {
-    inline: [[{ text: '❌ انصراف', callback_data: 'flow:cancel' }]],
-  });
-  return { handled: 'onboarding' };
-}
-
-async function continueOnboarding(ctx: BotCtx, userId: number, telegramId: number, step: 'name' | 'leader', text: string) {
-  if (step === 'name') {
-    const name = text.slice(0, 30);
-    if (name.trim().length < 3) {
-      await ctx.tg.sendMessage(telegramId, ctx.settings.branding.nationNamePrompt);
-      return { handled: 'onb:retry' };
-    }
-    const dup = await ctx.db.first<{ id: number }>(sql`SELECT id FROM nations WHERE name = ${name.trim()} COLLATE NOCASE`);
-    if (dup) {
-      await ctx.tg.sendMessage(telegramId, '⚠️ این نام کشور قبلاً ثبت شده است.\n' + ctx.settings.branding.nationNamePrompt);
-      return { handled: 'onb:duplicate' };
-    }
-    await ctx.db.run(
-      sql`UPDATE bot_flow_states SET state = 'onb:leader', data = ${JSON.stringify({ name: name.trim() })}, updated_at = ${nowSeconds()} WHERE user_id = ${userId}`,
-    );
-    await ctx.tg.sendMessage(telegramId, ctx.settings.branding.leaderNamePrompt, { inline: [[{ text: '❌ انصراف', callback_data: 'flow:cancel' }]] });
-    return { handled: 'onb:leader' };
-  }
-
-  const flow = await ctx.db.first<{ data: string | null }>(sql`SELECT data FROM bot_flow_states WHERE user_id = ${userId}`);
-  const name = (safeJson(flow?.data)?.name as string) ?? text.slice(0, 30);
-  const leaderName = text.slice(0, 40).trim();
-  if (leaderName.length < 2) {
-    await ctx.tg.sendMessage(telegramId, ctx.settings.branding.leaderNamePrompt);
-    return { handled: 'onb:retry' };
-  }
-  await ctx.db.run(sql`UPDATE bot_flow_states SET state = 'onb:flag', data = ${JSON.stringify({ name, leaderName })} WHERE user_id = ${userId}`);
-  await ctx.tg.sendMessage(telegramId, ctx.settings.branding.flagPrompt, { inline: flagKeyboard() });
-  return { handled: 'onb:flag' };
-}
-
-async function finishOnboarding(ctx: BotCtx, userId: number, telegramId: number, flag: string) {
-  const flow = await ctx.db.first<{ data: string | null }>(sql`SELECT data FROM bot_flow_states WHERE user_id = ${userId}`);
-  const data = safeJson(flow?.data);
-  const name = String(data.name ?? '');
-  const leaderName = String(data.leaderName ?? '');
-  if (!name || !leaderName) {
-    await clearFlow(ctx.db, userId);
-    await ctx.tg.sendMessage(telegramId, 'متأسفانه مراحل ثبت‌نام ناتمام ماند. دوباره /start را ارسال کنید.');
-    return;
-  }
-  try {
-    const result = await createNation(ctx.db, { userId, telegramId }, { name, leaderName, flag }, ctx.settings);
-    await clearFlow(ctx.db, userId);
-    await ctx.tg.sendMessage(telegramId, `✅ ${result.summary}`, { inline: mainMenu(ctx.webAppUrl) });
-    await sendMainMenu(ctx, telegramId);
-  } catch (err) {
-    const message = err instanceof ApiError ? err.message : 'خطا در ثبت کشور. دوباره تلاش کنید.';
-    await ctx.tg.sendMessage(telegramId, `⚠️ ${escapeHtml(message)}`, { inline: [[{ text: '🔁 تلاش دوباره', callback_data: 'new' }]] });
-  }
-}
+/* ------------------------------ flow utilities ----------------------------- */
 
 function safeJson(v: unknown): Record<string, unknown> {
   try {
@@ -682,16 +619,45 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         await answer();
         return { handled: 'flow_cancel' };
       case 'new': {
-        if (!ctx.tg.enabled) throw ApiError.internal('ربات پیکربندی نشده است.');
-        await startOnboardingCallback(ctx, chatId, messageId, identity.userId);
+        await sendTierPicker(ctx, chatId, { editMessageId: messageId });
         await answer();
-        return { handled: 'onboarding' };
+        return { handled: 'tier_picker' };
       }
-      case 'flag': {
-        const flag = FLAG_CHOICES[Number(rest[0])] ?? '🏳️';
-        await finishOnboarding(ctx, identity.userId, chatId, flag);
+      case 'tier': {
+        const tier = String(rest[0] ?? '') as 'vip' | 'medium' | 'regular' | 'group';
+        if (!['vip', 'medium', 'regular', 'group'].includes(tier)) {
+          await answer('دستهٔ نامعتبر است.', true);
+          return { handled: 'tier:invalid' };
+        }
+        await sendTierList(ctx, chatId, tier, { editMessageId: messageId });
         await answer();
-        return { handled: 'flag' };
+        return { handled: `tier:${tier}` };
+      }
+      case 'pick': {
+        await sendPickInfo(ctx, chatId, String(rest[0] ?? ''), { editMessageId: messageId });
+        await answer();
+        return { handled: 'pick' };
+      }
+      case 'vipbuy': {
+        await sendVipPurchase(ctx, chatId, String(rest[0] ?? ''), { editMessageId: messageId });
+        await answer();
+        return { handled: 'vipbuy' };
+      }
+      case 'claim': {
+        const existing = await currentNation(ctx, identity.userId);
+        if (existing) {
+          await answer('شما قبلاً کشور/گروهک دارید.', true);
+          return { handled: 'claim:already_owned' };
+        }
+        await claimAndReply(
+          ctx,
+          chatId,
+          { userId: identity.userId, telegramId: from.id, firstName: from.first_name ?? null },
+          String(rest[0] ?? ''),
+          { editMessageId: messageId },
+        );
+        await answer();
+        return { handled: 'claim' };
       }
       case 'nav': {
         const page = rest[0] as PlayerPage;
@@ -699,6 +665,13 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           await sendManageMenu(ctx, chatId, { editMessageId: messageId });
           await answer();
           return { handled: 'nav:manage' };
+        }
+        if (page === 'war') {
+          const nation = await currentNation(ctx, identity.userId);
+          if (!nation) throw ApiError.forbidden('ابتدا کشور بسازید.');
+          await sendTargetGrid(ctx, 'attack', chatId, nation.id, { editMessageId: messageId });
+          await answer();
+          return { handled: 'nav:war' };
         }
         await renderPageCallback(ctx, chatId, messageId, identity.userId, page);
         await answer();
@@ -750,7 +723,9 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           return { handled: 'war:list' };
         }
         if (rest[0] === 'targets') {
-          await renderWarTargets(ctx, chatId, messageId, identity.userId, Number(rest[1] ?? 0));
+          const nation = await currentNation(ctx, identity.userId);
+          if (!nation) throw ApiError.forbidden('ابتدا کشور بسازید.');
+          await sendTargetGrid(ctx, 'attack', chatId, nation.id, { editMessageId: messageId });
           await answer();
           return { handled: 'war:targets' };
         }
@@ -777,7 +752,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
             chatId,
             messageId,
             `🚀 حمله موشکی انجام شد!\nشناسهٔ عملیات: <b>${res.strikeId}</b>\nمهمات شلیک‌شده: <b>${committed.toLocaleString('en-US')} واحد</b>\n\n🚨 هشدار به مدافع ارسال شد؛ نتیجه پس از واکنش او (یا پایان مهلت) محاسبه و در کانال رسمی منتشر می‌شود.`,
-            [[{ text: '📜 جنگ‌های من', callback_data: 'war:list' }, { text: '🏠 منو', callback_data: 'm' }]],
+            [[{ text: '🏠 منو', callback_data: 'm' }]],
           );
           await answer();
           return { handled: 'war:go' };
@@ -989,7 +964,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
             await answer('سازه نامعتبر است.', true);
             return { handled: 'build:ask:bad' };
           }
-          const state = await buildState(ctx.db, nation);
+          const state = await buildState(ctx.db, nation, nowSeconds(), ctx.env);
           const built = Boolean(state.buildings.find((x) => x.key === b.key)?.built);
           const text = built
             ? `${b.emoji} <b>${b.nameFa}</b>\n\n✅ این سازه قبلاً ساخته شده است.`
@@ -1009,7 +984,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         if (sub === 'go') {
           const key = String(rest[1] ?? '');
           try {
-            const res = await construct(ctx.db, nation, key, nowSeconds(), buildSpeed(ctx.env));
+            const res = await construct(ctx.db, nation, key, nowSeconds(), buildSpeed(ctx.env), ctx.env);
             const doneLine = res.completed
               ? res.kind === 'build'
                 ? `🏗️ <b>${escapeHtml(res.building.nameFa)}</b> ساخته شد!`
@@ -1125,7 +1100,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         const action = rest[1] ?? 'view';
         if (action === 'view') {
           const detail = await getWarDetail(ctx.db, warId, [nation.id], false);
-          await ctx.tg.editMessageText(chatId, messageId, renderWarDetail(detail), [[{ text: '🔙 جنگ‌ها', callback_data: 'war:list' }, { text: '🏠 منو', callback_data: 'm' }]]);
+          await ctx.tg.editMessageText(chatId, messageId, renderWarDetail(detail), [[{ text: '🔙 بازگشت به حمله', callback_data: 'nav:war' }, { text: '🏠 منو', callback_data: 'm' }]]);
           await answer();
           return { handled: 'war:view' };
         }
@@ -1136,7 +1111,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           return { handled: 'war:respond' };
         }
         if (action === 'round') {
-          const res = await resolveRound(ctx.db, warId, ctx.settings, { force: false });
+          const res = await resolveRound(ctx.db, warId, ctx.settings, { force: false, env: ctx.env });
           await renderWarList(ctx, chatId, messageId, identity.userId);
           await answer(`نوبت ${res.round} اجرا شد${res.finished ? ' — جنگ پایان یافت' : ''}`);
           return { handled: 'war:round' };
@@ -1617,28 +1592,14 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
   }
 }
 
-async function startOnboardingCallback(ctx: BotCtx, chatId: number, messageId: number, userId: number) {
-  await ctx.db.run(
-    sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
-         VALUES (${userId}, 'onb:name', NULL, ${nowSeconds()}, ${nowSeconds() + 86400})
-         ON CONFLICT (user_id) DO UPDATE SET state = 'onb:name', data = NULL, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
-  );
-  await ctx.tg.editMessageText(chatId, messageId, ctx.settings.branding.nationNamePrompt, [[{ text: '❌ انصراف', callback_data: 'flow:cancel' }]]);
-}
-
 /* ------------------------------- page renderers ---------------------------- */
 
 async function renderPage(ctx: BotCtx, chatId: number, userId: number, page: PlayerPage, _messageId: number) {
   const nation = await currentNation(ctx, userId);
   if (!nation) {
-    await ctx.tg.sendMessage(chatId, 'شما هنوز کشوری نساخته‌اید.\n\n' + ctx.settings.branding.nationNamePrompt, {
-      inline: [[{ text: '🏳️ شروع ثبت‌نام', callback_data: 'new' }]],
+    await ctx.tg.sendMessage(chatId, 'شما هنوز کشور/گروهکی انتخاب نکرده‌اید.\n\nلطفاً دستهٔ کشور را انتخاب کنید:', {
+      inline: [[{ text: '🛂 انتخاب کشور', callback_data: 'new' }]],
     });
-    await ctx.db.run(
-      sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
-           VALUES (${userId}, 'onb:name', NULL, ${nowSeconds()}, ${nowSeconds() + 86400})
-           ON CONFLICT (user_id) DO UPDATE SET state = 'onb:name', updated_at = excluded.updated_at`,
-    );
     return { handled: `page:${page}:no_nation` };
   }
   if (page === 'defense') {
@@ -1747,16 +1708,9 @@ async function renderFor(ctx: BotCtx, nation: NationRow, page: PlayerPage): Prom
         inline: [[{ text: '🛡️ آرایش دفاعی', callback_data: 'def:back' }, { text: '⬅️ منو', callback_data: 'm' }]],
       };
     case 'war': {
-      const wars = await getWarsForNation(ctx.db, nation.id);
-      const text = [
-        '⚔️ <b>جنگ‌ها</b>',
-        '',
-        ...(wars.length === 0 ? ['جنگی ثبت نشده است.'] : []),
-        ...wars.slice(0, 6).map((w) => renderWarLine(w)),
-      ];
       return {
-        text: text.join('\n'),
-        inline: [[{ text: '🎯 انتخاب هدف حمله', callback_data: 'war:targets:0' }, { text: '📜 لیست جنگ‌ها', callback_data: 'war:list' }], ...backButton()],
+        text: ['⚔️ <b>حمله نظامی</b>', '', 'برای انتخاب هدف و آغاز حمله، دکمهٔ زیر را بزنید:'].join('\n'),
+        inline: [[{ text: '🎯 انتخاب هدف حمله', callback_data: 'war:targets:0' }], ...backButton()],
       };
     }
     case 'diplomacy': {
@@ -1815,11 +1769,6 @@ async function renderFor(ctx: BotCtx, nation: NationRow, page: PlayerPage): Prom
   }
 }
 
-function renderWarLine(w: ReturnType<typeof mapWar>): string {
-  const side = `${w.attackerFlag} ${w.attackerName} ⟷ ${w.defenderFlag} ${w.defenderName}`;
-  return `⚔️ <b>#${w.id}</b> ${side}\n   وضعیت: ${w.statusLabelFa} | نوبت ${w.roundsPlayed}/${w.maxRounds} | شانس مهاجم ${percent(w.attackerWinChance)}${w.outcomeSummary ? `\n   ${escapeHtml(w.outcomeSummary).slice(0, 120)}` : ''}`;
-}
-
 function renderWarDetail(detail: Awaited<ReturnType<typeof getWarDetail>>): string {
   const w = detail.war;
   const attackPlan = detail.attackPlan;
@@ -1850,23 +1799,6 @@ async function renderWarList(ctx: BotCtx, chatId: number, messageId: number, use
   if (!nation) throw ApiError.forbidden('کشوری یافت نشد.');
   const { text, inline } = await renderFor(ctx, nation, 'war');
   await ctx.tg.editMessageText(chatId, messageId, text, inline);
-}
-
-async function renderWarTargets(ctx: BotCtx, chatId: number, messageId: number, userId: number, offset: number) {
-  const nation = await currentNation(ctx, userId);
-  if (!nation) throw ApiError.forbidden('کشوری یافت نشد.');
-  const list = await listNations(ctx.db, { limit: 8, offset, excludeNationId: nation.id });
-  const buttons = list.map((n) => ({ text: `${n.flag} ${n.name} (#${n.worldRank})`, callback_data: `war:ask:${n.id}` }));
-  const rows: KeyboardRow<InlineKeyboardButton>[] = [];
-  for (let i = 0; i < buttons.length; i += 1) rows.push([buttons[i]!]);
-  rows.push(...pager('war:targets', offset, list.length < 8 ? offset + list.length : offset + 8, 8));
-  rows.push([{ text: '⬅️ بازگشت', callback_data: 'nav:war' }]);
-  await ctx.tg.editMessageText(
-    chatId,
-    messageId,
-    ['🎯 <b>انتخاب هدف</b>', '', 'احتمال پیروزی و خسارت قبل از ارسال درخواست محاسبه و نمایش داده می‌شود.', ...(list.length === 0 ? ['کشور دیگری وجود ندارد.'] : [])].join('\n'),
-    rows,
-  );
 }
 
 /* ------------------------- bot attack-plan picker ------------------------ */
@@ -2177,7 +2109,7 @@ async function shopCategoryBody(ctx: BotCtx, nation: NationRow, categoryKey: str
       callback_data: item.purchasable ? `item:${item.templateId}:0` : 'noop',
     },
   ]);
-  rows.push(...pager(`cat:${categoryKey}`, offset, items.length, 10));
+  rows.push(...pagerRows(`cat:${categoryKey}`, offset, items.length, 10));
   rows.push([{ text: '🔙 دسته‌بندی‌ها', callback_data: 'nav:marketplace' }, { text: '🏠 منو', callback_data: 'm' }]);
   const text = [
     `🛒 <b>${items.length} تجهیز در این دسته</b>`,
@@ -2519,13 +2451,13 @@ function buildingsRows(state: Awaited<ReturnType<typeof buildState>>): KeyboardR
 }
 
 async function sendBuildingsHome(ctx: BotCtx, chatId: number, nation: NationRow) {
-  const state = await buildState(ctx.db, nation);
+  const state = await buildState(ctx.db, nation, nowSeconds(), ctx.env);
   await ctx.tg.sendMessage(chatId, buildingsScreenText(state), { inline: buildingsRows(state) });
 }
 
 async function editBuildingsHome(ctx: BotCtx, chatId: number, messageId: number, nation: NationRow) {
   const fresh = await loadNationOwnedBy(ctx.db, Number(nation.owner_user_id), nation.id);
-  const state = await buildState(ctx.db, fresh ?? nation);
+  const state = await buildState(ctx.db, fresh ?? nation, nowSeconds(), ctx.env);
   await ctx.tg.editMessageText(chatId, messageId, buildingsScreenText(state), buildingsRows(state));
 }
 

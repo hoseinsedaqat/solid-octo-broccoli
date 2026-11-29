@@ -144,7 +144,7 @@ adminRoutes.post('/determine-country', write('users'), async (c) => {
     await parseJson(c),
   );
   const settings = await settingsFor(c);
-  const result = await determineCountry(c.get('db'), adminActorOf(c.get('user')), body, settings);
+  const result = await determineCountry(c.get('db'), adminActorOf(c.get('user')), body, settings, c.env);
   return c.json(result);
 });
 
@@ -620,17 +620,68 @@ adminRoutes.post('/backup/restore', write('backup'), async (c) => {
   return c.json({ applied });
 });
 
-adminRoutes.get('/currency-rates', async (c) => {
+adminRoutes.get('/currency-rates', requireAdmin('economy'), async (c) => {
   const { listCurrencyRates } = await import('../../services/currencyService');
   return c.json({ rates: await listCurrencyRates(c.get('db')) });
 });
 
-adminRoutes.put('/currency-rates/:key', async (c) => {
+adminRoutes.put('/currency-rates/:key', write('economy'), async (c) => {
   const db = c.get('db');
   const body = parse(z.object({ buyRate: z.coerce.number().positive(), sellRate: z.coerce.number().positive() }), await parseJson(c));
   const { setCurrencyRate } = await import('../../services/currencyService');
   const res = await setCurrencyRate(db, c.req.param('key'), body.buyRate, body.sellRate, c.get('user').userId);
   return c.json(res);
+});
+
+/* --------------------------- 💎 قیمت کشورهای VIP --------------------------- */
+
+adminRoutes.get('/vip-prices', requireAdmin('shop'), async (c) => {
+  const { listCatalog } = await import('../../services/catalogService');
+  const entries = await listCatalog(c.get('db'), 'vip');
+  return c.json({
+    prices: entries.map((e) => ({
+      key: e.key,
+      name_fa: e.name_fa,
+      flag: e.flag,
+      price_toman: e.price_toman ?? 0,
+      claimedBy: e.owner_user_id,
+      claimedAt: e.claimed_at,
+    })),
+  });
+});
+
+adminRoutes.put('/vip-prices/:key', write('shop'), async (c) => {
+  const db = c.get('db');
+  const body = parse(
+    z.object({ priceToman: z.coerce.number().int().min(0).max(1_000_000_000) }),
+    await parseJson(c),
+  );
+  const { getCatalogEntry } = await import('../../services/catalogService');
+  const entry = await getCatalogEntry(db, c.req.param('key'));
+  if (!entry || entry.tier !== 'vip') throw ApiError.notFound('این کشور VIP در کاتالوگ یافت نشد.');
+  if (entry.owner_user_id) throw ApiError.conflict('این کشور VIP قبلاً اختصاص یافته و قیمتش قفل است.');
+  await db.run(
+    sql`UPDATE nation_catalog SET price_toman = ${body.priceToman} WHERE key = ${entry.key}`,
+  );
+  await audit(db, {
+    actor: adminActorOf(c.get('user')),
+    action: 'admin.vip_price_set',
+    targetType: 'nation_catalog',
+    targetId: 0,
+    before: { key: entry.key, price_toman: entry.price_toman },
+    after: { key: entry.key, price_toman: body.priceToman },
+    reason: `تغییر قیمت VIP ${entry.name_fa}`,
+  });
+  return c.json({ ok: true, key: entry.key, priceToman: body.priceToman });
+});
+
+/* --------------------------- 🗂️ فهرست کاتالوگ (برای انتخاب کشور) --------------------------- */
+
+adminRoutes.get('/catalog', requireAdmin('users'), async (c) => {
+  const rows = await c.get('db').all<{ key: string; name_fa: string; flag: string; tier: string; price_toman: number | null; owner_user_id: number | null }>(
+    sql`SELECT key, name_fa, flag, tier, price_toman, owner_user_id FROM nation_catalog ORDER BY CASE tier WHEN 'vip' THEN 0 WHEN 'medium' THEN 1 WHEN 'regular' THEN 2 WHEN 'group' THEN 3 ELSE 4 END, sort_order ASC`,
+  );
+  return c.json({ catalog: rows });
 });
 
 export function mountAdmin(app: Hono<HonoEnv>) {
