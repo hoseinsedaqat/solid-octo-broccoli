@@ -31,6 +31,7 @@ const ADMIN_NAV: { path: string; label: string; emoji: string }[] = [
   { path: '/app/admin/war', label: 'جنگ', emoji: '⚔️' },
   { path: '/app/admin/diplomacy', label: 'دیپلماسی', emoji: '🕊️' },
   { path: '/app/admin/ranking', label: 'رتبه‌بندی', emoji: '🏆' },
+  { path: '/app/admin/currency', label: 'نرخ ارز', emoji: '💱' },
   { path: '/app/admin/branding', label: 'برندینگ', emoji: '🏷️' },
   { path: '/app/admin/broadcast', label: 'اطلاع‌رسانی', emoji: '📣' },
   { path: '/app/admin/jobs', label: 'کران', emoji: '⏱️' },
