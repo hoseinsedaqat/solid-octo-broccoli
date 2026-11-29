@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_BRANDING, EQUIPMENT_CATEGORIES, STARTER_ECONOMY, STARTER_PACK } from '@ww/shared';
+import { EQUIPMENT_CATEGORIES, STARTER_ECONOMY, STARTER_PACK } from '@ww/shared';
 import { all, createWorld, first, onboardViaBot, botText, botCallback, type World } from '../helpers/harness';
 
 let world: World;
@@ -12,14 +12,26 @@ afterAll(async () => {
   await world.dispose();
 });
 
+const lastMarkup = () => {
+  const msgs = world.sent.filter((s) => s.method === 'sendMessage' || s.method === 'editMessageText');
+  const last = msgs[msgs.length - 1];
+  return (last?.payload.reply_markup ?? {}) as { inline_keyboard?: { text: string; callback_data?: string }[][] };
+};
+const lastInlineLabels = () => (lastMarkup().inline_keyboard ?? []).flat().map((b) => String(b.text ?? ''));
+
 const sentTexts = () => world.sent.filter((s) => s.method === 'sendMessage' || s.method === 'editMessageText').map((s) => String(s.payload.text ?? ''));
 
 describe('bot onboarding (the real /start flow, offline)', () => {
-  it('answers /start with the documented welcome text and immediately starts onboarding', async () => {
+  it('answers /start with the 4-tier country picker (nothing is registered yet)', async () => {
     await botText(world, 900_001, '/start');
     const texts = sentTexts();
-    expect(texts.some((t) => t.includes(DEFAULT_BRANDING.welcomeTitle))).toBe(true);
-    expect(texts.some((t) => t.includes(DEFAULT_BRANDING.nationNamePrompt))).toBe(true);
+    expect(texts.some((t) => t.includes('نوع کشور خود را انتخاب کنید'))).toBe(true);
+    const labels = lastInlineLabels();
+    for (const needle of ['کشورهای VIP', 'کشورهای متوسط', 'کشورهای معمولی', 'گروهک']) {
+      expect(labels.some((l) => l.includes(needle))).toBe(true);
+    }
+    // هنوز کشوری ساخته نشده و هیچ جریانی در D1 ذخیره نشده
+    expect(await first(world.db, `SELECT id FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 900_001)`)).toBeNull();
   });
 
   it('shows the 10 main menu buttons (persistent keyboard + Mini App launcher)', async () => {
@@ -89,60 +101,130 @@ describe('bot onboarding (the real /start flow, offline)', () => {
     expect(more.some((m) => (m.inline_keyboard ?? []).flat().some((b) => b.callback_data === 'nav:diplomacy'))).toBe(true);
   });
 
-  it('walks name -> leader -> flag and grants the exact starter package', async () => {
-    const nationId = await onboardViaBot(world, 900_002, 'پرشیا نوین', 'رضا خان', 13);
+  it('lists the 13 regular countries with two tiers of exclusivity and claims سوئد for 900_002', async () => {
+    await botText(world, 900_002, '/start');
+    world.sent.length = 0;
+    await botCallback(world, 900_002, 'tier:regular');
+    const labels = lastInlineLabels();
+    // هر گزینهٔ معمولی که در DB هنوز آزاد است باید در فهرست دیده شود (همه‌شان «همین حالا» فهرست می‌شوند چون
+    // تست‌های دیگر در این فایل ممکن است بعضی را گرفته باشند)
+    const available = await all<{ name_fa: string }>(world.db, `SELECT name_fa FROM nation_catalog WHERE tier = 'regular' AND owner_user_id IS NULL`);
+    expect(available.length).toBeGreaterThan(0);
+    for (const row of available) {
+      expect(labels.some((l) => l.includes(row.name_fa))).toBe(true);
+    }
+    expect(labels.some((l) => l.includes('بازگشت'))).toBe(true);
+    // تأیید → ساخت کشور با همان مشخصات کاتالوگ + بستهٔ اولیه
+    await botCallback(world, 900_002, 'pick:reg_swe');
+    expect(lastInlineLabels().some((l) => l.includes('تأیید و ثبت نهایی'))).toBe(true);
+    await botCallback(world, 900_002, 'claim:reg_swe');
+    const texts = sentTexts();
+    expect(texts.some((t) => t.includes('کشور شما با موفقیت ثبت شد'))).toBe(true);
 
-    const nation = await first<any>(world.db, `SELECT * FROM nations WHERE id = ?`, nationId);
-    expect(nation.name).toBe('پرشیا نوین');
-    expect(nation.leader_name).toBe('رضا خان');
-    expect(nation.flag).toBe('🦅'); // FLAG_CHOICES[13]
+    const nation = await first<any>(world.db, `SELECT * FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 900_002)`);
+    expect(nation.name).toBe('سوئد');
+    expect(nation.catalog_key).toBe('reg_swe');
+    expect(nation.flag).toBe('🇸🇪');
     expect(Number(nation.treasury)).toBe(STARTER_ECONOMY.treasury);
     expect(Number(nation.last_income_cycle)).toBe(-1);
     expect(Number(nation.income_anchor_at)).toBeGreaterThan(0);
 
-    const inv = await all<any>(world.db, `SELECT i.quantity, t.code, t.name_fa FROM nation_inventory i JOIN equipment_templates t ON t.id = i.template_id WHERE i.nation_id = ?`, nationId);
-    // every starter line item exists, including the intentionally duplicated F-22 / F-35
+    const inv = await all<any>(world.db, `SELECT i.quantity, t.code, t.name_fa FROM nation_inventory i JOIN equipment_templates t ON t.id = i.template_id WHERE i.nation_id = ?`, nation.id);
     expect(inv).toHaveLength(Object.values(STARTER_PACK).reduce((n, items) => n + items.length, 0));
-    const names = inv.map((r) => r.name_fa).sort();
-    expect(names.filter((n) => n === 'F-22 Raptor')).toHaveLength(1);
-    expect(names.filter((n) => n.startsWith('F-22')).length).toBeGreaterThan(1); // also in air-air defense
 
-    const econ = await first<any>(world.db, `SELECT * FROM nation_economy WHERE nation_id = ?`, nationId);
+    const econ = await first<any>(world.db, `SELECT * FROM nation_economy WHERE nation_id = ?`, nation.id);
     expect(Number(econ.factory_income)).toBe(STARTER_ECONOMY.factoryIncome);
     expect(Number(econ.mine_income)).toBe(STARTER_ECONOMY.mineIncome);
     expect(Number(econ.gross_income)).toBe(STARTER_ECONOMY.factoryIncome + STARTER_ECONOMY.mineIncome);
 
-    const tx = await first<any>(world.db, `SELECT * FROM transactions WHERE nation_id = ? AND type = 'starter_grant'`, nationId);
+    const tx = await first<any>(world.db, `SELECT * FROM transactions WHERE nation_id = ? AND type = 'starter_grant'`, nation.id);
     expect(Number(tx!.amount)).toBe(STARTER_ECONOMY.treasury);
-    expect(tx!.idempotency_key).toBe(`starter:${nationId}`);
+    expect(tx!.idempotency_key).toBe(`starter:${nation.id}`);
+
+    // کاتالوگ: سوئد دیگر در فهرست بازیکنان دیگر دیده نمی‌شود
+    const owned = await first<{ owner_user_id: number }>(world.db, `SELECT owner_user_id FROM nation_catalog WHERE key = 'reg_swe'`);
+    expect(Number(owned!.owner_user_id)).toBe(nation.owner_user_id);
   });
 
-  it('rejects a too-short name but lets the player retry in the same flow', async () => {
+  it('claims the next free catalog option for a second player (separate catalog slot)', async () => {
+    // تست‌های قبلی ممکن است چند گزینهٔ معمولی را گرفته باشند؛ هر گزینهٔ آزاد را انتخاب و ادعا می‌کنیم
+    const free = await first<{ key: string; name_fa: string }>(
+      world.db,
+      `SELECT key, name_fa FROM nation_catalog WHERE tier = 'regular' AND owner_user_id IS NULL ORDER BY sort_order ASC LIMIT 1`,
+    );
+    expect(free).toBeTruthy();
     await botText(world, 900_003, '/start');
-    await botText(world, 900_003, 'ab');
-    expect(sentTexts().some((t) => t.includes('نام کشور'))).toBe(true);
-    await botText(world, 900_003, 'آتلانتیس');
-    await botText(world, 900_003, 'ملکه');
-    await botCallback(world, 900_003, 'flag:0');
-    const row = await first<{ id: number }>(world.db, `SELECT id FROM nations WHERE name = ?`, 'آتلانتیس');
-    expect(row).not.toBeNull();
+    await botCallback(world, 900_003, 'tier:regular');
+    await botCallback(world, 900_003, `claim:${free!.key}`);
+    const nation = await first<any>(world.db, `SELECT * FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 900_003)`);
+    expect(nation.name).toBe(free!.name_fa);
+    expect(nation.catalog_key).toBe(free!.key);
   });
 
-  it('keeps country names globally unique', async () => {
+  it('hides claimed countries from later players and rejects their claim', async () => {
     await botText(world, 900_004, '/start');
-    await botText(world, 900_004, 'پرشیا نوین'); // taken by 900_002
-    const err = sentTexts().slice(-1)[0] ?? '';
-    expect(err).toMatch(/قبلاً ثبت شده/);
-    expect(await first(world.db, `SELECT id FROM nations WHERE name = 'پرشیا نوین' AND owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 900_004)`)).toBeNull();
+    world.sent.length = 0;
+    await botCallback(world, 900_004, 'tier:regular');
+    // سوئد قبلاً گرفته شده → در فهرست نیست
+    expect(lastInlineLabels().some((l) => l.includes('سوئد'))).toBe(false);
+    // و حتی ثبت دستی هم رد می‌شود
+    await botCallback(world, 900_004, 'claim:reg_swe');
+    expect(sentTexts().some((t) => t.includes('قبلاً توسط بازیکن دیگری انتخاب شده'))).toBe(true);
+    expect(await first(world.db, `SELECT id FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 900_004)`)).toBeNull();
   });
 
-  it('persists the flow state in D1 (no worker-memory state)', async () => {
+  it('does not reserve a country before the player taps «تأیید و ثبت نهایی»', async () => {
+    await botText(world, 900_007, '/start');
+    await botCallback(world, 900_007, 'tier:regular');
+    const free = await first<{ key: string }>(world.db, `SELECT key FROM nation_catalog WHERE tier = 'regular' AND owner_user_id IS NULL ORDER BY sort_order ASC LIMIT 1`);
+    expect(free).toBeTruthy();
+    await botCallback(world, 900_007, `pick:${free!.key}`);
+    const row = await first<{ owner_user_id: number | null }>(world.db, `SELECT owner_user_id FROM nation_catalog WHERE key = ${`'${free!.key}'`}`);
+    expect(row!.owner_user_id).toBeNull();
+    expect(await first(world.db, `SELECT id FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 900_007)`)).toBeNull();
+  });
+
+  it('shows all 6 groups with an independent info page and claims one like a country', async () => {
     await botText(world, 900_005, '/start');
-    await botText(world, 900_005, 'کاخ جدید');
-    const state = await first<any>(world.db, `SELECT * FROM bot_flow_states WHERE user_id = (SELECT id FROM users WHERE telegram_user_id = 900_005)`);
-    expect(state).not.toBeNull();
-    expect(state.state).toBe('onb:leader');
-    expect(JSON.parse(state.data).name).toBe('کاخ جدید');
+    world.sent.length = 0;
+    await botCallback(world, 900_005, 'tier:group');
+    const labels = lastInlineLabels();
+    for (const g of ['داعش', 'طالبان', 'حماس', 'بوکوحرام', 'حزب‌الله', 'القاعده']) {
+      expect(labels.some((l) => l.includes(g))).toBe(true);
+    }
+    await botCallback(world, 900_005, 'pick:grp_hamas');
+    const info = sentTexts().find((t) => t.includes('حماس'));
+    expect(info).toBeTruthy();
+    expect(info!).toContain('گروهک');
+    expect(info!).toContain('سیستم مستقل');
+    await botCallback(world, 900_005, 'claim:grp_hamas');
+    const nation = await first<any>(world.db, `SELECT * FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 900_005)`);
+    expect(nation.name).toBe('حماس');
+    expect(nation.catalog_key).toBe('grp_hamas');
+    expect(String(nation.flag)).toBe('🟢');
+    expect(sentTexts().some((t) => t.includes('کشور شما با موفقیت ثبت شد'))).toBe(true);
+  });
+
+  it('shows VIP countries with toman prices and payment instructions but never auto-assigns them', async () => {
+    await botText(world, 900_006, '/start');
+    world.sent.length = 0;
+    await botCallback(world, 900_006, 'tier:vip');
+    const list = sentTexts().find((t) => t.includes('کشورهای VIP'));
+    expect(list).toBeTruthy();
+    const labels = lastInlineLabels();
+    expect(labels.some((l) => l.includes('آمریکا') && l.includes('۸۰٬۰۰۰'))).toBe(true);
+    expect(labels.some((l) => l.includes('هند') && l.includes('۵۰٬۰۰۰'))).toBe(true);
+    await botCallback(world, 900_006, 'vipbuy:vip_ind');
+    const purchase = sentTexts().find((t) => t.includes('خرید کشور هند'));
+    expect(purchase).toBeTruthy();
+    expect(purchase!).toContain('۵۰٬۰۰۰ تومان');
+    expect(purchase!).toContain('@Reza_78991');
+    // حتی اگر کسی callback تأیید VIP را جعل کند، بدون تأیید مدیر ثبت نمی‌شود
+    await botCallback(world, 900_006, 'claim:vip_ind');
+    expect(sentTexts().some((t) => t.includes('VIP'))).toBe(true);
+    expect(await first(world.db, `SELECT id FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 900_006)`)).toBeNull();
+    const vip = await first<{ owner_user_id: number | null }>(world.db, `SELECT owner_user_id FROM nation_catalog WHERE key = 'vip_ind'`);
+    expect(vip!.owner_user_id).toBeNull();
   });
 
   it('ignores a replayed webhook update (dedupe by update_id)', async () => {
@@ -216,8 +298,8 @@ describe('player API isolation', () => {
   it('serves only the nation owned by the session, never the one named in the query', async () => {
     const a = await world.api('POST', '/api/auth/dev-login', { body: { telegramId: 900_002 } });
     const b = await world.api('POST', '/api/auth/dev-login', { body: { telegramId: 900_003 } });
-    const nationA = await first<{ id: number }>(world.db, `SELECT id FROM nations WHERE name = 'پرشیا نوین'`);
-    const nationB = await first<{ id: number }>(world.db, `SELECT id FROM nations WHERE name = 'آتلانتیس'`);
+    const nationA = await first<{ id: number }>(world.db, `SELECT id FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 900_002)`);
+    const nationB = await first<{ id: number }>(world.db, `SELECT id FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = 900_003)`);
     expect(nationA).not.toBeNull();
     expect(nationB).not.toBeNull();
 

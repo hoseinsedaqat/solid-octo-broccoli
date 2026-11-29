@@ -262,13 +262,14 @@ export const BUDGET_POTS = [
 ] as const;
 
 /** وزارت ساخت‌وساز: سازه‌های یک‌بارساخت — ارقام و جوایز اینجا تغییر می‌کنند (عددها با پادگان/نیروی هوایی توازن داده می‌شوند؛ در صورت تغییر نظام، همین‌جا عوض کنید) */
+/** categoryFa: برچسب دسته‌بندی برای گزارش‌های کانال («پروژه‌ی …») */
 export const BUILDINGS = [
-  { key: 'barracks', emoji: '🪖', nameFa: 'پادگان نظامی', descFa: 'آموزش و جذب سرباز', cost: 10_000, durationSeconds: 7_200, grant: { kind: 'units', templateCode: 'rangers', quantity: 1000 } },
-  { key: 'airbase', emoji: '🛩️', nameFa: 'پایگاه هوایی', descFa: 'استقرار جنگنده‌ها', cost: 20_000, durationSeconds: 10_800, grant: { kind: 'units', templateCode: 'su57', quantity: 3 } },
-  { key: 'factory', emoji: '🏭', nameFa: 'کارخانه نظامی', descFa: 'تولید تجهیزات نظامی', cost: 30_000, durationSeconds: 9_000, grant: { kind: 'units', templateCode: 'leopard_2a7', quantity: 25 } },
-  { key: 'navalbase', emoji: '⚓', nameFa: 'پایگاه دریایی', descFa: 'استقرار ناوها و زیردریایی‌ها', cost: 25_000, durationSeconds: 10_800, grant: { kind: 'units', templateCode: 'nimitz', quantity: 1 } },
-  { key: 'shelter', emoji: '🛡️', nameFa: 'پناهگاه نظامی', descFa: 'افزایش مقاومت کشور', cost: 15_000, durationSeconds: 7_200, grant: { kind: 'fortification', quantity: 2 } },
-  { key: 'radar', emoji: '📡', nameFa: 'مرکز رادار', descFa: 'افزایش شناسایی تهدیدها', cost: 13_000, durationSeconds: 5_400, grant: { kind: 'units', templateCode: 'an_spy6', quantity: 3 } },
+  { key: 'barracks', emoji: '🪖', nameFa: 'پادگان نظامی', descFa: 'آموزش و جذب سرباز', cost: 10_000, durationSeconds: 7_200, categoryFa: 'پروژه‌ی نظامی', grant: { kind: 'units', templateCode: 'rangers', quantity: 1000 } },
+  { key: 'airbase', emoji: '🛩️', nameFa: 'پایگاه هوایی', descFa: 'استقرار جنگنده‌ها', cost: 20_000, durationSeconds: 10_800, categoryFa: 'پروژه‌ی هوایی', grant: { kind: 'units', templateCode: 'su57', quantity: 3 } },
+  { key: 'factory', emoji: '🏭', nameFa: 'کارخانه نظامی', descFa: 'تولید تجهیزات نظامی', cost: 30_000, durationSeconds: 9_000, categoryFa: 'پروژه‌ی صنعتی', grant: { kind: 'units', templateCode: 'leopard_2a7', quantity: 25 } },
+  { key: 'navalbase', emoji: '⚓', nameFa: 'پایگاه دریایی', descFa: 'استقرار ناوها و زیردریایی‌ها', cost: 25_000, durationSeconds: 10_800, categoryFa: 'پروژه‌ی دریایی', grant: { kind: 'units', templateCode: 'nimitz', quantity: 1 } },
+  { key: 'shelter', emoji: '🛡️', nameFa: 'پناهگاه نظامی', descFa: 'افزایش مقاومت کشور', cost: 15_000, durationSeconds: 7_200, categoryFa: 'پروژه‌ی دفاعی', grant: { kind: 'fortification', quantity: 2 } },
+  { key: 'radar', emoji: '📡', nameFa: 'مرکز رادار', descFa: 'افزایش شناسایی تهدیدها', cost: 13_000, durationSeconds: 5_400, categoryFa: 'پروژه‌ی امنیتی', grant: { kind: 'units', templateCode: 'an_spy6', quantity: 3 } },
 ] as const;
 /** سطح ارتقای یک ساختمان بعدی — هزینه = ۶۰٪ هزینه پایهٔ ساخت × سطح فعلی */
 export const BUILDING_UPGRADE_COST_FACTOR = 0.6;

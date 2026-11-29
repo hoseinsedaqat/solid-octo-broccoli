@@ -37,14 +37,16 @@ describe('bot attack wizard (آرایش حمله, step by step)', () => {
     // «⚔️ حمله» page renders the target picker entry point
     world.sent.length = 0;
     await botCallback(world, TID_A, 'nav:war');
-    expect(sentTexts().some((t) => t.includes('جنگ'))).toBe(true);
+    expect(sentTexts().some((t) => t.includes('انتخاب هدف حمله'))).toBe(true);
 
-    // target list renders the other nation as a tappable button
+    // target list renders the other nation as a tappable button (two per row)
     world.sent.length = 0;
     await botCallback(world, TID_A, 'war:targets:0');
     const targetMsg = world.sent.find((s) => s.method === 'editMessageText');
     const inline = ((targetMsg?.payload.reply_markup ?? {}) as { inline_keyboard?: { text: string }[][] }).inline_keyboard ?? [];
-    expect(inline.flat().some((b) => b.text.includes('بات‌دفاع'))).toBe(true);
+    const nameRow = await first<{ name: string }>(world.db, `SELECT name FROM nations WHERE id = ?`, nationB);
+    expect(inline.flat().some((b) => b.text.includes(nameRow!.name))).toBe(true);
+    expect(inline.length).toBeLessThanOrEqual(Math.ceil(inline.flat().length / 2) + 1);
 
     // tapping a target opens the «آرایش حمله» picker (NOT a blind war request)
     world.sent.length = 0;

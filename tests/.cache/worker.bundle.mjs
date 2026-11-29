@@ -13,7 +13,7 @@ function starterUnitCount(category) {
   const list = STARTER_PACK[category];
   return (list ?? []).reduce((sum, item) => sum + item.quantity, 0);
 }
-var EQUIPMENT_CATEGORIES, STARTER_PACK, STARTER_ECONOMY, FACTORY_COUNT_IN_STARTER, MINE_COUNT_IN_STARTER, DERIVED_FACTORY_INCOME_PER_UNIT, DERIVED_MINE_INCOME_PER_UNIT, FLAG_CHOICES, RELATION_STATUSES, RELATION_LABELS_FA, ROLES, RESOURCES, RESOURCE_KEYS, REFINED_PRODUCTS, REFINERY_RECIPES, TRADE_PARTNERS, IMPORT_SHIPPING_FEE, CONTRACT_TERM_DAYS, CONTRACT_TYPES, BUDGET_POTS, BUILDINGS, BUILDING_UPGRADE_COST_FACTOR, BUILDING_MAX_LEVEL, MAX_CONCURRENT_PROJECTS, BUILDING_KEYS, BANK_LOAN, TRANSACTION_TYPE_LABELS_FA, WAR_STATUS_LABELS_FA, DIPLOMACY_REQUEST_KINDS, STATEMENT_STATUS_LABELS_FA, RANKING_METRICS, DEFAULT_RANKING_WEIGHTS, DEFAULT_BATTLE_PARAMS, DEFAULT_PROFILE_RULES, DEFAULT_DIPLOMACY_RULES, DEFAULT_ECONOMY_RULES, FEATURE_FLAGS, GAME_SETTING_KEYS, DEFAULT_BRANDING, DEFAULT_QUOTA_GUARD, ROUTES, PLAYER_PAGES, PLAYER_PAGE_META, ADMIN_SECTIONS, MAX_STATEMENT_CHARS, MIN_STATEMENT_CHARS, DEFENSE_ARRANGEMENT, DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN, DAILY_PRIZES;
+var EQUIPMENT_CATEGORIES, STARTER_PACK, STARTER_ECONOMY, FACTORY_COUNT_IN_STARTER, MINE_COUNT_IN_STARTER, DERIVED_FACTORY_INCOME_PER_UNIT, DERIVED_MINE_INCOME_PER_UNIT, RELATION_STATUSES, RELATION_LABELS_FA, ROLES, RESOURCES, RESOURCE_KEYS, REFINED_PRODUCTS, REFINERY_RECIPES, TRADE_PARTNERS, IMPORT_SHIPPING_FEE, CONTRACT_TERM_DAYS, CONTRACT_TYPES, BUDGET_POTS, BUILDINGS, BUILDING_UPGRADE_COST_FACTOR, BUILDING_MAX_LEVEL, MAX_CONCURRENT_PROJECTS, BUILDING_KEYS, BANK_LOAN, TRANSACTION_TYPE_LABELS_FA, WAR_STATUS_LABELS_FA, DIPLOMACY_REQUEST_KINDS, STATEMENT_STATUS_LABELS_FA, RANKING_METRICS, DEFAULT_RANKING_WEIGHTS, DEFAULT_BATTLE_PARAMS, DEFAULT_PROFILE_RULES, DEFAULT_DIPLOMACY_RULES, DEFAULT_ECONOMY_RULES, FEATURE_FLAGS, GAME_SETTING_KEYS, DEFAULT_BRANDING, DEFAULT_QUOTA_GUARD, ROUTES, PLAYER_PAGES, PLAYER_PAGE_META, ADMIN_SECTIONS, MAX_STATEMENT_CHARS, MIN_STATEMENT_CHARS, DEFENSE_ARRANGEMENT, DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN, DAILY_PRIZES;
 var init_constants = __esm({
   "shared/src/constants.ts"() {
     "use strict";
@@ -126,24 +126,6 @@ var init_constants = __esm({
     MINE_COUNT_IN_STARTER = starterUnitCount("mines");
     DERIVED_FACTORY_INCOME_PER_UNIT = FACTORY_COUNT_IN_STARTER > 0 ? Math.round(STARTER_ECONOMY.factoryIncome / FACTORY_COUNT_IN_STARTER) : 0;
     DERIVED_MINE_INCOME_PER_UNIT = MINE_COUNT_IN_STARTER > 0 ? Math.round(STARTER_ECONOMY.mineIncome / MINE_COUNT_IN_STARTER) : 0;
-    FLAG_CHOICES = [
-      "\u{1F3F3}\uFE0F",
-      "\u{1F3F4}",
-      "\u{1F7E6}\u{1F7E8}\u{1F7E5}",
-      "\u{1F7E9}\u{1F7E8}\u{1F7E5}",
-      "\u2B1B\u2B1C\u{1F7E5}",
-      "\u{1F7E5}\u2B1C\u{1F7E6}",
-      "\u{1F7E8}\u{1F7E9}",
-      "\u{1F7E6}\u{1F7E5}",
-      "\u{1F535}\u{1F7E1}",
-      "\u{1F7E2}\u26AA\u{1F534}",
-      "\u{1F7E3}\u{1F7E0}",
-      "\u26AA\u{1F535}",
-      "\u{1F319}\u2B50",
-      "\u{1F985}",
-      "\u{1F409}",
-      "\u{1F6E1}\uFE0F"
-    ];
     RELATION_STATUSES = ["neutral", "friend", "ally", "enemy", "negotiating", "peace_treaty"];
     RELATION_LABELS_FA = {
       neutral: "\u0628\u06CC\u200C\u0637\u0631\u0641",
@@ -194,12 +176,12 @@ var init_constants = __esm({
       { key: "public", emoji: "\u{1F4B5}", nameFa: "\u0628\u0648\u062F\u062C\u0647 \u0639\u0645\u0648\u0645\u06CC" }
     ];
     BUILDINGS = [
-      { key: "barracks", emoji: "\u{1FA96}", nameFa: "\u067E\u0627\u062F\u06AF\u0627\u0646 \u0646\u0638\u0627\u0645\u06CC", descFa: "\u0622\u0645\u0648\u0632\u0634 \u0648 \u062C\u0630\u0628 \u0633\u0631\u0628\u0627\u0632", cost: 1e4, durationSeconds: 7200, grant: { kind: "units", templateCode: "rangers", quantity: 1e3 } },
-      { key: "airbase", emoji: "\u{1F6E9}\uFE0F", nameFa: "\u067E\u0627\u06CC\u06AF\u0627\u0647 \u0647\u0648\u0627\u06CC\u06CC", descFa: "\u0627\u0633\u062A\u0642\u0631\u0627\u0631 \u062C\u0646\u06AF\u0646\u062F\u0647\u200C\u0647\u0627", cost: 2e4, durationSeconds: 10800, grant: { kind: "units", templateCode: "su57", quantity: 3 } },
-      { key: "factory", emoji: "\u{1F3ED}", nameFa: "\u06A9\u0627\u0631\u062E\u0627\u0646\u0647 \u0646\u0638\u0627\u0645\u06CC", descFa: "\u062A\u0648\u0644\u06CC\u062F \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0646\u0638\u0627\u0645\u06CC", cost: 3e4, durationSeconds: 9e3, grant: { kind: "units", templateCode: "leopard_2a7", quantity: 25 } },
-      { key: "navalbase", emoji: "\u2693", nameFa: "\u067E\u0627\u06CC\u06AF\u0627\u0647 \u062F\u0631\u06CC\u0627\u06CC\u06CC", descFa: "\u0627\u0633\u062A\u0642\u0631\u0627\u0631 \u0646\u0627\u0648\u0647\u0627 \u0648 \u0632\u06CC\u0631\u062F\u0631\u06CC\u0627\u06CC\u06CC\u200C\u0647\u0627", cost: 25e3, durationSeconds: 10800, grant: { kind: "units", templateCode: "nimitz", quantity: 1 } },
-      { key: "shelter", emoji: "\u{1F6E1}\uFE0F", nameFa: "\u067E\u0646\u0627\u0647\u06AF\u0627\u0647 \u0646\u0638\u0627\u0645\u06CC", descFa: "\u0627\u0641\u0632\u0627\u06CC\u0634 \u0645\u0642\u0627\u0648\u0645\u062A \u06A9\u0634\u0648\u0631", cost: 15e3, durationSeconds: 7200, grant: { kind: "fortification", quantity: 2 } },
-      { key: "radar", emoji: "\u{1F4E1}", nameFa: "\u0645\u0631\u06A9\u0632 \u0631\u0627\u062F\u0627\u0631", descFa: "\u0627\u0641\u0632\u0627\u06CC\u0634 \u0634\u0646\u0627\u0633\u0627\u06CC\u06CC \u062A\u0647\u062F\u06CC\u062F\u0647\u0627", cost: 13e3, durationSeconds: 5400, grant: { kind: "units", templateCode: "an_spy6", quantity: 3 } }
+      { key: "barracks", emoji: "\u{1FA96}", nameFa: "\u067E\u0627\u062F\u06AF\u0627\u0646 \u0646\u0638\u0627\u0645\u06CC", descFa: "\u0622\u0645\u0648\u0632\u0634 \u0648 \u062C\u0630\u0628 \u0633\u0631\u0628\u0627\u0632", cost: 1e4, durationSeconds: 7200, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u200C\u06CC \u0646\u0638\u0627\u0645\u06CC", grant: { kind: "units", templateCode: "rangers", quantity: 1e3 } },
+      { key: "airbase", emoji: "\u{1F6E9}\uFE0F", nameFa: "\u067E\u0627\u06CC\u06AF\u0627\u0647 \u0647\u0648\u0627\u06CC\u06CC", descFa: "\u0627\u0633\u062A\u0642\u0631\u0627\u0631 \u062C\u0646\u06AF\u0646\u062F\u0647\u200C\u0647\u0627", cost: 2e4, durationSeconds: 10800, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u200C\u06CC \u0647\u0648\u0627\u06CC\u06CC", grant: { kind: "units", templateCode: "su57", quantity: 3 } },
+      { key: "factory", emoji: "\u{1F3ED}", nameFa: "\u06A9\u0627\u0631\u062E\u0627\u0646\u0647 \u0646\u0638\u0627\u0645\u06CC", descFa: "\u062A\u0648\u0644\u06CC\u062F \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0646\u0638\u0627\u0645\u06CC", cost: 3e4, durationSeconds: 9e3, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u200C\u06CC \u0635\u0646\u0639\u062A\u06CC", grant: { kind: "units", templateCode: "leopard_2a7", quantity: 25 } },
+      { key: "navalbase", emoji: "\u2693", nameFa: "\u067E\u0627\u06CC\u06AF\u0627\u0647 \u062F\u0631\u06CC\u0627\u06CC\u06CC", descFa: "\u0627\u0633\u062A\u0642\u0631\u0627\u0631 \u0646\u0627\u0648\u0647\u0627 \u0648 \u0632\u06CC\u0631\u062F\u0631\u06CC\u0627\u06CC\u06CC\u200C\u0647\u0627", cost: 25e3, durationSeconds: 10800, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u200C\u06CC \u062F\u0631\u06CC\u0627\u06CC\u06CC", grant: { kind: "units", templateCode: "nimitz", quantity: 1 } },
+      { key: "shelter", emoji: "\u{1F6E1}\uFE0F", nameFa: "\u067E\u0646\u0627\u0647\u06AF\u0627\u0647 \u0646\u0638\u0627\u0645\u06CC", descFa: "\u0627\u0641\u0632\u0627\u06CC\u0634 \u0645\u0642\u0627\u0648\u0645\u062A \u06A9\u0634\u0648\u0631", cost: 15e3, durationSeconds: 7200, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u200C\u06CC \u062F\u0641\u0627\u0639\u06CC", grant: { kind: "fortification", quantity: 2 } },
+      { key: "radar", emoji: "\u{1F4E1}", nameFa: "\u0645\u0631\u06A9\u0632 \u0631\u0627\u062F\u0627\u0631", descFa: "\u0627\u0641\u0632\u0627\u06CC\u0634 \u0634\u0646\u0627\u0633\u0627\u06CC\u06CC \u062A\u0647\u062F\u06CC\u062F\u0647\u0627", cost: 13e3, durationSeconds: 5400, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u200C\u06CC \u0627\u0645\u0646\u06CC\u062A\u06CC", grant: { kind: "units", templateCode: "an_spy6", quantity: 3 } }
     ];
     BUILDING_UPGRADE_COST_FACTOR = 0.6;
     BUILDING_MAX_LEVEL = 10;
@@ -4944,6 +4926,9 @@ var init_telegram_auth = __esm({
 });
 
 // apps/worker/src/core/format.ts
+function formatNumber(value, digits = 0) {
+  return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
 function toIso(seconds) {
   if (seconds === null || seconds === void 0) return null;
   return new Date(seconds * 1e3).toISOString();
@@ -5537,7 +5522,7 @@ async function ensureNationExt(db, nationId) {
   );
   return db.first(
     sql`SELECT nation_id, police, border_level, infra_level, education_level, housing_level, hospital_level,
-               fuel_level, ammo_level, equipment_health
+               fuel_level, ammo_level, equipment_health, satisfaction, stability, last_disaster_at, last_disaster_type
           FROM nation_state_ext WHERE nation_id = ${nationId}`
   );
 }
@@ -5768,6 +5753,14 @@ var init_auditService = __esm({
 });
 
 // apps/worker/src/services/notificationService.ts
+var notificationService_exports = {};
+__export(notificationService_exports, {
+  listNotifications: () => listNotifications,
+  markRead: () => markRead,
+  notify: () => notify,
+  notifyMany: () => notifyMany,
+  unreadCount: () => unreadCount
+});
 async function notify(db, input) {
   const now = nowSeconds();
   const user = await db.first(sql`SELECT owner_user_id AS user_id FROM nations WHERE id = ${input.nationId}`);
@@ -5781,6 +5774,11 @@ async function notify(db, input) {
     await deliverTelegram(input.telegram.botToken, input.telegram.chatId, input.telegram.text, input.telegram.apiBase);
   }
   return row?.id ?? 0;
+}
+async function notifyMany(db, inputs) {
+  let n = 0;
+  for (const i of inputs) n += await notify(db, i);
+  return n;
 }
 async function listNotifications(db, nationId, limit = 30) {
   return db.all(
@@ -5816,6 +5814,971 @@ var init_notificationService = __esm({
     init_sql();
     init_format();
     init_telegram();
+  }
+});
+
+// apps/worker/src/services/financeService.ts
+function completedCycleIndex(anchorAt, cycleSeconds, now) {
+  if (cycleSeconds <= 0) return -1;
+  const elapsed = now - anchorAt;
+  if (elapsed < cycleSeconds) return -1;
+  return Math.floor(elapsed / cycleSeconds) - 1;
+}
+async function creditCycle(db, nation, settings, now = nowSeconds()) {
+  const override = await db.first(
+    sql`SELECT income_cycle_seconds FROM nation_settings WHERE nation_id = ${nation.id}`
+  );
+  const cycleSeconds = Math.max(60, override?.income_cycle_seconds ?? settings.economy.incomeCycleSeconds);
+  const due = completedCycleIndex(nation.income_anchor_at, cycleSeconds, now);
+  const lastCredited = Number(nation.last_income_cycle ?? -1);
+  if (due <= lastCredited) {
+    return { nationId: nation.id, status: "not_due", cycleIndex: lastCredited, gross: 0, tax: 0, maintenance: 0, net: 0, treasuryAfter: nation.treasury };
+  }
+  const cycleIndex = lastCredited + 1;
+  const computed = await computeNation(db, nation, settings);
+  const { grossIncome, taxCost, maintenanceCost } = computed.income;
+  let net = grossIncome - taxCost - maintenanceCost;
+  if (net < 0) net = -Math.min(-net, nation.treasury);
+  const key = revenueCycleKey(nation.id, cycleIndex);
+  const txUuid = uuid();
+  const at = nowSeconds();
+  if (net === 0) {
+    await db.batch([
+      sql`INSERT OR IGNORE INTO revenue_cycles (nation_id, cycle_index, cycle_key, gross_amount, tax_amount, maintenance_amount, net_amount, status, computed_at, credited_at)
+           VALUES (${nation.id}, ${cycleIndex}, ${key}, ${grossIncome}, ${taxCost}, ${maintenanceCost}, 0, 'skipped', ${at}, ${at})`,
+      sql`UPDATE nations SET last_income_cycle = ${cycleIndex}, last_income_at = ${at}, updated_at = ${at} WHERE id = ${nation.id}`
+    ]);
+    return { nationId: nation.id, status: "skipped", cycleIndex, gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net: 0, treasuryAfter: nation.treasury };
+  }
+  try {
+    await db.batch([
+      sql`INSERT OR IGNORE INTO revenue_cycles (nation_id, cycle_index, cycle_key, gross_amount, tax_amount, maintenance_amount, net_amount, status, computed_at)
+           VALUES (${nation.id}, ${cycleIndex}, ${key}, ${grossIncome}, ${taxCost}, ${maintenanceCost}, ${net}, 'pending', ${at})`,
+      sql`UPDATE nations
+             SET treasury = treasury + COALESCE((SELECT net_amount FROM revenue_cycles WHERE cycle_key = ${key} AND status = 'pending'), 0),
+                 last_income_cycle = ${cycleIndex},
+                 last_income_at = ${at},
+                 updated_at = ${at}
+           WHERE id = ${nation.id}`,
+      sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
+                                    idempotency_key, reference_type, reference_id, reason, meta, created_at)
+           VALUES (${txUuid}, ${nation.id}, 'revenue', ${net}, ${nation.treasury},
+                   (SELECT treasury FROM nations WHERE id = ${nation.id}), 'coin',
+                   ${key}, 'revenue_cycle',
+                   (SELECT id FROM revenue_cycles WHERE cycle_key = ${key}),
+                   ${`\u062F\u0631\u0622\u0645\u062F \u062F\u0648\u0631\u0647 ${cycleIndex + 1}`},
+                   ${JSON.stringify({ gross: grossIncome, tax: taxCost, maintenance: maintenanceCost })}, ${at})`,
+      sql`UPDATE revenue_cycles
+              SET status = 'credited', credited_at = ${at},
+                  transaction_id = (SELECT id FROM transactions WHERE idempotency_key = ${key})
+            WHERE cycle_key = ${key} AND status = 'pending'`,
+      sql`UPDATE nation_economy
+              SET total_income = total_income + ${Math.max(0, net)},
+                  total_tax = total_tax + ${taxCost},
+                  updated_at = ${at}
+            WHERE nation_id = ${nation.id}`,
+      sql`INSERT INTO nation_stat_history (nation_id, day, treasury, income, power, equipment, created_at)
+           VALUES (${nation.id}, ${dayKey(at)},
+                   (SELECT treasury FROM nations WHERE id = ${nation.id}), ${net},
+                   (SELECT military_power FROM nations WHERE id = ${nation.id}),
+                   (SELECT equipment_count FROM nations WHERE id = ${nation.id}), ${at})
+           ON CONFLICT (nation_id, day) DO UPDATE SET
+             treasury = excluded.treasury, income = nation_stat_history.income + excluded.income,
+             power = excluded.power, equipment = excluded.equipment`
+    ]);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (/UNIQUE constraint failed: (revenue_cycles|transactions)/i.test(message)) {
+      const balance2 = await db.first(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
+      return { nationId: nation.id, status: "no_change", cycleIndex, gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net: 0, treasuryAfter: Number(balance2?.treasury ?? nation.treasury) };
+    }
+    throw err;
+  }
+  const balance = await db.first(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
+  return {
+    nationId: nation.id,
+    status: "credited",
+    cycleIndex,
+    gross: grossIncome,
+    tax: taxCost,
+    maintenance: maintenanceCost,
+    net,
+    treasuryAfter: Number(balance?.treasury ?? nation.treasury)
+  };
+}
+async function listTransactions(db, nationId, opts = {}) {
+  const limit = Math.min(100, Math.max(1, opts.limit ?? 25));
+  const offset = Math.max(0, opts.offset ?? 0);
+  const where = opts.type && opts.type !== "all" ? "AND t.type = ?" : "";
+  const bindings = [nationId, ...opts.type && opts.type !== "all" ? [opts.type] : [], limit + 1, offset];
+  const rows = await db.all({
+    sql: `SELECT t.* FROM transactions t WHERE t.nation_id = ? ${where} ORDER BY t.id DESC LIMIT ? OFFSET ?`,
+    bindings
+  });
+  const page = rows.slice(0, limit);
+  const ids = page.map((r) => Number(r.id));
+  const items = ids.length ? await db.all(
+    sql`SELECT transaction_id, name_snapshot, quantity, unit_price, total_price
+              FROM transaction_items WHERE transaction_id IN (${ids})`
+  ) : [];
+  const byTx = /* @__PURE__ */ new Map();
+  for (const it of items) {
+    const list = byTx.get(Number(it.transaction_id)) ?? [];
+    list.push({
+      nameFa: String(it.name_snapshot),
+      quantity: Number(it.quantity),
+      unitPrice: it.unit_price === null ? null : Number(it.unit_price),
+      totalPrice: it.total_price === null ? null : Number(it.total_price)
+    });
+    byTx.set(Number(it.transaction_id), list);
+  }
+  return {
+    rows: page.map((r) => ({
+      id: Number(r.id),
+      uuid: String(r.uuid),
+      type: r.type,
+      typeLabelFa: TRANSACTION_TYPE_LABELS_FA[r.type] ?? String(r.type),
+      amount: Number(r.amount),
+      balanceBefore: r.balance_before === null ? null : Number(r.balance_before),
+      balanceAfter: r.balance_after === null ? null : Number(r.balance_after),
+      reason: r.reason ?? null,
+      referenceType: r.reference_type ?? null,
+      referenceId: r.reference_id === null ? null : Number(r.reference_id),
+      createdAt: toIso(Number(r.created_at)),
+      items: byTx.get(Number(r.id)) ?? []
+    })),
+    nextOffset: rows.length > limit ? offset + limit : null
+  };
+}
+async function treasuryHistory(db, nationId, days = 30) {
+  const rows = await db.all(
+    sql`SELECT day, treasury, income, power, equipment FROM nation_stat_history
+          WHERE nation_id = ${nationId} ORDER BY day DESC LIMIT ${Math.min(365, Math.max(2, days))}`
+  );
+  const history = rows.reverse();
+  if (history.length > 0) return history;
+  return db.all(
+    sql`SELECT strftime('%Y-%m-%d', created_at, 'unixepoch') AS day,
+               SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) AS income,
+               SUM(amount) AS treasury
+          FROM transactions WHERE nation_id = ${nationId}
+         GROUP BY day ORDER BY day ASC LIMIT ${Math.min(365, Math.max(2, days))}`
+  );
+}
+async function adminAdjustTreasury(db, nation, delta, reason, actor) {
+  if (!Number.isInteger(delta) || delta === 0) throw ApiError.validation("\u0645\u0642\u062F\u0627\u0631 \u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
+  if (reason.trim().length < 3) throw ApiError.validation("\u062B\u0628\u062A \u062F\u0644\u06CC\u0644 \u0628\u0631\u0627\u06CC \u0627\u0635\u0644\u0627\u062D \u0645\u0627\u0644\u06CC \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A.");
+  const at = nowSeconds();
+  const key = adminTxKey(delta > 0 ? "credit" : "debit", nation.id, at, uuid().slice(0, 8));
+  const type = delta > 0 ? "admin_credit" : "admin_debit";
+  try {
+    await db.batch([
+      sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key,
+                                    reference_type, reference_id, reason, created_by_user_id, created_at)
+           VALUES (${uuid()}, ${nation.id}, ${type}, ${delta}, ${nation.treasury}, ${nation.treasury + delta}, 'coin', ${key},
+                   'admin', ${actor.userId}, ${reason.trim()}, ${actor.userId}, ${at})`,
+      sql`UPDATE nations SET treasury = treasury + ${delta}, updated_at = ${at} WHERE id = ${nation.id}`,
+      sql`UPDATE nation_economy
+              SET total_income = total_income + CASE WHEN ${delta} > 0 THEN ${delta} ELSE 0 END,
+                  total_spent  = total_spent  + CASE WHEN ${delta} < 0 THEN ${-delta} ELSE 0 END,
+                  updated_at = ${at}
+            WHERE nation_id = ${nation.id}`
+    ]);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (message.toLowerCase().includes("check constraint")) {
+      throw ApiError.validation("\u06A9\u0627\u0647\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC \u0628\u0627\u0639\u062B \u0645\u0646\u0641\u06CC \u0634\u062F\u0646 \u062E\u0632\u0627\u0646\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F \u0648 \u0645\u062C\u0627\u0632 \u0646\u06CC\u0633\u062A.");
+    }
+    throw err;
+  }
+  const after = await db.first(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
+  await audit(db, {
+    actor,
+    action: "economy.adjust_treasury",
+    targetType: "nation",
+    targetId: nation.id,
+    before: { treasury: nation.treasury },
+    after: { treasury: Number(after?.treasury ?? 0), delta },
+    reason: reason.trim()
+  });
+  await notify(db, {
+    nationId: nation.id,
+    kind: "admin",
+    title: delta > 0 ? "\u0627\u0641\u0632\u0627\u06CC\u0634 \u062E\u0632\u0627\u0646\u0647 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631" : "\u06A9\u0627\u0647\u0634 \u062E\u0632\u0627\u0646\u0647 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631",
+    body: `${delta > 0 ? "+" : ""}${delta.toLocaleString("en-US")} \u0633\u06A9\u0647 \u2014 \u062F\u0644\u06CC\u0644: ${reason.trim()}`
+  });
+  return { treasuryBefore: nation.treasury, treasuryAfter: Number(after?.treasury ?? 0) };
+}
+async function adminSetIncome(db, nation, patch, reason, settings, actor) {
+  const at = nowSeconds();
+  const sets = [];
+  const bindings = [];
+  for (const [col, value] of [
+    ["factory_income", patch.factoryIncome],
+    ["mine_income", patch.mineIncome],
+    ["upkeep_base", patch.upkeepBase]
+  ]) {
+    if (value === void 0) continue;
+    if (!Number.isInteger(value) || value < 0) throw ApiError.validation("\u0645\u0642\u0627\u062F\u06CC\u0631 \u062F\u0631\u0622\u0645\u062F \u0648 \u0647\u0632\u06CC\u0646\u0647 \u0646\u06AF\u0647\u062F\u0627\u0631\u06CC \u0628\u0627\u06CC\u062F \u0639\u062F\u062F \u0635\u062D\u06CC\u062D \u063A\u06CC\u0631\u0645\u0646\u0641\u06CC \u0628\u0627\u0634\u0646\u062F.");
+    sets.push(`${col} = ?`);
+    bindings.push(value);
+  }
+  if (sets.length === 0) throw ApiError.validation("\u0647\u06CC\u0686 \u062A\u063A\u06CC\u06CC\u0631\u06CC \u0627\u0631\u0633\u0627\u0644 \u0646\u0634\u062F\u0647 \u0627\u0633\u062A.");
+  if (reason.trim().length < 3) throw ApiError.validation("\u062B\u0628\u062A \u062F\u0644\u06CC\u0644 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A.");
+  bindings.push(at, nation.id);
+  await db.run({
+    sql: `UPDATE nation_economy SET ${sets.join(", ")}, updated_at = ? WHERE nation_id = ?`,
+    bindings
+  });
+  const updated = await db.first(
+    sql`SELECT factory_income, mine_income FROM nation_economy WHERE nation_id = ${nation.id}`
+  );
+  await db.run(
+    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key,
+                                  reference_type, reference_id, reason, created_by_user_id, meta, created_at)
+         VALUES (${uuid()}, ${nation.id}, 'admin_correction', 0, ${nation.treasury}, ${nation.treasury}, 'coin', ${adminTxKey("income", nation.id, at, uuid().slice(0, 8))},
+                 'economy', NULL, ${reason.trim()}, ${actor.userId}, ${JSON.stringify({ ...patch })}, ${at})`
+  );
+  await refreshNationStatsAfterIncomeChange(db, nation, settings);
+  await audit(db, {
+    actor,
+    action: "economy.set_income",
+    targetType: "nation",
+    targetId: nation.id,
+    before: { factoryIncome: (await loadIncome(db, nation.id))?.factory_income },
+    after: { ...patch, factory_income: updated?.factory_income, mine_income: updated?.mine_income },
+    reason: reason.trim()
+  });
+  return updated;
+}
+async function loadIncome(db, nationId) {
+  return db.first(
+    sql`SELECT factory_income, mine_income, upkeep_base FROM nation_economy WHERE nation_id = ${nationId}`
+  );
+}
+async function refreshNationStatsAfterIncomeChange(db, nation, settings) {
+  const { refreshNationStats: refreshNationStats2 } = await Promise.resolve().then(() => (init_queries(), queries_exports));
+  await refreshNationStats2(db, nation, settings);
+}
+async function globalMoneyStats(db) {
+  const row = await db.first(
+    sql`SELECT (SELECT COALESCE(SUM(treasury),0) FROM nations) AS total_treasury,
+               (SELECT COALESCE(SUM(gross_income),0) FROM nation_economy) AS total_income,
+               (SELECT COUNT(*) FROM transactions) AS total_tx`
+  );
+  return {
+    totalTreasury: Number(row?.total_treasury ?? 0),
+    totalIncomePerCycle: Number(row?.total_income ?? 0),
+    transactionCount: Number(row?.total_tx ?? 0)
+  };
+}
+var init_financeService = __esm({
+  "apps/worker/src/services/financeService.ts"() {
+    "use strict";
+    init_src();
+    init_sql();
+    init_errors2();
+    init_format();
+    init_ids();
+    init_queries();
+    init_auditService();
+    init_notificationService();
+  }
+});
+
+// apps/worker/src/services/nationService.ts
+var nationService_exports = {};
+__export(nationService_exports, {
+  buildDefenseView: () => buildDefenseView,
+  buildNationView: () => buildNationView,
+  createNation: () => createNation,
+  getDefaultStarterTemplate: () => getDefaultStarterTemplate,
+  updateNationProfile: () => updateNationProfile
+});
+function starterFlatUnits(items) {
+  let factory = 0, mine = 0;
+  for (const it of items) {
+    const flat = !it.income_per_cycle || Number(it.income_per_cycle) <= 0;
+    if (!flat) continue;
+    const qty = Math.max(0, Number(it.quantity) || 0);
+    if (it.category_key === "factories") factory += qty;
+    else if (it.category_key === "mines") mine += qty;
+  }
+  return { factory, mine };
+}
+function starterTemplateIncomes(items) {
+  let factory = 0, mine = 0;
+  for (const it of items) {
+    const inc = Math.max(0, Number(it.income_per_cycle ?? 0)) * Math.max(0, Number(it.quantity) || 0);
+    if (it.category_key === "factories") factory += inc;
+    else if (it.category_key === "mines") mine += inc;
+  }
+  return { factory, mine };
+}
+async function getDefaultStarterTemplate(db) {
+  const head = await db.first(
+    sql`SELECT id, name, treasury, factory_income, mine_income, income_cycle_seconds
+          FROM starter_templates WHERE is_active = 1 ORDER BY is_default DESC, id ASC LIMIT 1`
+  );
+  if (!head) {
+    throw ApiError.internal("\u0628\u0633\u062A\u0647 \u0627\u0648\u0644\u06CC\u0647 \u06A9\u0634\u0648\u0631 \u062F\u0631 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633 \u0646\u06CC\u0633\u062A. seed \u0631\u0627 \u0627\u062C\u0631\u0627 \u06A9\u0646\u06CC\u062F: npm run db:seed:local / db:seed:remote");
+  }
+  const items = await db.all(
+    sql`SELECT ti.equipment_template_id, ti.quantity, t.income_per_cycle, c.key AS category_key
+          FROM starter_template_items ti
+          JOIN equipment_templates t ON t.id = ti.equipment_template_id
+          JOIN equipment_categories c ON c.id = t.category_id
+         WHERE ti.starter_template_id = ${head.id}`
+  );
+  return { ...head, items };
+}
+async function createNation(db, actor, input, settings) {
+  const name = input.name.trim();
+  const leader = input.leaderName.trim();
+  const flag = input.flag.trim();
+  if (!name || !leader || !flag) throw ApiError.validation("\u0646\u0627\u0645 \u06A9\u0634\u0648\u0631\u060C \u0646\u0627\u0645 \u0631\u0626\u06CC\u0633 \u0648 \u067E\u0631\u0686\u0645 \u0644\u0627\u0632\u0645 \u0627\u0633\u062A.");
+  if (name.length > 30) throw ApiError.validation("\u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u062D\u062F\u0627\u06A9\u062B\u0631 \u06F3\u06F0 \u0646\u0648\u06CC\u0633\u0647 \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u0628\u0627\u0634\u062F.");
+  const owned = await db.first(
+    sql`SELECT COUNT(*) AS c FROM nations WHERE owner_user_id = ${actor.userId} AND status <> 'dissolved'`
+  );
+  if (Number(owned?.c ?? 0) >= settings.profile.maxNationsPerUser) {
+    throw ApiError.forbidden(
+      `\u0634\u0645\u0627 \u062D\u062F\u0627\u06A9\u062B\u0631 \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F ${settings.profile.maxNationsPerUser} \u06A9\u0634\u0648\u0631 \u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u06CC\u062F. \u0645\u062D\u062F\u0648\u062F\u06CC\u062A \u0627\u0632 \u067E\u0646\u0644 \u0627\u062F\u0645\u06CC\u0646 \u0642\u0627\u0628\u0644 \u062A\u063A\u06CC\u06CC\u0631 \u0627\u0633\u062A.`
+    );
+  }
+  const duplicate = await db.first(sql`SELECT id FROM nations WHERE name = ${name} COLLATE NOCASE`);
+  if (duplicate) throw ApiError.conflict("\u0627\u06CC\u0646 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0642\u0628\u0644\u0627\u064B \u062B\u0628\u062A \u0634\u062F\u0647 \u0627\u0633\u062A. \u0646\u0627\u0645 \u062F\u06CC\u06AF\u0631\u06CC \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F.");
+  const starter = await getDefaultStarterTemplate(db);
+  const gross = starter.factory_income + starter.mine_income;
+  const starterTpi = starterTemplateIncomes(starter.items);
+  const starterFlat = starterFlatUnits(starter.items);
+  const now = nowSeconds();
+  const nationRow = await db.first(
+    sql`INSERT INTO nations (owner_user_id, name, flag, leader_name, status, treasury,
+                             income_anchor_at, last_income_cycle, starter_template_id, created_at, updated_at)
+         VALUES (${actor.userId}, ${name}, ${flag}, ${leader}, 'active', ${starter.treasury}, ${now}, -1, ${starter.id}, ${now}, ${now})
+         RETURNING id`
+  );
+  const nationId = Number(nationRow?.id ?? 0);
+  if (!nationId) throw ApiError.internal("\u0627\u06CC\u062C\u0627\u062F \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F.");
+  const invStmts = mapStmts(nationId, now)(starter.items.filter((i) => i.quantity > 0));
+  await db.batch([
+    ...invStmts,
+    sql`INSERT INTO nation_economy (nation_id, factory_income, mine_income, starter_factory_count, starter_mine_count,
+                                    gross_income, net_income, total_income, starter_factory_template_income, starter_mine_template_income,
+                                    starter_flat_factories, starter_flat_mines, updated_at)
+         VALUES (${nationId}, ${starter.factory_income}, ${starter.mine_income},
+                 (SELECT COALESCE(SUM(i.quantity), 0) FROM nation_inventory i
+                    JOIN equipment_templates t ON t.id = i.template_id
+                    JOIN equipment_categories c ON c.id = t.category_id
+                   WHERE i.nation_id = ${nationId} AND c.key = 'factories'),
+                 (SELECT COALESCE(SUM(i.quantity), 0) FROM nation_inventory i
+                    JOIN equipment_templates t ON t.id = i.template_id
+                    JOIN equipment_categories c ON c.id = t.category_id
+                   WHERE i.nation_id = ${nationId} AND c.key = 'mines'),
+                 ${gross}, ${gross}, ${starter.treasury}, ${starterTpi.factory}, ${starterTpi.mine}, ${starterFlat.factory}, ${starterFlat.mine}, ${now})`,
+    sql`INSERT INTO nation_settings (nation_id, defense_mode, fortification_level, notify_enabled, updated_at)
+         VALUES (${nationId}, 'standard', 0, 1, ${now})`,
+    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
+                                   idempotency_key, reference_type, reference_id, reason, created_by_user_id, meta, created_at)
+         VALUES (${uuid()}, ${nationId}, 'starter_grant', ${starter.treasury}, 0, ${starter.treasury}, 'coin',
+                 ${`starter:${nationId}`}, 'nation', ${nationId}, 'دارایی اولیه کشور', ${actor.userId},
+                 ${JSON.stringify({ starterTemplate: starter.name, itemCount: starter.items.length })}, ${now})`,
+    sql`INSERT INTO announcements (kind, title, body, audience, nation_id, created_at)
+         VALUES ('event', 'تأسیس کشور جدید', ${`${flag} ${name} \u0628\u0647 \u0631\u06CC\u0627\u0633\u062A ${leader} \u0628\u0647 \u0628\u0627\u0632\u06CC \u067E\u06CC\u0648\u0633\u062A.`}, 'global', ${nationId}, ${now})`
+  ]);
+  const nation = await loadNation(db, nationId);
+  await refreshNationStats(db, nation, settings);
+  await audit(db, {
+    actor: { userId: actor.userId, telegramId: actor.telegramId },
+    action: "nation.create",
+    targetType: "nation",
+    targetId: nationId,
+    after: { name, leaderName: leader, flag, starterTemplate: starter.name },
+    reason: "onboarding"
+  });
+  return {
+    nationId,
+    summary: [
+      `${flag} \u06A9\u0634\u0648\u0631 \xAB${name}\xBB \u062A\u0623\u0633\u06CC\u0633 \u0634\u062F.`,
+      `\u0631\u0626\u06CC\u0633 \u06A9\u0634\u0648\u0631: ${leader}`,
+      `\u062E\u0632\u0627\u0646\u0647 \u0627\u0648\u0644\u06CC\u0647: ${starter.treasury.toLocaleString("en-US")} \u0633\u06A9\u0647`,
+      `\u062F\u0631\u0622\u0645\u062F \u0647\u0631 \u062F\u0648\u0631\u0647: ${gross.toLocaleString("en-US")} \u0633\u06A9\u0647 (\u06A9\u0627\u0631\u062E\u0627\u0646\u0647 ${starter.factory_income.toLocaleString("en-US")} + \u0645\u0639\u062F\u0646 ${starter.mine_income.toLocaleString("en-US")})`,
+      `\u062A\u0639\u062F\u0627\u062F \u0627\u0642\u0644\u0627\u0645 \u0627\u0648\u0644\u06CC\u0647: ${starter.items.filter((i) => i.quantity > 0).length}`
+    ].join("\n")
+  };
+}
+function mapStmts(nationId, now) {
+  return (items) => items.map(
+    (item) => sql`INSERT INTO nation_inventory (nation_id, template_id, quantity, created_at, updated_at)
+           VALUES (${nationId}, ${item.equipment_template_id}, ${item.quantity}, ${now}, ${now})
+           ON CONFLICT (nation_id, template_id) DO NOTHING`
+  );
+}
+async function updateNationProfile(db, nation, patch, settings, actor) {
+  const now = nowSeconds();
+  const changes = [];
+  const stmts = [];
+  if (patch.name && patch.name.trim() !== nation.name) {
+    const cd = settings.profile.renameCooldownSeconds;
+    if (cd > 0 && nation.last_rename_at && now - nation.last_rename_at < cd) {
+      throw ApiError.conflict(`\u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0647\u0631 ${humanDuration(cd)} \u06CC\u06A9\u200C\u0628\u0627\u0631 \u0645\u062C\u0627\u0632 \u0627\u0633\u062A. \u0628\u0627\u0642\u06CC\u200C\u0645\u0627\u0646\u062F\u0647: ${humanDuration(cd - (now - nation.last_rename_at))}.`);
+    }
+    const dup = await db.first(
+      sql`SELECT id FROM nations WHERE name = ${patch.name.trim()} COLLATE NOCASE AND id <> ${nation.id}`
+    );
+    if (dup) throw ApiError.conflict("\u0627\u06CC\u0646 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0642\u0628\u0644\u0627\u064B \u062B\u0628\u062A \u0634\u062F\u0647 \u0627\u0633\u062A.");
+    stmts.push(sql`UPDATE nations SET name = ${patch.name.trim()}, last_rename_at = ${now}, updated_at = ${now} WHERE id = ${nation.id}`);
+    changes.push("\u0646\u0627\u0645 \u06A9\u0634\u0648\u0631");
+  }
+  if (patch.leaderName && patch.leaderName.trim() !== nation.leader_name) {
+    const cd = settings.profile.leaderRenameCooldownSeconds;
+    if (cd > 0 && nation.last_leader_rename_at && now - nation.last_leader_rename_at < cd) {
+      throw ApiError.conflict(`\u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u0631\u0626\u06CC\u0633 \u06A9\u0634\u0648\u0631 \u0647\u0631 ${humanDuration(cd)} \u06CC\u06A9\u200C\u0628\u0627\u0631 \u0645\u062C\u0627\u0632 \u0627\u0633\u062A.`);
+    }
+    stmts.push(sql`UPDATE nations SET leader_name = ${patch.leaderName.trim()}, last_leader_rename_at = ${now}, updated_at = ${now} WHERE id = ${nation.id}`);
+    changes.push("\u0646\u0627\u0645 \u0631\u0626\u06CC\u0633 \u06A9\u0634\u0648\u0631");
+  }
+  if (patch.flag && patch.flag.trim() !== nation.flag) {
+    const cd = settings.profile.flagChangeCooldownSeconds;
+    if (cd > 0 && nation.last_flag_change_at && now - nation.last_flag_change_at < cd) {
+      throw ApiError.conflict(`\u062A\u063A\u06CC\u06CC\u0631 \u067E\u0631\u0686\u0645 \u0647\u0631 ${humanDuration(cd)} \u06CC\u06A9\u200C\u0628\u0627\u0631 \u0645\u062C\u0627\u0632 \u0627\u0633\u062A.`);
+    }
+    stmts.push(sql`UPDATE nations SET flag = ${patch.flag.trim()}, last_flag_change_at = ${now}, updated_at = ${now} WHERE id = ${nation.id}`);
+    changes.push("\u067E\u0631\u0686\u0645");
+  }
+  if (stmts.length === 0) return [];
+  await db.batch([
+    ...stmts,
+    sql`INSERT INTO announcements (kind, title, body, audience, nation_id, created_at)
+         VALUES ('news', 'تغییر مشخصات کشور', ${`${nation.name}: ${changes.join("\u060C ")} \u0628\u0647\u200C\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC \u0634\u062F.`}, 'global', ${nation.id}, ${now})`
+  ]);
+  await audit(db, {
+    actor,
+    action: "nation.profile_update",
+    targetType: "nation",
+    targetId: nation.id,
+    before: { name: nation.name, leaderName: nation.leader_name, flag: nation.flag },
+    after: patch
+  });
+  return changes;
+}
+async function buildNationView(db, nation, settings, opts = {}) {
+  const [economyRow, rel] = await Promise.all([loadEconomyRow(db, nation.id), relationCounts(db, nation.id)]);
+  const computed = await computeNation(db, nation, settings);
+  const dueCycle = completedCycleIndex(nation.income_anchor_at, computed.income.cycleSeconds, nowSeconds());
+  const pendingCycles = Math.max(0, dueCycle - Number(nation.last_income_cycle ?? -1));
+  let pendingAmount = 0;
+  {
+    let sim = nation.treasury;
+    for (let i = 0; i < pendingCycles; i++) {
+      let net = computed.income.netIncome;
+      if (net < 0) net = -Math.min(-net, sim);
+      sim += net;
+      pendingAmount += net;
+    }
+  }
+  const pending = { cycles: pendingCycles, amount: pendingAmount };
+  const cycleSeconds = computed.income.cycleSeconds;
+  const elapsed = nowSeconds() - nation.income_anchor_at;
+  const completed = Math.max(0, Math.floor(elapsed / cycleSeconds));
+  const nextIncomeIn = Math.max(0, (completed + 1) * cycleSeconds - elapsed);
+  const view = {
+    nation: mapNationSummary(nation, { incomePerCycle: computed.income.netIncome, allies: rel.allies, enemies: rel.enemies }),
+    economy: {
+      treasury: nation.treasury,
+      factoryIncome: computed.income.factoryIncomeEffective,
+      mineIncome: computed.income.mineIncomeEffective,
+      grossIncome: computed.income.grossIncome,
+      maintenanceCost: computed.income.maintenanceCost,
+      taxCost: computed.income.taxCost,
+      netIncome: computed.income.netIncome,
+      cycleSeconds,
+      nextIncomeIn,
+      nextIncomeAt: toIso(nowSeconds() + nextIncomeIn),
+      pendingIncome: pending.amount,
+      pendingIncomeCycles: pending.cycles,
+      lastIncomeAt: toIso(nation.last_income_at),
+      totalIncome: Number(economyRow?.total_income ?? 0),
+      totalSpent: Number(economyRow?.total_spent ?? 0),
+      totalTax: Number(economyRow?.total_tax ?? 0),
+      totalWarLosses: Number(economyRow?.war_loss_total ?? 0)
+    },
+    military: {
+      attackPower: computed.power.attackPower,
+      defensePower: computed.power.defensePower,
+      militaryPower: computed.power.militaryPower,
+      equipmentCount: computed.power.equipmentCount,
+      troopsCount: computed.power.troopsCount,
+      radarCount: computed.power.radarCount,
+      airDefenseUnits: computed.power.airDefenseUnits
+    },
+    diplomacy: rel,
+    history: {
+      createdAt: toIso(nation.created_at) ?? "",
+      lastRenameAt: toIso(nation.last_rename_at),
+      lastLeaderRenameAt: toIso(nation.last_leader_rename_at),
+      lastFlagChangeAt: toIso(nation.last_flag_change_at),
+      cooldowns: {
+        renameSecondsLeft: remaining(nation.last_rename_at, settings.profile.renameCooldownSeconds),
+        leaderSecondsLeft: remaining(nation.last_leader_rename_at, settings.profile.leaderRenameCooldownSeconds),
+        flagSecondsLeft: remaining(nation.last_flag_change_at, settings.profile.flagChangeCooldownSeconds)
+      }
+    }
+  };
+  if (opts.includeStarter && nation.starter_template_id) {
+    const t = await db.first(sql`SELECT name FROM starter_templates WHERE id = ${nation.starter_template_id}`);
+    if (t) view.starterTemplateName = t.name;
+  }
+  return view;
+}
+function remaining(lastAt, cooldown) {
+  if (!cooldown || !lastAt) return 0;
+  return Math.max(0, cooldown - (nowSeconds() - lastAt));
+}
+async function buildDefenseView(db, nation, settings) {
+  const [inventory, weights, nationSettings] = await Promise.all([
+    loadInventory(db, nation.id),
+    loadCategoryWeights(db),
+    loadSettingsForNation(db, nation.id)
+  ]);
+  const computed = await computeNation(db, nation, settings);
+  const byCat = /* @__PURE__ */ new Map();
+  for (const item of inventory) {
+    const entry = byCat.get(item.categoryKey) ?? { label: item.categoryLabelFa, emoji: item.emoji, qty: 0, value: 0 };
+    const weight = item.defensePoints ?? weights[item.categoryKey] ?? 0;
+    entry.qty += item.quantity;
+    entry.value += item.quantity * (item.categoryKey === "factories" || item.categoryKey === "mines" ? 0 : weight);
+    byCat.set(item.categoryKey, entry);
+  }
+  const breakdown = [...byCat.entries()].filter(([, v]) => v.value > 0).map(([categoryKey, v]) => ({
+    categoryKey,
+    labelFa: v.label,
+    emoji: v.emoji,
+    quantity: v.qty,
+    contribution: Math.round(v.value * 100) / 100
+  })).sort((a, b) => b.contribution - a.contribution);
+  const threats = await db.all(
+    sql`SELECT w.id AS warId, w.attacker_nation_id AS attackerNationId, n.name AS attackerName, n.flag AS flag, w.rounds_played AS roundNo
+          FROM wars w JOIN nations n ON n.id = w.attacker_nation_id
+         WHERE w.defender_nation_id = ${nation.id} AND w.status IN ('active', 'proposed', 'peace_requested')`
+  );
+  const mode = nationSettings?.defense_mode ?? "standard";
+  const status = threats.length > 0 ? "under_attack" : mode === "fortified" || mode === "alert" ? "alert" : computed.power.defensePower < computed.power.attackPower * 0.5 ? "exposed" : "secure";
+  return {
+    defenseScore: computed.power.defensePower,
+    overallScore: Math.round((computed.power.defensePower + computed.power.attackPower * 0.5) * 100) / 100,
+    troopsCount: computed.power.troopsCount,
+    radarCount: computed.power.radarCount,
+    airDefenseUnits: computed.power.airDefenseUnits,
+    fortificationLevel: nationSettings?.fortification_level ?? 0,
+    defenseMode: mode,
+    status,
+    statusLabelFa: { secure: "\u0627\u06CC\u0645\u0646", exposed: "\u0622\u0633\u06CC\u0628\u200C\u067E\u0630\u06CC\u0631", under_attack: "\u062A\u062D\u062A \u062D\u0645\u0644\u0647", alert: "\u0647\u0634\u062F\u0627\u0631" }[status],
+    breakdown,
+    activeThreats: threats
+  };
+}
+var init_nationService = __esm({
+  "apps/worker/src/services/nationService.ts"() {
+    "use strict";
+    init_sql();
+    init_errors2();
+    init_format();
+    init_ids();
+    init_queries();
+    init_auditService();
+    init_financeService();
+  }
+});
+
+// apps/worker/src/services/satisfactionService.ts
+var satisfactionService_exports = {};
+__export(satisfactionService_exports, {
+  adjustSatisfaction: () => adjustSatisfaction,
+  adjustStability: () => adjustStability
+});
+async function adjustSatisfaction(db, nationId, delta, reason, actor) {
+  const at = nowSeconds();
+  try {
+    await ensureNationExt(db, nationId);
+  } catch {
+  }
+  const row = await db.first(sql`SELECT satisfaction FROM nation_state_ext WHERE nation_id = ${nationId}`);
+  const before = clamp2(Number(row?.satisfaction ?? 75));
+  const after = clamp2(before + delta);
+  if (after === before) return after;
+  await db.run(sql`UPDATE nation_state_ext SET satisfaction = ${after}, updated_at = ${at} WHERE nation_id = ${nationId}`);
+  if (after < 25 && before >= 25) {
+    try {
+      const { notify: notify2 } = await Promise.resolve().then(() => (init_notificationService(), notificationService_exports));
+      await notify2(db, {
+        nationId,
+        kind: "unrest",
+        title: "\u270A \u0627\u0639\u062A\u0631\u0627\u0636\u0627\u062A \u062E\u06CC\u0627\u0628\u0627\u0646\u06CC!",
+        body: "\u0631\u0636\u0627\u06CC\u062A \u0639\u0645\u0648\u0645\u06CC \u0628\u0647 \u06A9\u0645\u062A\u0631 \u0627\u0632 \u06F2\u06F5\u066A \u0631\u0633\u06CC\u062F\u0647 \u0627\u0633\u062A. \u0645\u0631\u062F\u0645 \u062F\u0631 \u062E\u06CC\u0627\u0628\u0627\u0646\u200C\u0647\u0627 \u062A\u062C\u0645\u0639 \u06A9\u0631\u062F\u0647\u200C\u0627\u0646\u062F\u061B \u0627\u06AF\u0631 \u0634\u0631\u0627\u06CC\u0637 \u0631\u0627 \u0628\u0647\u0628\u0648\u062F \u0646\u062F\u0647\u06CC\u062F\u060C \u0646\u0627\u0622\u0631\u0627\u0645\u06CC\u200C\u0647\u0627\u06CC \u0628\u0632\u0631\u06AF\u200C\u062A\u0631 (\u0634\u0648\u0631\u0634) \u062F\u0631 \u0631\u0627\u0647 \u0627\u0633\u062A."
+      });
+    } catch {
+    }
+  }
+  try {
+    await audit(db, {
+      actor: actor ?? null,
+      action: "nation.satisfaction",
+      targetType: "nation",
+      targetId: nationId,
+      before: { satisfaction: before },
+      after: { satisfaction: after, delta, reason },
+      reason
+    });
+  } catch {
+  }
+  return after;
+}
+async function adjustStability(db, nationId, delta, reason) {
+  const at = nowSeconds();
+  const row = await db.first(sql`SELECT stability FROM nation_state_ext WHERE nation_id = ${nationId}`);
+  const before = clamp2(Number(row?.stability ?? 80));
+  const after = clamp2(before + delta);
+  if (after === before) return after;
+  await db.run(sql`UPDATE nation_state_ext SET stability = ${after}, updated_at = ${at} WHERE nation_id = ${nationId}`);
+  return after;
+}
+var clamp2;
+var init_satisfactionService = __esm({
+  "apps/worker/src/services/satisfactionService.ts"() {
+    "use strict";
+    init_sql();
+    init_format();
+    init_queries();
+    init_auditService();
+    clamp2 = (v) => Math.min(99, Math.max(5, Math.round(v)));
+  }
+});
+
+// apps/worker/src/services/newsService.ts
+async function publish(db, input, isActive = true) {
+  const at = nowSeconds();
+  const row = await db.first(
+    sql`INSERT INTO announcements (kind, title, body, audience, nation_id, target_nation_id, statement_id, war_id, is_active, created_at)
+         VALUES (${input.kind}, ${input.title.slice(0, 120)}, ${input.body.slice(0, 1200)},
+                 ${input.targetNationId ? "nation" : "global"}, ${input.nationId ?? null}, ${input.targetNationId ?? null},
+                 ${input.statementId ?? null}, ${input.warId ?? null}, ${isActive ? 1 : 0}, ${at})
+         RETURNING id`
+  );
+  return Number(row?.id ?? 0);
+}
+async function adminBroadcast(db, input, actor, botToken) {
+  if (!input.title.trim() || !input.body.trim()) throw ApiError.validation("\u0639\u0646\u0648\u0627\u0646 \u0648 \u0645\u062A\u0646 \u0627\u0637\u0644\u0627\u0639\u06CC\u0647 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A.");
+  const id = await publish(db, {
+    kind: "admin",
+    title: input.title.trim(),
+    body: input.body.trim(),
+    targetNationId: input.targetNationId ?? null
+  });
+  if (input.targetNationId) {
+    await notify(db, {
+      nationId: input.targetNationId,
+      kind: "admin",
+      title: `\u{1F4E2} ${input.title.trim()}`,
+      body: input.body.trim()
+    });
+  }
+  await audit(db, { actor, action: "announcement.publish", targetType: "announcement", targetId: id, after: input });
+  return { id, audience: input.targetNationId ? "nation" : "global", botTokenProvided: Boolean(botToken) };
+}
+async function listRankings(db, settings, opts = {}) {
+  const limit = Math.min(100, Math.max(1, opts.limit ?? 20));
+  if (opts.metric === "development") {
+    const devRows = await db.all(
+      sql`SELECT n.id, n.name, n.flag, n.leader_name, n.treasury, n.military_power, n.economic_score,
+                 n.equipment_count, n.wins_count, COALESCE(e.net_income, 0) AS net_income,
+                 COALESCE(b.c, 0) AS development
+            FROM nations n
+            LEFT JOIN nation_economy e ON e.nation_id = n.id
+            LEFT JOIN (SELECT nation_id, COUNT(*) AS c FROM nation_buildings GROUP BY nation_id) b ON b.nation_id = n.id
+           WHERE n.status <> 'dissolved'
+           ORDER BY development DESC, n.total_score DESC
+           LIMIT 500`
+    );
+    return devRows.map((r, i) => ({
+      rank: i + 1,
+      nationId: Number(r.id),
+      name: String(r.name),
+      flag: String(r.flag),
+      leaderName: String(r.leader_name),
+      score: Number(r.development),
+      metrics: { development: Number(r.development) },
+      raw: {
+        treasury: Number(r.treasury),
+        income: Number(r.net_income),
+        militaryPower: Number(r.military_power),
+        equipmentCount: Number(r.equipment_count),
+        warWins: Number(r.wins_count),
+        economicScore: Number(r.economic_score),
+        development: Number(r.development)
+      }
+    })).slice(0, limit);
+  }
+  const rows = await db.all(
+    sql`SELECT n.id, n.name, n.flag, n.leader_name, n.treasury, n.military_power, n.economic_score,
+               n.equipment_count, n.wins_count, COALESCE(e.net_income, 0) AS net_income
+          FROM nations n LEFT JOIN nation_economy e ON e.nation_id = n.id
+         WHERE n.status <> 'dissolved'
+         ORDER BY n.total_score DESC LIMIT 500`
+  );
+  const ranked = rankNations(
+    rows.map((r) => ({
+      nationId: Number(r.id),
+      name: String(r.name),
+      flag: String(r.flag),
+      leaderName: String(r.leader_name),
+      treasury: Number(r.treasury),
+      income: Number(r.net_income),
+      militaryPower: Number(r.military_power),
+      equipmentCount: Number(r.equipment_count),
+      warWins: Number(r.wins_count),
+      economicScore: Number(r.economic_score)
+    })),
+    settings.rankingWeights,
+    opts.metric ?? "total"
+  );
+  return ranked.slice(0, limit).map((r) => ({
+    rank: r.rank,
+    nationId: r.nationId,
+    name: r.name,
+    flag: r.flag,
+    leaderName: r.leaderName,
+    score: r.score,
+    metrics: r.metrics,
+    raw: {
+      treasury: r.treasury,
+      income: r.income,
+      militaryPower: r.militaryPower,
+      equipmentCount: r.equipmentCount,
+      warWins: r.warWins,
+      economicScore: r.economicScore
+    }
+  }));
+}
+var init_newsService = __esm({
+  "apps/worker/src/services/newsService.ts"() {
+    "use strict";
+    init_sql();
+    init_format();
+    init_errors2();
+    init_ranking();
+    init_auditService();
+    init_notificationService();
+  }
+});
+
+// apps/worker/src/services/channelService.ts
+var channelService_exports = {};
+__export(channelService_exports, {
+  CHANNEL_TAGLINE: () => CHANNEL_TAGLINE,
+  channelIdOf: () => channelIdOf,
+  defenseReactionSeconds: () => defenseReactionSeconds,
+  nowSec: () => nowSec,
+  publishToChannel: () => publishToChannel
+});
+function channelIdOf(env) {
+  return (env.TELEGRAM_CHANNEL_ID || "@Worldwar140").trim();
+}
+async function publishToChannel(db, env, input) {
+  const announcementId = await publish(db, {
+    kind: input.kind,
+    title: input.title,
+    body: input.body,
+    nationId: input.nationId ?? null,
+    targetNationId: input.targetNationId ?? null,
+    warId: input.warId ?? null,
+    statementId: input.statementId ?? null
+  });
+  if (!env.BOT_TOKEN) return { announcementId, messageId: null, delivered: false };
+  const channel = channelIdOf(env);
+  if (!channel) return { announcementId, messageId: null, delivered: false };
+  try {
+    const text = [`<b>${escapeHtml(input.title)}</b>`, "", input.body, "", CHANNEL_TAGLINE].join("\n");
+    const msg = await new TelegramApi(env.BOT_TOKEN, env.TELEGRAM_API_BASE).sendMessage(channel, text, { disablePreview: true });
+    return { announcementId, messageId: msg?.message_id ?? null, delivered: true };
+  } catch (err) {
+    console.error("[channel] \u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u06A9\u0627\u0646\u0627\u0644 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
+    return { announcementId, messageId: null, delivered: false };
+  }
+}
+function defenseReactionSeconds(env) {
+  const raw2 = Number(env.DEFENSE_REACTION_SECONDS ?? 1800);
+  return Number.isFinite(raw2) && raw2 >= 60 ? Math.floor(raw2) : 1800;
+}
+function nowSec() {
+  return nowSeconds();
+}
+var CHANNEL_TAGLINE;
+var init_channelService = __esm({
+  "apps/worker/src/services/channelService.ts"() {
+    "use strict";
+    init_format();
+    init_telegram();
+    init_newsService();
+    CHANNEL_TAGLINE = "\u{1F310} \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC World War";
+  }
+});
+
+// apps/worker/src/services/coinSpend.ts
+async function spendTreasury(db, nation, opts) {
+  const amount = Math.max(0, Math.floor(opts.amount));
+  const now = opts.now ?? nowSeconds();
+  if (nation.treasury < amount) throw ApiError.validation("\u0645\u0648\u062C\u0648\u062F\u06CC \u0646\u0627\u06A9\u0627\u0641\u06CC \u0627\u0633\u062A.");
+  const key = `${opts.idempotencyPrefix ?? "spend"}:${nation.id}:${opts.referenceType}:${uuid()}`;
+  try {
+    await db.batch([
+      sql`UPDATE nations SET treasury = treasury - ${amount}, updated_at = ${now} WHERE id = ${nation.id}`,
+      sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
+                                    idempotency_key, reference_type, reference_id, reason, meta, created_at)
+           VALUES (${uuid()}, ${nation.id}, ${amount > 0 ? "purchase" : "revenue"}, ${-amount}, ${nation.treasury}, ${nation.treasury - amount}, 'coin',
+                   ${key}, ${opts.referenceType}, NULL, ${opts.reason},
+                   ${JSON.stringify(opts.meta ?? null)}, ${now})`,
+      sql`UPDATE nation_economy SET total_spent = total_spent + ${amount}, updated_at = ${now} WHERE nation_id = ${nation.id}`
+    ]);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (message.toLowerCase().includes("check constraint")) throw ApiError.validation("\u0645\u0648\u062C\u0648\u062F\u06CC \u0646\u0627\u06A9\u0627\u0641\u06CC \u0627\u0633\u062A.");
+    throw err;
+  }
+  return nation.treasury - amount;
+}
+async function creditTreasury(db, nation, opts) {
+  const amount = Math.max(0, Math.floor(opts.amount));
+  const now = opts.now ?? nowSeconds();
+  const key = `${opts.idempotencyPrefix ?? "credit"}:${nation.id}:${opts.referenceType}:${uuid()}`;
+  await db.batch([
+    sql`UPDATE nations SET treasury = treasury + ${amount}, updated_at = ${now} WHERE id = ${nation.id}`,
+    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
+                                  idempotency_key, reference_type, reference_id, reason, meta, created_at)
+         VALUES (${uuid()}, ${nation.id}, 'revenue', ${amount}, ${nation.treasury}, ${nation.treasury + amount}, 'coin',
+                 ${key}, ${opts.referenceType}, NULL, ${opts.reason},
+                 ${JSON.stringify(opts.meta ?? null)}, ${now})`,
+    sql`UPDATE nation_economy SET total_income = total_income + ${amount}, total_spent = total_spent, updated_at = ${now} WHERE nation_id = ${nation.id}`
+  ]);
+  return nation.treasury + amount;
+}
+var init_coinSpend = __esm({
+  "apps/worker/src/services/coinSpend.ts"() {
+    "use strict";
+    init_sql();
+    init_errors2();
+    init_format();
+    init_ids();
+  }
+});
+
+// apps/worker/src/services/currencyService.ts
+var currencyService_exports = {};
+__export(currencyService_exports, {
+  buyCurrency: () => buyCurrency,
+  getCurrencyRate: () => getCurrencyRate,
+  getHoldings: () => getHoldings,
+  listCurrencyRates: () => listCurrencyRates,
+  sellCurrency: () => sellCurrency,
+  setCurrencyRate: () => setCurrencyRate
+});
+async function listCurrencyRates(db) {
+  const rows = await db.all(
+    sql`SELECT currency_key, name_fa, emoji, buy_rate, sell_rate FROM currency_rates ORDER BY CASE currency_key
+          WHEN 'usd' THEN 1 WHEN 'eur' THEN 2 WHEN 'gbp' THEN 3 WHEN 'cny' THEN 4 WHEN 'jpy' THEN 5 WHEN 'rub' THEN 6 ELSE 99 END`
+  );
+  return rows.map((r) => ({ ...r, buy_rate: Number(r.buy_rate), sell_rate: Number(r.sell_rate) }));
+}
+async function getCurrencyRate(db, key) {
+  const row = await db.first(
+    sql`SELECT currency_key, name_fa, emoji, buy_rate, sell_rate FROM currency_rates WHERE currency_key = ${key}`
+  );
+  if (!row) return null;
+  return { ...row, buy_rate: Number(row.buy_rate), sell_rate: Number(row.sell_rate) };
+}
+async function getHoldings(db, nationId) {
+  const rows = await db.all(
+    sql`SELECT currency_key, amount FROM nation_currencies WHERE nation_id = ${nationId}`
+  );
+  return new Map(rows.map((r) => [r.currency_key, Number(r.amount)]));
+}
+function assertQty(raw2) {
+  const qty = Number(raw2);
+  if (!Number.isFinite(qty) || qty <= 0) throw ApiError.validation("\u062A\u0639\u062F\u0627\u062F \u0648\u0627\u0631\u062F \u0634\u062F\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A.");
+  if (qty > 1e9) throw ApiError.validation("\u062A\u0639\u062F\u0627\u062F \u0628\u06CC\u0634 \u0627\u0632 \u062D\u062F \u0645\u062C\u0627\u0632 \u0627\u0633\u062A.");
+  return Math.floor(qty);
+}
+async function buyCurrency(db, nation, currencyKey, qtyRaw, actor) {
+  const rate = await getCurrencyRate(db, currencyKey);
+  if (!rate) throw ApiError.validation("\u0627\u06CC\u0646 \u0627\u0631\u0632 \u062F\u0631 \u0628\u0627\u0632\u0627\u0631 \u0645\u0648\u062C\u0648\u062F \u0646\u06CC\u0633\u062A.");
+  const qty = assertQty(qtyRaw);
+  const total = Math.round(qty * rate.buy_rate);
+  if (total > nation.treasury) throw ApiError.validation(`\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0627\u0641\u06CC \u0646\u06CC\u0633\u062A. \u0647\u0632\u06CC\u0646\u0647 \u0627\u06CC\u0646 \u062E\u0631\u06CC\u062F ${total.toLocaleString("en-US")} \u0633\u06A9\u0647 \u0627\u0633\u062A.`);
+  const at = nowSeconds();
+  const treasuryAfter = await spendTreasury(db, nation, {
+    amount: total,
+    referenceType: "currency_buy",
+    reason: `\u062E\u0631\u06CC\u062F ${qty.toLocaleString("en-US")} \u0648\u0627\u062D\u062F ${rate.name_fa}`,
+    meta: { currency: currencyKey, qty, rate: rate.buy_rate },
+    idempotencyPrefix: "fx"
+  });
+  await db.run(
+    sql`INSERT INTO nation_currencies (nation_id, currency_key, amount, updated_at)
+         VALUES (${nation.id}, ${currencyKey}, ${qty}, ${at})
+         ON CONFLICT (nation_id, currency_key) DO UPDATE SET amount = amount + excluded.amount, updated_at = excluded.updated_at`
+  );
+  if (actor) await audit(db, { actor, action: "currency.buy", targetType: "nation", targetId: nation.id, after: { currencyKey, qty, total } });
+  return { qty, total, treasuryAfter, rate };
+}
+async function sellCurrency(db, nation, currencyKey, qtyRaw, actor) {
+  const rate = await getCurrencyRate(db, currencyKey);
+  if (!rate) throw ApiError.validation("\u0627\u06CC\u0646 \u0627\u0631\u0632 \u062F\u0631 \u0628\u0627\u0632\u0627\u0631 \u0645\u0648\u062C\u0648\u062F \u0646\u06CC\u0633\u062A.");
+  const qty = assertQty(qtyRaw);
+  const holdings = await getHoldings(db, nation.id);
+  const have = holdings.get(currencyKey) ?? 0;
+  if (have < qty) throw ApiError.validation(`\u0645\u0648\u062C\u0648\u062F\u06CC ${rate.name_fa} \u0634\u0645\u0627 \u06A9\u0627\u0641\u06CC \u0646\u06CC\u0633\u062A. \u0634\u0645\u0627 ${have.toLocaleString("en-US")} \u0648\u0627\u062D\u062F \u062F\u0627\u0631\u06CC\u062F.`);
+  const total = Math.round(qty * rate.sell_rate);
+  const at = nowSeconds();
+  await db.batch([
+    sql`UPDATE nation_currencies SET amount = MAX(0, amount - ${qty}), updated_at = ${at}
+         WHERE nation_id = ${nation.id} AND currency_key = ${currencyKey}`
+  ]);
+  const treasuryAfter = await creditTreasury(db, nation, {
+    amount: total,
+    referenceType: "currency_sell",
+    reason: `\u0641\u0631\u0648\u0634 ${qty.toLocaleString("en-US")} \u0648\u0627\u062D\u062F ${rate.name_fa}`,
+    meta: { currency: currencyKey, qty, rate: rate.sell_rate },
+    idempotencyPrefix: "fx"
+  });
+  if (actor) await audit(db, { actor, action: "currency.sell", targetType: "nation", targetId: nation.id, after: { currencyKey, qty, total } });
+  return { qty, total, treasuryAfter, rate };
+}
+async function setCurrencyRate(db, currencyKey, buyRaw, sellRaw, actorUserId) {
+  const buy = Number(buyRaw);
+  const sell = Number(sellRaw);
+  if (!Number.isFinite(buy) || !Number.isFinite(sell) || buy <= 0 || sell <= 0 || buy > 1e12 || sell > 1e12) {
+    throw ApiError.validation("\u0646\u0631\u062E \u0648\u0627\u0631\u062F \u0634\u062F\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A.");
+  }
+  const at = nowSeconds();
+  const row = await db.first(sql`SELECT currency_key FROM currency_rates WHERE currency_key = ${currencyKey}`);
+  if (!row) throw ApiError.validation("\u0627\u06CC\u0646 \u0627\u0631\u0632 \u062F\u0631 \u0628\u0627\u0632\u0627\u0631 \u0645\u0648\u062C\u0648\u062F \u0646\u06CC\u0633\u062A.");
+  await db.run(
+    sql`UPDATE currency_rates SET buy_rate = ${buy}, sell_rate = ${sell}, updated_at = ${at} WHERE currency_key = ${currencyKey}`
+  );
+  if (actorUserId) {
+    await audit(db, { actor: { userId: actorUserId, telegramId: 0 }, action: "currency.rate_set", targetType: "currency", targetId: null, after: { currencyKey, buy, sell } });
+  }
+  return { currencyKey, buyRate: buy, sellRate: sell };
+}
+var init_currencyService = __esm({
+  "apps/worker/src/services/currencyService.ts"() {
+    "use strict";
+    init_sql();
+    init_format();
+    init_errors2();
+    init_coinSpend();
+    init_auditService();
   }
 });
 
@@ -6549,7 +7512,7 @@ async function resolveRound(db, warId, settings, opts = {}) {
   } else {
     await applyLosses(db, defender.id, outcome.defenderLossesByCategory, at);
   }
-  if (finished) await finalizeWar(db, warId, settings, at);
+  if (finished) await finalizeWar(db, warId, settings, at, opts.env);
   return { round: nextRound, finished, outcome };
 }
 async function applyLosses(db, nationId, lossesByCategory, at) {
@@ -6570,7 +7533,7 @@ async function applyLosses(db, nationId, lossesByCategory, at) {
   }
   if (stmts.length) await db.batch(stmts);
 }
-async function finalizeWar(db, warId, settings, at = nowSeconds()) {
+async function finalizeWar(db, warId, settings, at = nowSeconds(), env) {
   const war = await loadWar(db, warId);
   if (war.status === "ended") return { status: "ended", winnerNationId: war.winner_nation_id, indemnity: 0, winnerSide: "draw" };
   const attacker = await db.first(sql`SELECT * FROM nations WHERE id = ${war.attacker_nation_id}`);
@@ -6625,6 +7588,34 @@ async function finalizeWar(db, warId, settings, at = nowSeconds()) {
          VALUES ('war', 'پایان جنگ', ${winnerSide === "draw" ? `\u{1F91D} \u062C\u0646\u06AF ${war.attacker_name} \u0648 ${war.defender_name} \u0628\u0627 \u062A\u0633\u0627\u0648\u06CC \u067E\u0627\u06CC\u0627\u0646 \u06CC\u0627\u0641\u062A.` : `\u{1F3C1} ${winner.flag} ${winner.name} \u067E\u06CC\u0631\u0648\u0632 \u0646\u0628\u0631\u062F \u0628\u0627 ${loser.flag} ${loser.name} \u0634\u062F (\u063A\u0631\u0627\u0645\u062A: ${indemnity.toLocaleString("en-US")} \u0633\u06A9\u0647).`}, 'global', ${winner.id}, ${at})`
   );
   await db.batch(stmts);
+  const { adjustSatisfaction: adjustSatisfaction2, adjustStability: adjustStability2 } = await Promise.resolve().then(() => (init_satisfactionService(), satisfactionService_exports));
+  if (winnerSide === "draw") {
+    await adjustSatisfaction2(db, attacker.id, -2, "\u062A\u0633\u0627\u0648\u06CC \u062F\u0631 \u062C\u0646\u06AF");
+    await adjustSatisfaction2(db, defender.id, -2, "\u062A\u0633\u0627\u0648\u06CC \u062F\u0631 \u062C\u0646\u06AF");
+  } else {
+    await adjustSatisfaction2(db, winner.id, 12, "\u067E\u06CC\u0631\u0648\u0632\u06CC \u062F\u0631 \u062C\u0646\u06AF");
+    await adjustSatisfaction2(db, loser.id, -12, "\u0634\u06A9\u0633\u062A \u062F\u0631 \u062C\u0646\u06AF");
+    await adjustStability2(db, loser.id, -8, "\u0634\u06A9\u0633\u062A \u062F\u0631 \u062C\u0646\u06AF");
+    await adjustStability2(db, winner.id, 5, "\u067E\u06CC\u0631\u0648\u0632\u06CC \u062F\u0631 \u062C\u0646\u06AF");
+  }
+  if (winnerSide === "attacker" && defRemaining === 0 && defStart > 0) {
+    try {
+      const postEnv = env ?? {};
+      await publishToChannel(db, postEnv, {
+        kind: "war",
+        title: "\u0641\u062A\u062D \u06A9\u0627\u0645\u0644 \u06CC\u06A9 \u06A9\u0634\u0648\u0631!",
+        body: [
+          `\u06A9\u0634\u0648\u0631 ${defender.flag} <b>${escapeHtml(defender.name)}</b> \u062A\u0648\u0633\u0637 ${attacker.flag} <b>${escapeHtml(attacker.name)}</b> \u0628\u0647\u200C\u0637\u0648\u0631 \u06A9\u0627\u0645\u0644 \u0641\u062A\u062D \u0648 \u0645\u0646\u0627\u0628\u0639\u0634 \u063A\u0627\u0631\u062A \u0634\u062F!`,
+          "",
+          `\u0627\u0645\u067E\u0631\u0627\u062A\u0648\u0631\u06CC ${escapeHtml(attacker.name)} \u0628\u0627 \u0627\u0642\u062A\u062F\u0627\u0631 \u062A\u0645\u0627\u0645 \u06AF\u0633\u062A\u0631\u0634 \u06CC\u0627\u0641\u062A.`
+        ].join("\n"),
+        nationId: attacker.id,
+        targetNationId: defender.id
+      });
+    } catch (err) {
+      console.error("[war] \u0627\u0639\u0644\u0627\u0645 \u0641\u062A\u062D \u06A9\u0627\u0645\u0644 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
+    }
+  }
   const summaryLine = winnerSide === "draw" ? "\u0646\u062A\u06CC\u062C\u0647: \u062A\u0633\u0627\u0648\u06CC" : `\u0628\u0631\u0646\u062F\u0647: ${winner.name}`;
   await notify(db, { nationId: attacker.id, kind: "war_end", title: "\u{1F3C1} \u062C\u0646\u06AF \u067E\u0627\u06CC\u0627\u0646 \u06CC\u0627\u0641\u062A", body: summaryLine, data: { warId } });
   await notify(db, { nationId: defender.id, kind: "war_end", title: "\u{1F3C1} \u062C\u0646\u06AF \u067E\u0627\u06CC\u0627\u0646 \u06CC\u0627\u0641\u062A", body: summaryLine, data: { warId } });
@@ -6773,9 +7764,9 @@ function mapWar(w) {
     endsAt: toIso(w.ends_at)
   };
 }
-async function getWarDetail(db, warId, viewerNationIds, isAdmin) {
+async function getWarDetail(db, warId, viewerNationIds, isAdmin2) {
   const war = await loadWar(db, warId);
-  if (!isAdmin && !viewerNationIds.includes(war.attacker_nation_id) && !viewerNationIds.includes(war.defender_nation_id)) {
+  if (!isAdmin2 && !viewerNationIds.includes(war.attacker_nation_id) && !viewerNationIds.includes(war.defender_nation_id)) {
     throw ApiError.forbidden("\u062F\u0633\u062A\u0631\u0633\u06CC \u0628\u0647 \u0627\u06CC\u0646 \u062C\u0646\u06AF \u0646\u062F\u0627\u0631\u06CC\u062F.");
   }
   const reports = await db.all(
@@ -6862,6 +7853,8 @@ var init_warService = __esm({
     init_src();
     init_auditService();
     init_notificationService();
+    init_channelService();
+    init_telegram();
   }
 });
 
@@ -7302,6 +8295,194 @@ var init_botActions = __esm({
     init_diplomacyService();
     init_battle();
     init_queries();
+  }
+});
+
+// apps/worker/src/services/catalogService.ts
+var catalogService_exports = {};
+__export(catalogService_exports, {
+  GROUP_INFO: () => GROUP_INFO,
+  TIER_LABEL_FA: () => TIER_LABEL_FA,
+  TIER_ORDER: () => TIER_ORDER,
+  VIP_CONTACT: () => VIP_CONTACT,
+  claimCatalogEntry: () => claimCatalogEntry,
+  findCatalogByName: () => findCatalogByName,
+  formatToman: () => formatToman,
+  getCatalogEntry: () => getCatalogEntry,
+  listCatalog: () => listCatalog,
+  listClaimTargets: () => listClaimTargets
+});
+function formatToman(value) {
+  return `${Number(value || 0).toLocaleString("fa-IR")} \u062A\u0648\u0645\u0627\u0646`;
+}
+function mapEntry(row) {
+  return {
+    key: String(row.key),
+    name_fa: String(row.name_fa),
+    flag: String(row.flag),
+    tier: String(row.tier),
+    sort_order: Number(row.sort_order ?? 0),
+    price_toman: row.price_toman === null || row.price_toman === void 0 ? null : Number(row.price_toman),
+    owner_user_id: row.owner_user_id === null || row.owner_user_id === void 0 ? null : Number(row.owner_user_id),
+    owner_nation_id: row.owner_nation_id === null || row.owner_nation_id === void 0 ? null : Number(row.owner_nation_id),
+    claimed_at: row.claimed_at === null || row.claimed_at === void 0 ? null : Number(row.claimed_at)
+  };
+}
+async function listCatalog(db, tier, opts = {}) {
+  const rows = opts.onlyAvailable ? await db.all(
+    sql`SELECT * FROM nation_catalog WHERE tier = ${tier} AND owner_user_id IS NULL ORDER BY sort_order ASC`
+  ) : await db.all(
+    sql`SELECT * FROM nation_catalog WHERE tier = ${tier} ORDER BY sort_order ASC`
+  );
+  return rows.map(mapEntry);
+}
+async function getCatalogEntry(db, key) {
+  const row = await db.first(sql`SELECT * FROM nation_catalog WHERE key = ${key}`);
+  return row ? mapEntry(row) : null;
+}
+async function findCatalogByName(db, name) {
+  const row = await db.first(
+    sql`SELECT * FROM nation_catalog WHERE name_fa = ${name.trim()} COLLATE NOCASE`
+  );
+  return row ? mapEntry(row) : null;
+}
+async function listClaimTargets(db, excludeNationId) {
+  const rows = await db.all(
+    sql`SELECT * FROM (
+          SELECT n.id AS nation_id, n.name, n.flag, c.tier AS tier, c.sort_order AS sort_order
+            FROM nation_catalog c
+            JOIN nations n ON n.catalog_key = c.key
+           WHERE c.owner_user_id IS NOT NULL AND n.status <> 'dissolved' AND n.id <> ${excludeNationId}
+          UNION ALL
+          SELECT n.id, n.name, n.flag, 'custom' AS tier, 999 AS sort_order
+            FROM nations n
+           WHERE n.catalog_key IS NULL AND n.status = 'active' AND n.id <> ${excludeNationId}
+        )
+        ORDER BY CASE tier
+          WHEN 'vip' THEN 0 WHEN 'medium' THEN 1 WHEN 'regular' THEN 2 WHEN 'group' THEN 3 ELSE 4 END,
+          sort_order ASC, name COLLATE NOCASE`
+  );
+  return rows.map((r) => ({
+    nationId: Number(r.nation_id),
+    name: String(r.name),
+    flag: String(r.flag),
+    tier: String(r.tier),
+    sort_order: Number(r.sort_order ?? 0)
+  }));
+}
+async function claimCatalogEntry(db, user, key, settings, now = nowSeconds()) {
+  const entry = await getCatalogEntry(db, key);
+  if (!entry) throw ApiError.notFound("\u06AF\u0632\u06CC\u0646\u0647\u0654 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A.");
+  if (entry.tier === "vip") {
+    throw ApiError.forbidden(`\u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 VIP \u0627\u0633\u062A\u061B \u062E\u0631\u06CC\u062F \u0641\u0642\u0637 \u067E\u0633 \u0627\u0632 \u0647\u0645\u0627\u0647\u0646\u06AF\u06CC \u0628\u0627 ${VIP_CONTACT} \u0648 \u062A\u0623\u06CC\u06CC\u062F \u0645\u062F\u06CC\u0631 \u0627\u0646\u062C\u0627\u0645 \u0645\u06CC\u200C\u0634\u0648\u062F.`);
+  }
+  if (entry.owner_user_id) throw ApiError.conflict("\u0627\u06CC\u0646 \u06AF\u0632\u06CC\u0646\u0647 \u0642\u0628\u0644\u0627\u064B \u062A\u0648\u0633\u0637 \u0628\u0627\u0632\u06CC\u06A9\u0646 \u062F\u06CC\u06AF\u0631\u06CC \u0627\u0646\u062A\u062E\u0627\u0628 \u0634\u062F\u0647 \u0627\u0633\u062A.");
+  const owned = await db.first(
+    sql`SELECT id FROM nations WHERE owner_user_id = ${user.userId} AND status <> 'dissolved' LIMIT 1`
+  );
+  if (owned) {
+    throw ApiError.conflict("\u0634\u0645\u0627 \u0642\u0628\u0644\u0627\u064B \u06CC\u06A9 \u06A9\u0634\u0648\u0631/\u06AF\u0631\u0648\u0647\u06A9 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0631\u062F\u0647\u200C\u0627\u06CC\u062F\u061B \u0627\u0645\u06A9\u0627\u0646 \u0627\u0646\u062A\u062E\u0627\u0628 \u0645\u062C\u062F\u062F \u0648\u062C\u0648\u062F \u0646\u062F\u0627\u0631\u062F.");
+  }
+  const reserved = await db.run(
+    sql`UPDATE nation_catalog SET owner_user_id = ${user.userId}, claimed_at = ${now}
+         WHERE key = ${entry.key} AND owner_user_id IS NULL`
+  );
+  if (Number(reserved.meta?.changes ?? 0) !== 1) {
+    throw ApiError.conflict("\u0627\u06CC\u0646 \u06AF\u0632\u06CC\u0646\u0647 \u0647\u0645\u06CC\u0646 \u0644\u062D\u0638\u0647 \u0627\u0646\u062A\u062E\u0627\u0628 \u0634\u062F\u061B \u0644\u0637\u0641\u0627\u064B \u06AF\u0632\u06CC\u0646\u0647\u0654 \u062F\u06CC\u06AF\u0631\u06CC \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F.");
+  }
+  const leader = (user.firstName ?? "").trim() || "\u0641\u0631\u0645\u0627\u0646\u062F\u0647";
+  try {
+    const created = await createNation(
+      db,
+      { userId: user.userId, telegramId: user.telegramId },
+      { name: entry.name_fa, leaderName: leader, flag: entry.flag },
+      settings
+    );
+    await db.batch([
+      sql`UPDATE nation_catalog SET owner_nation_id = ${created.nationId} WHERE key = ${entry.key}`,
+      sql`UPDATE nations SET catalog_key = ${entry.key}, updated_at = ${now} WHERE id = ${created.nationId}`
+    ]);
+    return { entry: { ...entry, owner_user_id: user.userId, owner_nation_id: created.nationId, claimed_at: now }, nationId: created.nationId, summary: created.summary };
+  } catch (err) {
+    await db.run(
+      sql`UPDATE nation_catalog SET owner_user_id = NULL, owner_nation_id = NULL, claimed_at = NULL
+           WHERE key = ${entry.key} AND owner_user_id = ${user.userId}`
+    );
+    throw err;
+  }
+}
+var VIP_CONTACT, TIER_LABEL_FA, TIER_ORDER, GROUP_INFO;
+var init_catalogService = __esm({
+  "apps/worker/src/services/catalogService.ts"() {
+    "use strict";
+    init_sql();
+    init_errors2();
+    init_format();
+    init_nationService();
+    VIP_CONTACT = "@Reza_78991";
+    TIER_LABEL_FA = {
+      vip: "\u06A9\u0634\u0648\u0631 VIP",
+      medium: "\u06A9\u0634\u0648\u0631 \u0645\u062A\u0648\u0633\u0637",
+      regular: "\u06A9\u0634\u0648\u0631 \u0645\u0639\u0645\u0648\u0644\u06CC",
+      group: "\u06AF\u0631\u0648\u0647\u06A9"
+    };
+    TIER_ORDER = {
+      vip: 0,
+      medium: 1,
+      regular: 2,
+      group: 3,
+      custom: 4
+    };
+    GROUP_INFO = {
+      grp_isis: {
+        title: "\u06AF\u0631\u0648\u0647\u06A9 \u062F\u0627\u0639\u0634",
+        lines: [
+          "\u06AF\u0631\u0648\u0647\u06A9 \u062A\u06A9\u0641\u06CC\u0631\u06CC\u0650 \u0633\u0644\u0641\u06CC\u061B \u062F\u0631 \u0633\u0627\u0644\u200C\u0647\u0627\u06CC \u06F2\u06F0\u06F1\u06F4 \u062A\u0627 \u06F2\u06F0\u06F1\u06F9 \u0628\u062E\u0634\u200C\u0647\u0627\u06CC \u0628\u0632\u0631\u06AF\u06CC \u0627\u0632 \u0639\u0631\u0627\u0642 \u0648 \u0633\u0648\u0631\u06CC\u0647 \u0631\u0627 \u062F\u0631 \u0627\u062E\u062A\u06CC\u0627\u0631 \u062F\u0627\u0634\u062A.",
+          "\u0628\u0627 \u0627\u0639\u0644\u0627\u0645 \xAB\u062E\u0644\u0627\u0641\u062A\xBB \u0648 \u062D\u0645\u0644\u0647\u200C\u0647\u0627\u06CC \u062A\u0631\u0648\u0631\u06CC\u0633\u062A\u06CC \u0628\u06CC\u0646\u200C\u0627\u0644\u0645\u0644\u0644\u06CC \u0634\u0646\u0627\u062E\u062A\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F \u0648 \u0627\u0632 \u0622\u0646 \u0628\u0647\u200C\u0639\u0646\u0648\u0627\u0646 \u062E\u0634\u0646\u200C\u062A\u0631\u06CC\u0646 \u06AF\u0631\u0648\u0647 \u0641\u0639\u0627\u0644 \u0646\u0627\u0645 \u0628\u0631\u062F\u0647 \u0645\u06CC\u200C\u0634\u062F.",
+          "\u062F\u0631 \u0628\u0627\u0632\u06CC: \u0634\u0648\u0631\u0634\u200C\u0645\u062D\u0631\u06A9\u060C \u062C\u0646\u06AF \u0686\u0631\u06CC\u06A9\u06CC \u0648 \u062D\u0645\u0644\u0647\u200C\u0647\u0627\u06CC \u0628\u0631\u0642\u200C\u0622\u0633\u0627."
+        ]
+      },
+      grp_taliban: {
+        title: "\u06AF\u0631\u0648\u0647\u06A9 \u0637\u0627\u0644\u0628\u0627\u0646",
+        lines: [
+          "\u062C\u0646\u0628\u0634 \u0645\u0630\u0647\u0628\u06CC\u0650 \u0645\u0633\u0644\u0637 \u0628\u0631 \u0627\u0641\u063A\u0627\u0646\u0633\u062A\u0627\u0646\u061B \u0627\u0632 \u0627\u0648\u062A \u06F2\u06F0\u06F2\u06F1 \u0627\u062F\u0627\u0631\u0647\u0654 \u0627\u0641\u063A\u0627\u0646\u0633\u062A\u0627\u0646 \u0631\u0627 \u062F\u0631 \u062F\u0633\u062A \u062F\u0627\u0631\u062F.",
+          "\u062C\u0647\u0627\u0646\u200C\u0628\u06CC\u0646\u06CC \u0633\u062E\u062A\u200C\u06AF\u06CC\u0631\u0627\u0646\u0647 \u0627\u0633\u0644\u0627\u0645\u06CC \u062F\u0627\u0631\u062F \u0648 \u0633\u0627\u0644\u200C\u0647\u0627 \u0628\u0627 \u0646\u06CC\u0631\u0648\u0647\u0627\u06CC \u062E\u0627\u0631\u062C\u06CC \u0648 \u062F\u0648\u0644\u062A \u067E\u06CC\u0634\u06CC\u0646 \u0627\u0641\u063A\u0627\u0646\u0633\u062A\u0627\u0646 \u062F\u0631\u06AF\u06CC\u0631 \u0628\u0648\u062F.",
+          "\u062F\u0631 \u0628\u0627\u0632\u06CC: \u062A\u06A9\u06CC\u0647\u0654 \u06A9\u0627\u0645\u0644 \u0628\u0631 \u0646\u06CC\u0631\u0648\u0647\u0627\u06CC \u0632\u0645\u06CC\u0646\u06CC \u0648 \u062C\u0646\u06AF \u062F\u0627\u062E\u0644\u06CC \u0637\u0648\u0644\u0627\u0646\u06CC."
+        ]
+      },
+      grp_hamas: {
+        title: "\u06AF\u0631\u0648\u0647\u06A9 \u062D\u0645\u0627\u0633",
+        lines: [
+          "\u062C\u0646\u0628\u0634 \u0633\u06CC\u0627\u0633\u06CC\u2013\u0646\u0638\u0627\u0645\u06CC \u0641\u0644\u0633\u0637\u06CC\u0646\u06CC\u200C\u0647\u0627 \u0645\u0633\u062A\u0642\u0631 \u062F\u0631 \u0646\u0648\u0627\u0631 \u063A\u0632\u0647\u061B \u062F\u0631 \u0627\u0646\u062A\u062E\u0627\u0628\u0627\u062A \u06F2\u06F0\u06F0\u06F6 \u0641\u0644\u0633\u0637\u06CC\u0646 \u0628\u0631\u0646\u062F\u0647 \u0634\u062F.",
+          "\u0634\u0627\u062E\u0647\u0654 \u0646\u0638\u0627\u0645\u06CC \u0622\u0646 \xAB\u06AF\u0631\u062F\u0627\u0646\u200C\u0647\u0627\u06CC \u0639\u0632\u0627\u0644\u062F\u06CC\u0646 \u0642\u0633\u0627\u0645\xBB \u0646\u0627\u0645 \u062F\u0627\u0631\u062F \u0648 \u0628\u0627\u0631\u0647\u0627 \u0628\u0627 \u0627\u0633\u0631\u0627\u0626\u06CC\u0644 \u062F\u0631\u06AF\u06CC\u0631 \u0634\u062F\u0647 \u0627\u0633\u062A.",
+          "\u062F\u0631 \u0628\u0627\u0632\u06CC: \u067E\u0631\u062A\u0627\u0628 \u0645\u0648\u0634\u06A9\u200C\u0647\u0627\u06CC \u0631\u0627\u06A9\u062A\u06CC\u06A9 \u0648 \u062F\u0641\u0627\u0639 \u062A\u0648\u0646\u0644\u06CC."
+        ]
+      },
+      grp_boko: {
+        title: "\u06AF\u0631\u0648\u0647\u06A9 \u0628\u0648\u06A9\u0648\u062D\u0631\u0627\u0645",
+        lines: [
+          "\u06AF\u0631\u0648\u0647 \u062C\u0647\u0627\u062F\u06CC \u0641\u0639\u0627\u0644 \u062F\u0631 \u0646\u06CC\u062C\u0631\u06CC\u0647\u0654 \u0634\u0645\u0627\u0644\u200C\u0634\u0631\u0642\u06CC\u061B \u0627\u0632 \u06F2\u06F0\u06F0\u06F9 \u062A\u0627\u06A9\u0646\u0648\u0646 \u0628\u0627 \u062F\u0648\u0644\u062A \u0646\u06CC\u062C\u0631\u06CC\u0647 \u062F\u0631\u06AF\u06CC\u0631 \u0627\u0633\u062A.",
+          "\u0645\u0633\u0626\u0648\u0644 \u0622\u062F\u0645\u200C\u0631\u0628\u0627\u06CC\u06CC\u200C\u0647\u0627\u06CC \u06AF\u0633\u062A\u0631\u062F\u0647 (\u0627\u0632 \u062C\u0645\u0644\u0647 \u062F\u0627\u0646\u0634\u200C\u0622\u0645\u0648\u0632\u0627\u0646 \u0686\u06CC\u0628\u0648\u06A9) \u0648 \u0627\u0639\u0644\u0627\u0645 \u0647\u0645\u06CC\u0627\u0631\u06CC \u0628\u0627 \u062F\u0627\u0639\u0634 \u0627\u0633\u062A.",
+          "\u062F\u0631 \u0628\u0627\u0632\u06CC: \u0639\u0645\u0644\u06CC\u0627\u062A \u0646\u0627\u0645\u0646\u0638\u0645 \u0648 \u0646\u0627\u0641\u0631\u0645\u0627\u0646\u06CC \u062F\u0631 \u0645\u0646\u0627\u0637\u0642 \u062F\u0648\u0631\u0627\u0641\u062A\u0627\u062F\u0647."
+        ]
+      },
+      grp_hezbollah: {
+        title: "\u06AF\u0631\u0648\u0647\u06A9 \u062D\u0632\u0628\u200C\u0627\u0644\u0644\u0647",
+        lines: [
+          "\u062C\u0646\u0628\u0634 \u0633\u06CC\u0627\u0633\u06CC\u2013\u0646\u0638\u0627\u0645\u06CC \u0644\u0628\u0646\u0627\u0646 \u06A9\u0647 \u062F\u0631 \u06F1\u06F9\u06F8\u06F2 \u0634\u06A9\u0644 \u06AF\u0631\u0641\u062A \u0648 \u0645\u0648\u0631\u062F \u062D\u0645\u0627\u06CC\u062A \u0627\u06CC\u0631\u0627\u0646 \u0627\u0633\u062A.",
+          "\u0647\u0645 \u062F\u0631 \u0645\u062C\u0644\u0633 \u0644\u0628\u0646\u0627\u0646 \u0646\u0645\u0627\u06CC\u0646\u062F\u0647 \u062F\u0627\u0631\u062F \u0648 \u0647\u0645 \u0646\u06CC\u0631\u0648\u06CC \u0646\u0638\u0627\u0645\u06CC\u0650 \u062C\u062F\u0627\u06AF\u0627\u0646\u0647 \u0628\u0627 \u062A\u0648\u0627\u0646 \u0645\u0648\u0634\u06A9\u06CC \u0642\u0627\u0628\u0644 \u062A\u0648\u062C\u0647.",
+          "\u062F\u0631 \u0628\u0627\u0632\u06CC: \u0631\u06AF\u0628\u0627\u0631 \u0645\u0648\u0634\u06A9\u06CC \u0648 \u0634\u0628\u06A9 \u0645\u062A\u0646\u0648\u0639 \u067E\u0631\u062A\u0627\u0628\u200C\u06A9\u0646\u0646\u062F\u0647\u200C\u0647\u0627."
+        ]
+      },
+      grp_qaeda: {
+        title: "\u06AF\u0631\u0648\u0647\u06A9 \u0627\u0644\u0642\u0627\u0639\u062F\u0647",
+        lines: [
+          "\u0634\u0628\u06A9\u0647\u0654 \u062C\u0647\u0627\u062F\u06CC \u0628\u06CC\u0646\u200C\u0627\u0644\u0645\u0644\u0644\u06CC \u06A9\u0647 \u0627\u0633\u0627\u0645\u0647 \u0628\u0646\u200C\u0644\u0627\u062F\u0646 \u0622\u0646 \u0631\u0627 \u0628\u0646\u06CC\u0627\u0646 \u06AF\u0630\u0627\u0634\u062A.",
+          "\u0639\u0627\u0645\u0644 \u062D\u0645\u0644\u0647\u200C\u0647\u0627\u06CC \u06CC\u0627\u0632\u062F\u0647 \u0633\u067E\u062A\u0627\u0645\u0628\u0631 \u06F2\u06F0\u06F0\u06F1 \u0648 \u067E\u06CC\u0634\u0631\u0648 \u062C\u0631\u06CC\u0627\u0646 \xAB\u062C\u0647\u0627\u0646\u06CC\u200C\u0633\u0627\u0632\u06CC\u0650 \u062C\u0647\u0627\u062F\xBB.",
+          "\u062F\u0631 \u0628\u0627\u0632\u06CC: \u0634\u0628\u06A9\u0647\u0654 \u0641\u0631\u0627\u0645\u0631\u0632\u06CC \u0628\u0627 \u0633\u0644\u0648\u0644\u200C\u0647\u0627\u06CC \u067E\u0631\u0627\u06A9\u0646\u062F\u0647 \u0648 \u0639\u0645\u0644\u06CC\u0627\u062A \u06A9\u0645\u06CC\u0646."
+        ]
+      }
+    };
   }
 });
 
@@ -13676,566 +14857,7 @@ init_src();
 init_errors2();
 init_authService();
 init_authService();
-
-// apps/worker/src/services/nationService.ts
-init_sql();
-init_errors2();
-init_format();
-init_ids();
-init_queries();
-init_auditService();
-
-// apps/worker/src/services/financeService.ts
-init_src();
-init_sql();
-init_errors2();
-init_format();
-init_ids();
-init_queries();
-init_auditService();
-init_notificationService();
-function completedCycleIndex(anchorAt, cycleSeconds, now) {
-  if (cycleSeconds <= 0) return -1;
-  const elapsed = now - anchorAt;
-  if (elapsed < cycleSeconds) return -1;
-  return Math.floor(elapsed / cycleSeconds) - 1;
-}
-async function creditCycle(db, nation, settings, now = nowSeconds()) {
-  const override = await db.first(
-    sql`SELECT income_cycle_seconds FROM nation_settings WHERE nation_id = ${nation.id}`
-  );
-  const cycleSeconds = Math.max(60, override?.income_cycle_seconds ?? settings.economy.incomeCycleSeconds);
-  const due = completedCycleIndex(nation.income_anchor_at, cycleSeconds, now);
-  const lastCredited = Number(nation.last_income_cycle ?? -1);
-  if (due <= lastCredited) {
-    return { nationId: nation.id, status: "not_due", cycleIndex: lastCredited, gross: 0, tax: 0, maintenance: 0, net: 0, treasuryAfter: nation.treasury };
-  }
-  const cycleIndex = lastCredited + 1;
-  const computed = await computeNation(db, nation, settings);
-  const { grossIncome, taxCost, maintenanceCost } = computed.income;
-  let net = grossIncome - taxCost - maintenanceCost;
-  if (net < 0) net = -Math.min(-net, nation.treasury);
-  const key = revenueCycleKey(nation.id, cycleIndex);
-  const txUuid = uuid();
-  const at = nowSeconds();
-  if (net === 0) {
-    await db.batch([
-      sql`INSERT OR IGNORE INTO revenue_cycles (nation_id, cycle_index, cycle_key, gross_amount, tax_amount, maintenance_amount, net_amount, status, computed_at, credited_at)
-           VALUES (${nation.id}, ${cycleIndex}, ${key}, ${grossIncome}, ${taxCost}, ${maintenanceCost}, 0, 'skipped', ${at}, ${at})`,
-      sql`UPDATE nations SET last_income_cycle = ${cycleIndex}, last_income_at = ${at}, updated_at = ${at} WHERE id = ${nation.id}`
-    ]);
-    return { nationId: nation.id, status: "skipped", cycleIndex, gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net: 0, treasuryAfter: nation.treasury };
-  }
-  try {
-    await db.batch([
-      sql`INSERT OR IGNORE INTO revenue_cycles (nation_id, cycle_index, cycle_key, gross_amount, tax_amount, maintenance_amount, net_amount, status, computed_at)
-           VALUES (${nation.id}, ${cycleIndex}, ${key}, ${grossIncome}, ${taxCost}, ${maintenanceCost}, ${net}, 'pending', ${at})`,
-      sql`UPDATE nations
-             SET treasury = treasury + COALESCE((SELECT net_amount FROM revenue_cycles WHERE cycle_key = ${key} AND status = 'pending'), 0),
-                 last_income_cycle = ${cycleIndex},
-                 last_income_at = ${at},
-                 updated_at = ${at}
-           WHERE id = ${nation.id}`,
-      sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
-                                    idempotency_key, reference_type, reference_id, reason, meta, created_at)
-           VALUES (${txUuid}, ${nation.id}, 'revenue', ${net}, ${nation.treasury},
-                   (SELECT treasury FROM nations WHERE id = ${nation.id}), 'coin',
-                   ${key}, 'revenue_cycle',
-                   (SELECT id FROM revenue_cycles WHERE cycle_key = ${key}),
-                   ${`\u062F\u0631\u0622\u0645\u062F \u062F\u0648\u0631\u0647 ${cycleIndex + 1}`},
-                   ${JSON.stringify({ gross: grossIncome, tax: taxCost, maintenance: maintenanceCost })}, ${at})`,
-      sql`UPDATE revenue_cycles
-              SET status = 'credited', credited_at = ${at},
-                  transaction_id = (SELECT id FROM transactions WHERE idempotency_key = ${key})
-            WHERE cycle_key = ${key} AND status = 'pending'`,
-      sql`UPDATE nation_economy
-              SET total_income = total_income + ${Math.max(0, net)},
-                  total_tax = total_tax + ${taxCost},
-                  updated_at = ${at}
-            WHERE nation_id = ${nation.id}`,
-      sql`INSERT INTO nation_stat_history (nation_id, day, treasury, income, power, equipment, created_at)
-           VALUES (${nation.id}, ${dayKey(at)},
-                   (SELECT treasury FROM nations WHERE id = ${nation.id}), ${net},
-                   (SELECT military_power FROM nations WHERE id = ${nation.id}),
-                   (SELECT equipment_count FROM nations WHERE id = ${nation.id}), ${at})
-           ON CONFLICT (nation_id, day) DO UPDATE SET
-             treasury = excluded.treasury, income = nation_stat_history.income + excluded.income,
-             power = excluded.power, equipment = excluded.equipment`
-    ]);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (/UNIQUE constraint failed: (revenue_cycles|transactions)/i.test(message)) {
-      const balance2 = await db.first(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
-      return { nationId: nation.id, status: "no_change", cycleIndex, gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net: 0, treasuryAfter: Number(balance2?.treasury ?? nation.treasury) };
-    }
-    throw err;
-  }
-  const balance = await db.first(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
-  return {
-    nationId: nation.id,
-    status: "credited",
-    cycleIndex,
-    gross: grossIncome,
-    tax: taxCost,
-    maintenance: maintenanceCost,
-    net,
-    treasuryAfter: Number(balance?.treasury ?? nation.treasury)
-  };
-}
-async function listTransactions(db, nationId, opts = {}) {
-  const limit = Math.min(100, Math.max(1, opts.limit ?? 25));
-  const offset = Math.max(0, opts.offset ?? 0);
-  const where = opts.type && opts.type !== "all" ? "AND t.type = ?" : "";
-  const bindings = [nationId, ...opts.type && opts.type !== "all" ? [opts.type] : [], limit + 1, offset];
-  const rows = await db.all({
-    sql: `SELECT t.* FROM transactions t WHERE t.nation_id = ? ${where} ORDER BY t.id DESC LIMIT ? OFFSET ?`,
-    bindings
-  });
-  const page = rows.slice(0, limit);
-  const ids = page.map((r) => Number(r.id));
-  const items = ids.length ? await db.all(
-    sql`SELECT transaction_id, name_snapshot, quantity, unit_price, total_price
-              FROM transaction_items WHERE transaction_id IN (${ids})`
-  ) : [];
-  const byTx = /* @__PURE__ */ new Map();
-  for (const it of items) {
-    const list = byTx.get(Number(it.transaction_id)) ?? [];
-    list.push({
-      nameFa: String(it.name_snapshot),
-      quantity: Number(it.quantity),
-      unitPrice: it.unit_price === null ? null : Number(it.unit_price),
-      totalPrice: it.total_price === null ? null : Number(it.total_price)
-    });
-    byTx.set(Number(it.transaction_id), list);
-  }
-  return {
-    rows: page.map((r) => ({
-      id: Number(r.id),
-      uuid: String(r.uuid),
-      type: r.type,
-      typeLabelFa: TRANSACTION_TYPE_LABELS_FA[r.type] ?? String(r.type),
-      amount: Number(r.amount),
-      balanceBefore: r.balance_before === null ? null : Number(r.balance_before),
-      balanceAfter: r.balance_after === null ? null : Number(r.balance_after),
-      reason: r.reason ?? null,
-      referenceType: r.reference_type ?? null,
-      referenceId: r.reference_id === null ? null : Number(r.reference_id),
-      createdAt: toIso(Number(r.created_at)),
-      items: byTx.get(Number(r.id)) ?? []
-    })),
-    nextOffset: rows.length > limit ? offset + limit : null
-  };
-}
-async function treasuryHistory(db, nationId, days = 30) {
-  const rows = await db.all(
-    sql`SELECT day, treasury, income, power, equipment FROM nation_stat_history
-          WHERE nation_id = ${nationId} ORDER BY day DESC LIMIT ${Math.min(365, Math.max(2, days))}`
-  );
-  const history = rows.reverse();
-  if (history.length > 0) return history;
-  return db.all(
-    sql`SELECT strftime('%Y-%m-%d', created_at, 'unixepoch') AS day,
-               SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) AS income,
-               SUM(amount) AS treasury
-          FROM transactions WHERE nation_id = ${nationId}
-         GROUP BY day ORDER BY day ASC LIMIT ${Math.min(365, Math.max(2, days))}`
-  );
-}
-async function adminAdjustTreasury(db, nation, delta, reason, actor) {
-  if (!Number.isInteger(delta) || delta === 0) throw ApiError.validation("\u0645\u0642\u062F\u0627\u0631 \u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
-  if (reason.trim().length < 3) throw ApiError.validation("\u062B\u0628\u062A \u062F\u0644\u06CC\u0644 \u0628\u0631\u0627\u06CC \u0627\u0635\u0644\u0627\u062D \u0645\u0627\u0644\u06CC \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A.");
-  const at = nowSeconds();
-  const key = adminTxKey(delta > 0 ? "credit" : "debit", nation.id, at, uuid().slice(0, 8));
-  const type = delta > 0 ? "admin_credit" : "admin_debit";
-  try {
-    await db.batch([
-      sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key,
-                                    reference_type, reference_id, reason, created_by_user_id, created_at)
-           VALUES (${uuid()}, ${nation.id}, ${type}, ${delta}, ${nation.treasury}, ${nation.treasury + delta}, 'coin', ${key},
-                   'admin', ${actor.userId}, ${reason.trim()}, ${actor.userId}, ${at})`,
-      sql`UPDATE nations SET treasury = treasury + ${delta}, updated_at = ${at} WHERE id = ${nation.id}`,
-      sql`UPDATE nation_economy
-              SET total_income = total_income + CASE WHEN ${delta} > 0 THEN ${delta} ELSE 0 END,
-                  total_spent  = total_spent  + CASE WHEN ${delta} < 0 THEN ${-delta} ELSE 0 END,
-                  updated_at = ${at}
-            WHERE nation_id = ${nation.id}`
-    ]);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (message.toLowerCase().includes("check constraint")) {
-      throw ApiError.validation("\u06A9\u0627\u0647\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC \u0628\u0627\u0639\u062B \u0645\u0646\u0641\u06CC \u0634\u062F\u0646 \u062E\u0632\u0627\u0646\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F \u0648 \u0645\u062C\u0627\u0632 \u0646\u06CC\u0633\u062A.");
-    }
-    throw err;
-  }
-  const after = await db.first(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
-  await audit(db, {
-    actor,
-    action: "economy.adjust_treasury",
-    targetType: "nation",
-    targetId: nation.id,
-    before: { treasury: nation.treasury },
-    after: { treasury: Number(after?.treasury ?? 0), delta },
-    reason: reason.trim()
-  });
-  await notify(db, {
-    nationId: nation.id,
-    kind: "admin",
-    title: delta > 0 ? "\u0627\u0641\u0632\u0627\u06CC\u0634 \u062E\u0632\u0627\u0646\u0647 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631" : "\u06A9\u0627\u0647\u0634 \u062E\u0632\u0627\u0646\u0647 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631",
-    body: `${delta > 0 ? "+" : ""}${delta.toLocaleString("en-US")} \u0633\u06A9\u0647 \u2014 \u062F\u0644\u06CC\u0644: ${reason.trim()}`
-  });
-  return { treasuryBefore: nation.treasury, treasuryAfter: Number(after?.treasury ?? 0) };
-}
-async function adminSetIncome(db, nation, patch, reason, settings, actor) {
-  const at = nowSeconds();
-  const sets = [];
-  const bindings = [];
-  for (const [col, value] of [
-    ["factory_income", patch.factoryIncome],
-    ["mine_income", patch.mineIncome],
-    ["upkeep_base", patch.upkeepBase]
-  ]) {
-    if (value === void 0) continue;
-    if (!Number.isInteger(value) || value < 0) throw ApiError.validation("\u0645\u0642\u0627\u062F\u06CC\u0631 \u062F\u0631\u0622\u0645\u062F \u0648 \u0647\u0632\u06CC\u0646\u0647 \u0646\u06AF\u0647\u062F\u0627\u0631\u06CC \u0628\u0627\u06CC\u062F \u0639\u062F\u062F \u0635\u062D\u06CC\u062D \u063A\u06CC\u0631\u0645\u0646\u0641\u06CC \u0628\u0627\u0634\u0646\u062F.");
-    sets.push(`${col} = ?`);
-    bindings.push(value);
-  }
-  if (sets.length === 0) throw ApiError.validation("\u0647\u06CC\u0686 \u062A\u063A\u06CC\u06CC\u0631\u06CC \u0627\u0631\u0633\u0627\u0644 \u0646\u0634\u062F\u0647 \u0627\u0633\u062A.");
-  if (reason.trim().length < 3) throw ApiError.validation("\u062B\u0628\u062A \u062F\u0644\u06CC\u0644 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A.");
-  bindings.push(at, nation.id);
-  await db.run({
-    sql: `UPDATE nation_economy SET ${sets.join(", ")}, updated_at = ? WHERE nation_id = ?`,
-    bindings
-  });
-  const updated = await db.first(
-    sql`SELECT factory_income, mine_income FROM nation_economy WHERE nation_id = ${nation.id}`
-  );
-  await db.run(
-    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key,
-                                  reference_type, reference_id, reason, created_by_user_id, meta, created_at)
-         VALUES (${uuid()}, ${nation.id}, 'admin_correction', 0, ${nation.treasury}, ${nation.treasury}, 'coin', ${adminTxKey("income", nation.id, at, uuid().slice(0, 8))},
-                 'economy', NULL, ${reason.trim()}, ${actor.userId}, ${JSON.stringify({ ...patch })}, ${at})`
-  );
-  await refreshNationStatsAfterIncomeChange(db, nation, settings);
-  await audit(db, {
-    actor,
-    action: "economy.set_income",
-    targetType: "nation",
-    targetId: nation.id,
-    before: { factoryIncome: (await loadIncome(db, nation.id))?.factory_income },
-    after: { ...patch, factory_income: updated?.factory_income, mine_income: updated?.mine_income },
-    reason: reason.trim()
-  });
-  return updated;
-}
-async function loadIncome(db, nationId) {
-  return db.first(
-    sql`SELECT factory_income, mine_income, upkeep_base FROM nation_economy WHERE nation_id = ${nationId}`
-  );
-}
-async function refreshNationStatsAfterIncomeChange(db, nation, settings) {
-  const { refreshNationStats: refreshNationStats2 } = await Promise.resolve().then(() => (init_queries(), queries_exports));
-  await refreshNationStats2(db, nation, settings);
-}
-async function globalMoneyStats(db) {
-  const row = await db.first(
-    sql`SELECT (SELECT COALESCE(SUM(treasury),0) FROM nations) AS total_treasury,
-               (SELECT COALESCE(SUM(gross_income),0) FROM nation_economy) AS total_income,
-               (SELECT COUNT(*) FROM transactions) AS total_tx`
-  );
-  return {
-    totalTreasury: Number(row?.total_treasury ?? 0),
-    totalIncomePerCycle: Number(row?.total_income ?? 0),
-    transactionCount: Number(row?.total_tx ?? 0)
-  };
-}
-
-// apps/worker/src/services/nationService.ts
-function starterFlatUnits(items) {
-  let factory = 0, mine = 0;
-  for (const it of items) {
-    const flat = !it.income_per_cycle || Number(it.income_per_cycle) <= 0;
-    if (!flat) continue;
-    const qty = Math.max(0, Number(it.quantity) || 0);
-    if (it.category_key === "factories") factory += qty;
-    else if (it.category_key === "mines") mine += qty;
-  }
-  return { factory, mine };
-}
-function starterTemplateIncomes(items) {
-  let factory = 0, mine = 0;
-  for (const it of items) {
-    const inc = Math.max(0, Number(it.income_per_cycle ?? 0)) * Math.max(0, Number(it.quantity) || 0);
-    if (it.category_key === "factories") factory += inc;
-    else if (it.category_key === "mines") mine += inc;
-  }
-  return { factory, mine };
-}
-async function getDefaultStarterTemplate(db) {
-  const head = await db.first(
-    sql`SELECT id, name, treasury, factory_income, mine_income, income_cycle_seconds
-          FROM starter_templates WHERE is_active = 1 ORDER BY is_default DESC, id ASC LIMIT 1`
-  );
-  if (!head) {
-    throw ApiError.internal("\u0628\u0633\u062A\u0647 \u0627\u0648\u0644\u06CC\u0647 \u06A9\u0634\u0648\u0631 \u062F\u0631 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633 \u0646\u06CC\u0633\u062A. seed \u0631\u0627 \u0627\u062C\u0631\u0627 \u06A9\u0646\u06CC\u062F: npm run db:seed:local / db:seed:remote");
-  }
-  const items = await db.all(
-    sql`SELECT ti.equipment_template_id, ti.quantity, t.income_per_cycle, c.key AS category_key
-          FROM starter_template_items ti
-          JOIN equipment_templates t ON t.id = ti.equipment_template_id
-          JOIN equipment_categories c ON c.id = t.category_id
-         WHERE ti.starter_template_id = ${head.id}`
-  );
-  return { ...head, items };
-}
-async function createNation(db, actor, input, settings) {
-  const name = input.name.trim();
-  const leader = input.leaderName.trim();
-  const flag = input.flag.trim();
-  if (!name || !leader || !flag) throw ApiError.validation("\u0646\u0627\u0645 \u06A9\u0634\u0648\u0631\u060C \u0646\u0627\u0645 \u0631\u0626\u06CC\u0633 \u0648 \u067E\u0631\u0686\u0645 \u0644\u0627\u0632\u0645 \u0627\u0633\u062A.");
-  if (name.length > 30) throw ApiError.validation("\u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u062D\u062F\u0627\u06A9\u062B\u0631 \u06F3\u06F0 \u0646\u0648\u06CC\u0633\u0647 \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u0628\u0627\u0634\u062F.");
-  const owned = await db.first(
-    sql`SELECT COUNT(*) AS c FROM nations WHERE owner_user_id = ${actor.userId} AND status <> 'dissolved'`
-  );
-  if (Number(owned?.c ?? 0) >= settings.profile.maxNationsPerUser) {
-    throw ApiError.forbidden(
-      `\u0634\u0645\u0627 \u062D\u062F\u0627\u06A9\u062B\u0631 \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F ${settings.profile.maxNationsPerUser} \u06A9\u0634\u0648\u0631 \u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u06CC\u062F. \u0645\u062D\u062F\u0648\u062F\u06CC\u062A \u0627\u0632 \u067E\u0646\u0644 \u0627\u062F\u0645\u06CC\u0646 \u0642\u0627\u0628\u0644 \u062A\u063A\u06CC\u06CC\u0631 \u0627\u0633\u062A.`
-    );
-  }
-  const duplicate = await db.first(sql`SELECT id FROM nations WHERE name = ${name} COLLATE NOCASE`);
-  if (duplicate) throw ApiError.conflict("\u0627\u06CC\u0646 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0642\u0628\u0644\u0627\u064B \u062B\u0628\u062A \u0634\u062F\u0647 \u0627\u0633\u062A. \u0646\u0627\u0645 \u062F\u06CC\u06AF\u0631\u06CC \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F.");
-  const starter = await getDefaultStarterTemplate(db);
-  const gross = starter.factory_income + starter.mine_income;
-  const starterTpi = starterTemplateIncomes(starter.items);
-  const starterFlat = starterFlatUnits(starter.items);
-  const now = nowSeconds();
-  const nationRow = await db.first(
-    sql`INSERT INTO nations (owner_user_id, name, flag, leader_name, status, treasury,
-                             income_anchor_at, last_income_cycle, starter_template_id, created_at, updated_at)
-         VALUES (${actor.userId}, ${name}, ${flag}, ${leader}, 'active', ${starter.treasury}, ${now}, -1, ${starter.id}, ${now}, ${now})
-         RETURNING id`
-  );
-  const nationId = Number(nationRow?.id ?? 0);
-  if (!nationId) throw ApiError.internal("\u0627\u06CC\u062C\u0627\u062F \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F.");
-  const invStmts = mapStmts(nationId, now)(starter.items.filter((i) => i.quantity > 0));
-  await db.batch([
-    ...invStmts,
-    sql`INSERT INTO nation_economy (nation_id, factory_income, mine_income, starter_factory_count, starter_mine_count,
-                                    gross_income, net_income, total_income, starter_factory_template_income, starter_mine_template_income,
-                                    starter_flat_factories, starter_flat_mines, updated_at)
-         VALUES (${nationId}, ${starter.factory_income}, ${starter.mine_income},
-                 (SELECT COALESCE(SUM(i.quantity), 0) FROM nation_inventory i
-                    JOIN equipment_templates t ON t.id = i.template_id
-                    JOIN equipment_categories c ON c.id = t.category_id
-                   WHERE i.nation_id = ${nationId} AND c.key = 'factories'),
-                 (SELECT COALESCE(SUM(i.quantity), 0) FROM nation_inventory i
-                    JOIN equipment_templates t ON t.id = i.template_id
-                    JOIN equipment_categories c ON c.id = t.category_id
-                   WHERE i.nation_id = ${nationId} AND c.key = 'mines'),
-                 ${gross}, ${gross}, ${starter.treasury}, ${starterTpi.factory}, ${starterTpi.mine}, ${starterFlat.factory}, ${starterFlat.mine}, ${now})`,
-    sql`INSERT INTO nation_settings (nation_id, defense_mode, fortification_level, notify_enabled, updated_at)
-         VALUES (${nationId}, 'standard', 0, 1, ${now})`,
-    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
-                                   idempotency_key, reference_type, reference_id, reason, created_by_user_id, meta, created_at)
-         VALUES (${uuid()}, ${nationId}, 'starter_grant', ${starter.treasury}, 0, ${starter.treasury}, 'coin',
-                 ${`starter:${nationId}`}, 'nation', ${nationId}, 'دارایی اولیه کشور', ${actor.userId},
-                 ${JSON.stringify({ starterTemplate: starter.name, itemCount: starter.items.length })}, ${now})`,
-    sql`INSERT INTO announcements (kind, title, body, audience, nation_id, created_at)
-         VALUES ('event', 'تأسیس کشور جدید', ${`${flag} ${name} \u0628\u0647 \u0631\u06CC\u0627\u0633\u062A ${leader} \u0628\u0647 \u0628\u0627\u0632\u06CC \u067E\u06CC\u0648\u0633\u062A.`}, 'global', ${nationId}, ${now})`
-  ]);
-  const nation = await loadNation(db, nationId);
-  await refreshNationStats(db, nation, settings);
-  await audit(db, {
-    actor: { userId: actor.userId, telegramId: actor.telegramId },
-    action: "nation.create",
-    targetType: "nation",
-    targetId: nationId,
-    after: { name, leaderName: leader, flag, starterTemplate: starter.name },
-    reason: "onboarding"
-  });
-  return {
-    nationId,
-    summary: [
-      `${flag} \u06A9\u0634\u0648\u0631 \xAB${name}\xBB \u062A\u0623\u0633\u06CC\u0633 \u0634\u062F.`,
-      `\u0631\u0626\u06CC\u0633 \u06A9\u0634\u0648\u0631: ${leader}`,
-      `\u062E\u0632\u0627\u0646\u0647 \u0627\u0648\u0644\u06CC\u0647: ${starter.treasury.toLocaleString("en-US")} \u0633\u06A9\u0647`,
-      `\u062F\u0631\u0622\u0645\u062F \u0647\u0631 \u062F\u0648\u0631\u0647: ${gross.toLocaleString("en-US")} \u0633\u06A9\u0647 (\u06A9\u0627\u0631\u062E\u0627\u0646\u0647 ${starter.factory_income.toLocaleString("en-US")} + \u0645\u0639\u062F\u0646 ${starter.mine_income.toLocaleString("en-US")})`,
-      `\u062A\u0639\u062F\u0627\u062F \u0627\u0642\u0644\u0627\u0645 \u0627\u0648\u0644\u06CC\u0647: ${starter.items.filter((i) => i.quantity > 0).length}`
-    ].join("\n")
-  };
-}
-function mapStmts(nationId, now) {
-  return (items) => items.map(
-    (item) => sql`INSERT INTO nation_inventory (nation_id, template_id, quantity, created_at, updated_at)
-           VALUES (${nationId}, ${item.equipment_template_id}, ${item.quantity}, ${now}, ${now})
-           ON CONFLICT (nation_id, template_id) DO NOTHING`
-  );
-}
-async function updateNationProfile(db, nation, patch, settings, actor) {
-  const now = nowSeconds();
-  const changes = [];
-  const stmts = [];
-  if (patch.name && patch.name.trim() !== nation.name) {
-    const cd = settings.profile.renameCooldownSeconds;
-    if (cd > 0 && nation.last_rename_at && now - nation.last_rename_at < cd) {
-      throw ApiError.conflict(`\u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0647\u0631 ${humanDuration(cd)} \u06CC\u06A9\u200C\u0628\u0627\u0631 \u0645\u062C\u0627\u0632 \u0627\u0633\u062A. \u0628\u0627\u0642\u06CC\u200C\u0645\u0627\u0646\u062F\u0647: ${humanDuration(cd - (now - nation.last_rename_at))}.`);
-    }
-    const dup = await db.first(
-      sql`SELECT id FROM nations WHERE name = ${patch.name.trim()} COLLATE NOCASE AND id <> ${nation.id}`
-    );
-    if (dup) throw ApiError.conflict("\u0627\u06CC\u0646 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0642\u0628\u0644\u0627\u064B \u062B\u0628\u062A \u0634\u062F\u0647 \u0627\u0633\u062A.");
-    stmts.push(sql`UPDATE nations SET name = ${patch.name.trim()}, last_rename_at = ${now}, updated_at = ${now} WHERE id = ${nation.id}`);
-    changes.push("\u0646\u0627\u0645 \u06A9\u0634\u0648\u0631");
-  }
-  if (patch.leaderName && patch.leaderName.trim() !== nation.leader_name) {
-    const cd = settings.profile.leaderRenameCooldownSeconds;
-    if (cd > 0 && nation.last_leader_rename_at && now - nation.last_leader_rename_at < cd) {
-      throw ApiError.conflict(`\u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u0631\u0626\u06CC\u0633 \u06A9\u0634\u0648\u0631 \u0647\u0631 ${humanDuration(cd)} \u06CC\u06A9\u200C\u0628\u0627\u0631 \u0645\u062C\u0627\u0632 \u0627\u0633\u062A.`);
-    }
-    stmts.push(sql`UPDATE nations SET leader_name = ${patch.leaderName.trim()}, last_leader_rename_at = ${now}, updated_at = ${now} WHERE id = ${nation.id}`);
-    changes.push("\u0646\u0627\u0645 \u0631\u0626\u06CC\u0633 \u06A9\u0634\u0648\u0631");
-  }
-  if (patch.flag && patch.flag.trim() !== nation.flag) {
-    const cd = settings.profile.flagChangeCooldownSeconds;
-    if (cd > 0 && nation.last_flag_change_at && now - nation.last_flag_change_at < cd) {
-      throw ApiError.conflict(`\u062A\u063A\u06CC\u06CC\u0631 \u067E\u0631\u0686\u0645 \u0647\u0631 ${humanDuration(cd)} \u06CC\u06A9\u200C\u0628\u0627\u0631 \u0645\u062C\u0627\u0632 \u0627\u0633\u062A.`);
-    }
-    stmts.push(sql`UPDATE nations SET flag = ${patch.flag.trim()}, last_flag_change_at = ${now}, updated_at = ${now} WHERE id = ${nation.id}`);
-    changes.push("\u067E\u0631\u0686\u0645");
-  }
-  if (stmts.length === 0) return [];
-  await db.batch([
-    ...stmts,
-    sql`INSERT INTO announcements (kind, title, body, audience, nation_id, created_at)
-         VALUES ('news', 'تغییر مشخصات کشور', ${`${nation.name}: ${changes.join("\u060C ")} \u0628\u0647\u200C\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC \u0634\u062F.`}, 'global', ${nation.id}, ${now})`
-  ]);
-  await audit(db, {
-    actor,
-    action: "nation.profile_update",
-    targetType: "nation",
-    targetId: nation.id,
-    before: { name: nation.name, leaderName: nation.leader_name, flag: nation.flag },
-    after: patch
-  });
-  return changes;
-}
-async function buildNationView(db, nation, settings, opts = {}) {
-  const [economyRow, rel] = await Promise.all([loadEconomyRow(db, nation.id), relationCounts(db, nation.id)]);
-  const computed = await computeNation(db, nation, settings);
-  const dueCycle = completedCycleIndex(nation.income_anchor_at, computed.income.cycleSeconds, nowSeconds());
-  const pendingCycles = Math.max(0, dueCycle - Number(nation.last_income_cycle ?? -1));
-  let pendingAmount = 0;
-  {
-    let sim = nation.treasury;
-    for (let i = 0; i < pendingCycles; i++) {
-      let net = computed.income.netIncome;
-      if (net < 0) net = -Math.min(-net, sim);
-      sim += net;
-      pendingAmount += net;
-    }
-  }
-  const pending = { cycles: pendingCycles, amount: pendingAmount };
-  const cycleSeconds = computed.income.cycleSeconds;
-  const elapsed = nowSeconds() - nation.income_anchor_at;
-  const completed = Math.max(0, Math.floor(elapsed / cycleSeconds));
-  const nextIncomeIn = Math.max(0, (completed + 1) * cycleSeconds - elapsed);
-  const view = {
-    nation: mapNationSummary(nation, { incomePerCycle: computed.income.netIncome, allies: rel.allies, enemies: rel.enemies }),
-    economy: {
-      treasury: nation.treasury,
-      factoryIncome: computed.income.factoryIncomeEffective,
-      mineIncome: computed.income.mineIncomeEffective,
-      grossIncome: computed.income.grossIncome,
-      maintenanceCost: computed.income.maintenanceCost,
-      taxCost: computed.income.taxCost,
-      netIncome: computed.income.netIncome,
-      cycleSeconds,
-      nextIncomeIn,
-      nextIncomeAt: toIso(nowSeconds() + nextIncomeIn),
-      pendingIncome: pending.amount,
-      pendingIncomeCycles: pending.cycles,
-      lastIncomeAt: toIso(nation.last_income_at),
-      totalIncome: Number(economyRow?.total_income ?? 0),
-      totalSpent: Number(economyRow?.total_spent ?? 0),
-      totalTax: Number(economyRow?.total_tax ?? 0),
-      totalWarLosses: Number(economyRow?.war_loss_total ?? 0)
-    },
-    military: {
-      attackPower: computed.power.attackPower,
-      defensePower: computed.power.defensePower,
-      militaryPower: computed.power.militaryPower,
-      equipmentCount: computed.power.equipmentCount,
-      troopsCount: computed.power.troopsCount,
-      radarCount: computed.power.radarCount,
-      airDefenseUnits: computed.power.airDefenseUnits
-    },
-    diplomacy: rel,
-    history: {
-      createdAt: toIso(nation.created_at) ?? "",
-      lastRenameAt: toIso(nation.last_rename_at),
-      lastLeaderRenameAt: toIso(nation.last_leader_rename_at),
-      lastFlagChangeAt: toIso(nation.last_flag_change_at),
-      cooldowns: {
-        renameSecondsLeft: remaining(nation.last_rename_at, settings.profile.renameCooldownSeconds),
-        leaderSecondsLeft: remaining(nation.last_leader_rename_at, settings.profile.leaderRenameCooldownSeconds),
-        flagSecondsLeft: remaining(nation.last_flag_change_at, settings.profile.flagChangeCooldownSeconds)
-      }
-    }
-  };
-  if (opts.includeStarter && nation.starter_template_id) {
-    const t = await db.first(sql`SELECT name FROM starter_templates WHERE id = ${nation.starter_template_id}`);
-    if (t) view.starterTemplateName = t.name;
-  }
-  return view;
-}
-function remaining(lastAt, cooldown) {
-  if (!cooldown || !lastAt) return 0;
-  return Math.max(0, cooldown - (nowSeconds() - lastAt));
-}
-async function buildDefenseView(db, nation, settings) {
-  const [inventory, weights, nationSettings] = await Promise.all([
-    loadInventory(db, nation.id),
-    loadCategoryWeights(db),
-    loadSettingsForNation(db, nation.id)
-  ]);
-  const computed = await computeNation(db, nation, settings);
-  const byCat = /* @__PURE__ */ new Map();
-  for (const item of inventory) {
-    const entry = byCat.get(item.categoryKey) ?? { label: item.categoryLabelFa, emoji: item.emoji, qty: 0, value: 0 };
-    const weight = item.defensePoints ?? weights[item.categoryKey] ?? 0;
-    entry.qty += item.quantity;
-    entry.value += item.quantity * (item.categoryKey === "factories" || item.categoryKey === "mines" ? 0 : weight);
-    byCat.set(item.categoryKey, entry);
-  }
-  const breakdown = [...byCat.entries()].filter(([, v]) => v.value > 0).map(([categoryKey, v]) => ({
-    categoryKey,
-    labelFa: v.label,
-    emoji: v.emoji,
-    quantity: v.qty,
-    contribution: Math.round(v.value * 100) / 100
-  })).sort((a, b) => b.contribution - a.contribution);
-  const threats = await db.all(
-    sql`SELECT w.id AS warId, w.attacker_nation_id AS attackerNationId, n.name AS attackerName, n.flag AS flag, w.rounds_played AS roundNo
-          FROM wars w JOIN nations n ON n.id = w.attacker_nation_id
-         WHERE w.defender_nation_id = ${nation.id} AND w.status IN ('active', 'proposed', 'peace_requested')`
-  );
-  const mode = nationSettings?.defense_mode ?? "standard";
-  const status = threats.length > 0 ? "under_attack" : mode === "fortified" || mode === "alert" ? "alert" : computed.power.defensePower < computed.power.attackPower * 0.5 ? "exposed" : "secure";
-  return {
-    defenseScore: computed.power.defensePower,
-    overallScore: Math.round((computed.power.defensePower + computed.power.attackPower * 0.5) * 100) / 100,
-    troopsCount: computed.power.troopsCount,
-    radarCount: computed.power.radarCount,
-    airDefenseUnits: computed.power.airDefenseUnits,
-    fortificationLevel: nationSettings?.fortification_level ?? 0,
-    defenseMode: mode,
-    status,
-    statusLabelFa: { secure: "\u0627\u06CC\u0645\u0646", exposed: "\u0622\u0633\u06CC\u0628\u200C\u067E\u0630\u06CC\u0631", under_attack: "\u062A\u062D\u062A \u062D\u0645\u0644\u0647", alert: "\u0647\u0634\u062F\u0627\u0631" }[status],
-    breakdown,
-    activeThreats: threats
-  };
-}
-
-// apps/worker/src/api/routes/auth.ts
+init_nationService();
 init_sql();
 var authRoutes = new Hono3();
 var sessionSchema = external_exports2.object({ initData: external_exports2.string().min(20, "initData \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A") });
@@ -14336,6 +14958,7 @@ init_src();
 init_errors2();
 init_sql();
 init_format();
+init_nationService();
 
 // apps/worker/src/services/shopService.ts
 init_sql();
@@ -14605,6 +15228,7 @@ async function inventoryView(db, nationId, settings) {
 }
 
 // apps/worker/src/api/routes/player.ts
+init_financeService();
 init_notificationService();
 init_src();
 
@@ -14737,6 +15361,7 @@ init_errors2();
 init_format();
 init_ids();
 init_queries();
+init_financeService();
 init_auditService();
 init_notificationService();
 async function pendingIncome(db, nation, settings, now = nowSeconds()) {
@@ -14777,6 +15402,10 @@ async function claimIncome(db, nation, settings, now = nowSeconds()) {
       continue;
     }
     break;
+  }
+  if (total > 0) {
+    const { adjustSatisfaction: adjustSatisfaction2 } = await Promise.resolve().then(() => (init_satisfactionService(), satisfactionService_exports));
+    await adjustSatisfaction2(db, nation.id, 1, "\u0648\u0635\u0648\u0644 \u062F\u0631\u0622\u0645\u062F \u062F\u0648\u0631\u0647\u200C\u0627\u06CC");
   }
   return { cycles, total, treasury: current.treasury };
 }
@@ -14940,12 +15569,45 @@ init_format();
 init_ids();
 init_auditService();
 init_notificationService();
+init_channelService();
+init_telegram();
 function buildSpeed(env) {
   const raw2 = Number(env?.BUILD_SPEED ?? "1");
   if (!Number.isFinite(raw2) || raw2 < 0) return 1;
   return Math.min(raw2, 100);
 }
 var BUILDING_BY_KEY = new Map(BUILDINGS.map((b) => [b.key, b]));
+async function announceProjectCompletion(db, nationId, building, project, categoryFa, at, env) {
+  try {
+    const nation = await db.first(
+      sql`SELECT id, name, flag FROM nations WHERE id = ${nationId}`
+    );
+    if (!nation) return;
+    const def = BUILDING_BY_KEY.get(project.building_key);
+    let effectLine = "";
+    if (def?.grant.kind === "fortification") {
+      effectLine = `\u0627\u062B\u0631 \u067E\u0631\u0648\u0698\u0647: <b>+${def.grant.quantity}</b> \u0633\u0637\u062D \u0627\u0633\u062A\u062D\u06A9\u0627\u0645\u0627\u062A`;
+    } else if (def?.grant.kind === "units") {
+      const t = await db.first(
+        sql`SELECT name_fa FROM equipment_templates WHERE code = ${def.grant.templateCode ?? ""}`
+      );
+      effectLine = `\u0627\u062B\u0631 \u067E\u0631\u0648\u0698\u0647: <b>+${Number(def.grant.quantity).toLocaleString("en-US")}</b> ${escapeHtml(t?.name_fa ?? def.grant.templateCode ?? "\u0648\u0627\u062D\u062F")} \u0628\u0647 \u0627\u0646\u0628\u0627\u0631 \u0627\u0636\u0627\u0641\u0647 \u0634\u062F`;
+    }
+    const projectTitle = project.kind === "build" ? building.nameFa : `\u0627\u0631\u062A\u0642\u0627\u06CC ${building.nameFa} \u0628\u0647 \u0633\u0637\u062D ${project.level}`;
+    const body = [
+      `\u06A9\u0634\u0648\u0631 ${nation.flag} <b>${escapeHtml(nation.name)}</b> \u067E\u0631\u0648\u0698\u0647\u200C\u06CC \xAB${escapeHtml(projectTitle)}\xBB (${categoryFa}) \u0631\u0627 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0628\u0647 \u0628\u0647\u0631\u0647\u200C\u0628\u0631\u062F\u0627\u0631\u06CC \u0631\u0633\u0627\u0646\u062F.`,
+      "",
+      `${project.kind === "build" ? "\u0647\u0632\u06CC\u0646\u0647 \u0633\u0627\u062E\u062A" : "\u0647\u0632\u06CC\u0646\u0647 \u067E\u0631\u0648\u0698\u0647"}: ${Number(project.cost).toLocaleString("en-US")} \u0633\u06A9\u0647`,
+      ...effectLine ? [effectLine] : [],
+      "",
+      "\u0627\u0642\u062A\u0635\u0627\u062F \u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u062F\u0631 \u062D\u0627\u0644 \u0631\u0648\u0646\u0642\u200C\u06AF\u06CC\u0631\u06CC \u0627\u0633\u062A!"
+    ].join("\n");
+    const postEnv = env ?? {};
+    await publishToChannel(db, postEnv, { kind: "news", title: "\u067E\u0631\u0648\u0698\u0647\u200C\u06CC \u062C\u062F\u06CC\u062F \u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F!", body, nationId: nation.id });
+  } catch (err) {
+    console.error("[build] \u0627\u0639\u0644\u0627\u0645 \u067E\u0631\u0648\u0698\u0647 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
+  }
+}
 function barracksCapacity(level) {
   return 2 + level;
 }
@@ -14955,7 +15617,7 @@ function upgradeCost(baseCost, currentLevel) {
 function projectHash(nationId, key, kind, level) {
   return `build:${nationId}:${key}:${kind}:${level}`;
 }
-async function sweepBuildProjects(db, nationId, now = nowSeconds()) {
+async function sweepBuildProjects(db, nationId, now = nowSeconds(), env) {
   const due = await db.all(
     sql`SELECT id, building_key, kind, level, cost FROM nation_build_projects
          WHERE nation_id = ${nationId} AND completes_at <= ${now}
@@ -14991,6 +15653,7 @@ async function sweepBuildProjects(db, nationId, now = nowSeconds()) {
       );
     }
     await db.batch(statements);
+    await announceProjectCompletion(db, nationId, building, project, building.categoryFa, at, env);
     await audit(db, {
       actor: null,
       action: project.kind === "build" ? "build.complete" : "build.upgrade_complete",
@@ -15015,8 +15678,8 @@ async function activeProjects(db, nationId) {
           FROM nation_build_projects WHERE nation_id = ${nationId} ORDER BY completes_at ASC`
   );
 }
-async function buildState(db, nation, now = nowSeconds()) {
-  await sweepBuildProjects(db, nation.id, now);
+async function buildState(db, nation, now = nowSeconds(), env) {
+  await sweepBuildProjects(db, nation.id, now, env);
   const [rows, projects] = await Promise.all([
     db.all(
       sql`SELECT building_key, built_at, COALESCE(level, 1) AS level FROM nation_buildings WHERE nation_id = ${nation.id}`
@@ -15085,10 +15748,10 @@ async function buildState(db, nation, now = nowSeconds()) {
     maxLevel: BUILDING_MAX_LEVEL
   };
 }
-async function construct(db, nation, key, now = nowSeconds(), speed = 1) {
+async function construct(db, nation, key, now = nowSeconds(), speed = 1, env) {
   const building = BUILDING_BY_KEY.get(key);
   if (!building) throw ApiError.validation("\u0633\u0627\u0632\u0647\u0654 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A.");
-  await sweepBuildProjects(db, nation.id, now);
+  await sweepBuildProjects(db, nation.id, now, env);
   const existing = await db.first(
     sql`SELECT COALESCE(level, 1) AS level FROM nation_buildings WHERE nation_id = ${nation.id} AND building_key = ${building.key}`
   );
@@ -15137,7 +15800,7 @@ async function construct(db, nation, key, now = nowSeconds(), speed = 1) {
     throw err;
   }
   if (durationSeconds === 0) {
-    await sweepBuildProjects(db, nation.id, now);
+    await sweepBuildProjects(db, nation.id, now, env);
   }
   if (durationSeconds > 0) {
     await audit(db, {
@@ -15177,36 +15840,7 @@ init_format();
 init_ids();
 init_auditService();
 init_notificationService();
-
-// apps/worker/src/services/coinSpend.ts
-init_sql();
-init_errors2();
-init_format();
-init_ids();
-async function spendTreasury(db, nation, opts) {
-  const amount = Math.max(0, Math.floor(opts.amount));
-  const now = opts.now ?? nowSeconds();
-  if (nation.treasury < amount) throw ApiError.validation("\u0645\u0648\u062C\u0648\u062F\u06CC \u0646\u0627\u06A9\u0627\u0641\u06CC \u0627\u0633\u062A.");
-  const key = `${opts.idempotencyPrefix ?? "spend"}:${nation.id}:${opts.referenceType}:${uuid()}`;
-  try {
-    await db.batch([
-      sql`UPDATE nations SET treasury = treasury - ${amount}, updated_at = ${now} WHERE id = ${nation.id}`,
-      sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
-                                    idempotency_key, reference_type, reference_id, reason, meta, created_at)
-           VALUES (${uuid()}, ${nation.id}, ${amount > 0 ? "purchase" : "revenue"}, ${-amount}, ${nation.treasury}, ${nation.treasury - amount}, 'coin',
-                   ${key}, ${opts.referenceType}, NULL, ${opts.reason},
-                   ${JSON.stringify(opts.meta ?? null)}, ${now})`,
-      sql`UPDATE nation_economy SET total_spent = total_spent + ${amount}, updated_at = ${now} WHERE nation_id = ${nation.id}`
-    ]);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (message.toLowerCase().includes("check constraint")) throw ApiError.validation("\u0645\u0648\u062C\u0648\u062F\u06CC \u0646\u0627\u06A9\u0627\u0641\u06CC \u0627\u0633\u062A.");
-    throw err;
-  }
-  return nation.treasury - amount;
-}
-
-// apps/worker/src/services/industryService.ts
+init_coinSpend();
 var PRODUCT_GROUPS = [
   { key: "aircraft", labelFa: "\u0647\u0648\u0627\u067E\u06CC\u0645\u0627", emoji: "\u2708\uFE0F", categories: ["fighters", "transport_aircraft", "helicopters"] },
   { key: "missile", labelFa: "\u0645\u0648\u0634\u06A9", emoji: "\u{1F680}", categories: ["missiles"] },
@@ -15619,6 +16253,7 @@ init_errors2();
 init_format();
 init_queries();
 init_auditService();
+init_coinSpend();
 var ARMY_SECTIONS = [
   { key: "ground", labelFa: "\u0646\u06CC\u0631\u0648\u06CC \u0632\u0645\u06CC\u0646\u06CC", emoji: "\u{1FA96}", categories: ["soldiers", "tanks", "apc", "artillery"] },
   { key: "air", labelFa: "\u0646\u06CC\u0631\u0648\u06CC \u0647\u0648\u0627\u06CC\u06CC", emoji: "\u{1F6EB}", categories: ["fighters", "transport_aircraft", "helicopters", "drones"] },
@@ -15746,6 +16381,7 @@ init_errors2();
 init_format();
 init_queries();
 init_auditService();
+init_coinSpend();
 var POLICE_COST = 2500;
 var BORDER_COST_PER_LEVEL = 15e3;
 var INFRA_COST_PER_LEVEL = 25e3;
@@ -15964,6 +16600,7 @@ init_errors2();
 init_format();
 init_queries();
 init_auditService();
+init_coinSpend();
 var POPULATION_MAX_LEVEL = 10;
 var COSTS = { hospital: 4e4, school: 35e3, housing: 3e4 };
 var KIND_LABEL = {
@@ -15971,7 +16608,7 @@ var KIND_LABEL = {
   school: "\u{1F393} \u0627\u0631\u062A\u0642\u0627\u06CC \u0645\u062F\u0627\u0631\u0633",
   housing: "\u{1F3D7}\uFE0F \u0645\u0633\u06A9\u0646 \u0648 \u0634\u0647\u0631\u0633\u0627\u0632\u06CC"
 };
-var clamp2 = (v, min, max) => Math.min(max, Math.max(min, v));
+var clamp3 = (v, min, max) => Math.min(max, Math.max(min, v));
 var round1 = (v) => Math.round(v * 10) / 10;
 async function factoryAndMineTotals(db, nationId) {
   const row = await db.first(
@@ -15998,9 +16635,9 @@ async function populationState(db, nation) {
   const education = Math.max(1, Number(ext?.education_level ?? 1));
   const capacity = 25e5 + housing * 12e5 + hospital * 3e5;
   const rawTotal = 22e5 + totals.factoryLevelSum * 18e4 + totals.mineCount * 12e4 + housing * 15e4;
-  const total = clamp2(Math.round(rawTotal), 5e5, capacity);
+  const total = clamp3(Math.round(rawTotal), 5e5, capacity);
   const atCapacity = rawTotal >= capacity;
-  const employmentRate = clamp2(0.34 + education * 0.028 + Math.min(0.12, totals.factoryLevelSum * 6e-3), 0.3, 0.78);
+  const employmentRate = clamp3(0.34 + education * 0.028 + Math.min(0.12, totals.factoryLevelSum * 6e-3), 0.3, 0.78);
   const employed = Math.floor(total * employmentRate);
   const unemployed = total - employed;
   const unemploymentRate = 1 - employmentRate;
@@ -16008,7 +16645,7 @@ async function populationState(db, nation) {
   const deathRate = round1(Math.max(2, 7 - hospital * 0.55 - housing * 0.1));
   let growthRate = round1(birthRate - deathRate + education * 0.15);
   if (atCapacity) growthRate = Math.min(growthRate, 0.2);
-  const happiness = clamp2(Math.round(52 + (hospital + education + housing) * 5 - unemploymentRate * 100 * 0.6), 5, 99);
+  const happiness = clamp3(Math.round(52 + (hospital + education + housing) * 5 - unemploymentRate * 100 * 0.6), 5, 99);
   return {
     total,
     capacity,
@@ -16050,6 +16687,9 @@ async function upgradePopulation(db, nation, kind, now = nowSeconds()) {
   const res = await db.first(
     column === "hospital_level" ? sql`UPDATE nation_state_ext SET hospital_level = hospital_level + 1, updated_at = ${now} WHERE nation_id = ${nation.id} RETURNING hospital_level, education_level, housing_level` : column === "education_level" ? sql`UPDATE nation_state_ext SET education_level = education_level + 1, updated_at = ${now} WHERE nation_id = ${nation.id} RETURNING hospital_level, education_level, housing_level` : sql`UPDATE nation_state_ext SET housing_level = housing_level + 1, updated_at = ${now} WHERE nation_id = ${nation.id} RETURNING hospital_level, education_level, housing_level`
   );
+  const { adjustSatisfaction: adjustSatisfaction2, adjustStability: adjustStability2 } = await Promise.resolve().then(() => (init_satisfactionService(), satisfactionService_exports));
+  await adjustSatisfaction2(db, nation.id, 4, `\u0627\u0631\u062A\u0642\u0627\u06CC ${KIND_LABEL[kind]}`);
+  if (kind === "housing") await adjustStability2(db, nation.id, 2, "\u0627\u0631\u062A\u0642\u0627\u06CC \u0631\u0641\u0627\u0647 \u0645\u0633\u06A9\u0646");
   await audit(db, {
     actor: null,
     action: "population.upgrade",
@@ -16563,6 +17203,30 @@ async function inventoryHandler(c) {
   }
   return c.json({ groups: out, totalCategories: groups.length });
 }
+playerRoutes.get("/currency", async (c) => {
+  const db = c.get("db");
+  const { listCurrencyRates: listCurrencyRates2, getHoldings: getHoldings2 } = await Promise.resolve().then(() => (init_currencyService(), currencyService_exports));
+  const rates = await listCurrencyRates2(db);
+  const holdings = await getHoldings2(db, c.get("nation").id);
+  return c.json({
+    treasury: c.get("nation").treasury,
+    rates: rates.map((r) => ({ ...r, owned: holdings.get(r.currency_key) ?? 0 }))
+  });
+});
+playerRoutes.post("/currency/buy", async (c) => {
+  const db = c.get("db");
+  const body = parse(external_exports2.object({ currencyKey: external_exports2.string().min(1).max(10), quantity: external_exports2.coerce.number().positive() }), await parseJson(c));
+  const { buyCurrency: buyCurrency2 } = await Promise.resolve().then(() => (init_currencyService(), currencyService_exports));
+  const res = await buyCurrency2(db, c.get("nation"), body.currencyKey, body.quantity, actorOf(c.get("user")));
+  return c.json(res);
+});
+playerRoutes.post("/currency/sell", async (c) => {
+  const db = c.get("db");
+  const body = parse(external_exports2.object({ currencyKey: external_exports2.string().min(1).max(10), quantity: external_exports2.coerce.number().positive() }), await parseJson(c));
+  const { sellCurrency: sellCurrency2 } = await Promise.resolve().then(() => (init_currencyService(), currencyService_exports));
+  const res = await sellCurrency2(db, c.get("nation"), body.currencyKey, body.quantity, actorOf(c.get("user")));
+  return c.json(res);
+});
 playerRoutes.get("/defense", async (c) => {
   const db = c.get("db");
   const settings = await settingsFor(c);
@@ -16715,12 +17379,12 @@ playerRoutes.post("/budget/withdraw", async (c) => {
 });
 playerRoutes.get("/buildings", async (c) => {
   const db = c.get("db");
-  return c.json(await buildState(db, c.get("nation")));
+  return c.json(await buildState(db, c.get("nation"), nowSeconds(), c.env));
 });
 playerRoutes.post("/buildings", async (c) => {
   const db = c.get("db");
   const body = parse(external_exports2.object({ buildingKey: external_exports2.string().min(1) }), await parseJson(c));
-  const result = await construct(db, c.get("nation"), body.buildingKey, nowSeconds(), buildSpeed(c.env));
+  const result = await construct(db, c.get("nation"), body.buildingKey, nowSeconds(), buildSpeed(c.env), c.env);
   return c.json(result);
 });
 playerRoutes.get("/industries", async (c) => {
@@ -16973,7 +17637,7 @@ warRoutes.post("/:id/round", async (c) => {
   const settings = await settingsFor(c);
   const { resolveRound: resolveRound2, getWarDetail: getWarDetail2 } = await Promise.resolve().then(() => (init_warService(), warService_exports));
   const id = warIdOf(c.req.param("id"));
-  const res = await resolveRound2(db, id, settings);
+  const res = await resolveRound2(db, id, settings, { env: c.env });
   const detail = await getWarDetail2(db, id, [c.get("nation").id], false);
   return c.json({ ...res, war: detail.war, report: detail.reports[0] ?? null });
 });
@@ -17108,7 +17772,7 @@ function validateStatement(text) {
   if (clean.length > MAX_STATEMENT_CHARS) throw ApiError.validation(`\u062D\u062F\u0627\u06A9\u062B\u0631 \u0637\u0648\u0644 \u0628\u06CC\u0627\u0646\u06CC\u0647 ${MAX_STATEMENT_CHARS} \u0646\u0648\u06CC\u0633\u0647 \u0627\u0633\u062A.`);
   return clean;
 }
-async function createStatement(db, nation, input, settings, actor) {
+async function createStatement(db, nation, input, settings, actor, env) {
   if (!settings.features.statementsEnabled) throw ApiError.disabled("\u0628\u06CC\u0627\u0646\u06CC\u0647\u200C\u0647\u0627");
   if (nation.status === "banned" || nation.status === "frozen") throw ApiError.forbidden("\u0627\u0645\u06A9\u0627\u0646 \u0627\u0646\u062A\u0634\u0627\u0631 \u0628\u06CC\u0627\u0646\u06CC\u0647 \u0628\u0631\u0627\u06CC \u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u0648\u062C\u0648\u062F \u0646\u062F\u0627\u0631\u062F.");
   const text = validateStatement(input.text);
@@ -17126,6 +17790,18 @@ async function createStatement(db, nation, input, settings, actor) {
     sql`INSERT INTO announcements (kind, title, body, audience, nation_id, statement_id, is_active, created_at)
          VALUES ('statement', ${`${nation.flag} \u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC ${nation.name}`}, ${truncate(text, 900)}, 'global', ${nation.id}, ${statementId}, ${status === "published" ? 1 : 0}, ${at})`
   );
+  if (status === "published" && env) {
+    const { publishToChannel: publishToChannel2 } = await Promise.resolve().then(() => (init_channelService(), channelService_exports));
+    await publishToChannel2(db, env, {
+      kind: "statement",
+      title: `\u{1F4DC} \u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC ${nation.name}`,
+      body: `${nation.flag} <b>${escapeHtml2(nation.name)}</b> \u2014 ${escapeHtml2(nation.leader_name)}:
+
+${escapeHtml2(truncate(text, 900))}`,
+      nationId: nation.id,
+      statementId
+    }).catch((err) => console.error("[statement] channel publish failed", err));
+  }
   if (status === "pending_review") {
     await db.run(
       sql`INSERT INTO notifications (nation_id, user_id, kind, title, body, is_read, created_at)
@@ -17202,7 +17878,7 @@ async function adminListStatements(db, filter = {}) {
   const counts = await db.all(sql`SELECT status, COUNT(*) AS c FROM statements GROUP BY status`);
   return { rows: rows.map(mapStatement), counts: Object.fromEntries(counts.map((c) => [c.status, Number(c.c)])) };
 }
-async function adminReviewStatement(db, statementId, decision, note, actor) {
+async function adminReviewStatement(db, statementId, decision, note, actor, env) {
   const row = await db.first(
     sql`SELECT id, nation_id, status, text FROM statements WHERE id = ${statementId}`
   );
@@ -17213,6 +17889,21 @@ async function adminReviewStatement(db, statementId, decision, note, actor) {
       sql`UPDATE statements SET status = 'published', published_at = ${at}, review_note = ${note}, reviewed_by = ${actor.userId}, reviewed_at = ${at}, updated_at = ${at} WHERE id = ${statementId}`,
       sql`UPDATE announcements SET is_active = 1, title = ${"\u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC"}, body = ${row.text.slice(0, 900)} WHERE statement_id = ${statementId}`
     ]);
+    if (env) {
+      const nation = await db.first(
+        sql`SELECT name, flag, leader_name FROM nations WHERE id = ${row.nation_id}`
+      );
+      const { publishToChannel: publishToChannel2 } = await Promise.resolve().then(() => (init_channelService(), channelService_exports));
+      await publishToChannel2(db, env, {
+        kind: "statement",
+        title: `\u{1F4DC} \u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC ${nation?.name ?? ""}`,
+        body: `${nation?.flag ?? ""} <b>${escapeHtml2(nation?.name ?? "")}</b> \u2014 ${escapeHtml2(nation?.leader_name ?? "")}:
+
+${escapeHtml2(truncate(row.text, 900))}`,
+        nationId: row.nation_id,
+        statementId
+      }).catch((err) => console.error("[statement] channel publish failed", err));
+    }
   } else if (decision === "reject") {
     await db.batch([
       sql`UPDATE statements SET status = 'rejected', review_note = ${note}, reviewed_by = ${actor.userId}, reviewed_at = ${at}, updated_at = ${at} WHERE id = ${statementId}`,
@@ -17228,6 +17919,9 @@ async function adminReviewStatement(db, statementId, decision, note, actor) {
   }
   await audit(db, { actor, action: `statement.${decision}`, targetType: "statement", targetId: statementId, reason: note });
   return { status: decision === "approve" ? "published" : decision === "reject" ? "rejected" : "removed" };
+}
+function escapeHtml2(v) {
+  return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 // apps/worker/src/api/routes/statements.ts
@@ -17252,7 +17946,7 @@ statementRoutes.post("/", async (c) => {
   const settings = await settingsFor(c);
   const body = parse4(statementCreateSchema, await parseJson(c));
   await enforceRateLimit(db, `statement:${c.get("user").userId}`, 6, 3600, { durable: true });
-  const res = await createStatement(db, c.get("nation"), { text: body.text, via: "webapp" }, settings, actorOf(c.get("user")));
+  const res = await createStatement(db, c.get("nation"), { text: body.text, via: "webapp" }, settings, actorOf(c.get("user")), c.env);
   return c.json(res);
 });
 statementRoutes.post("/preview", async (c) => {
@@ -17286,120 +17980,7 @@ function mountStatements(app2) {
 
 // apps/worker/src/api/routes/social.ts
 init_src();
-
-// apps/worker/src/services/newsService.ts
-init_sql();
-init_format();
-init_errors2();
-init_ranking();
-init_auditService();
-init_notificationService();
-async function publish(db, input, isActive = true) {
-  const at = nowSeconds();
-  const row = await db.first(
-    sql`INSERT INTO announcements (kind, title, body, audience, nation_id, target_nation_id, statement_id, war_id, is_active, created_at)
-         VALUES (${input.kind}, ${input.title.slice(0, 120)}, ${input.body.slice(0, 1200)},
-                 ${input.targetNationId ? "nation" : "global"}, ${input.nationId ?? null}, ${input.targetNationId ?? null},
-                 ${input.statementId ?? null}, ${input.warId ?? null}, ${isActive ? 1 : 0}, ${at})
-         RETURNING id`
-  );
-  return Number(row?.id ?? 0);
-}
-async function adminBroadcast(db, input, actor, botToken) {
-  if (!input.title.trim() || !input.body.trim()) throw ApiError.validation("\u0639\u0646\u0648\u0627\u0646 \u0648 \u0645\u062A\u0646 \u0627\u0637\u0644\u0627\u0639\u06CC\u0647 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A.");
-  const id = await publish(db, {
-    kind: "admin",
-    title: input.title.trim(),
-    body: input.body.trim(),
-    targetNationId: input.targetNationId ?? null
-  });
-  if (input.targetNationId) {
-    await notify(db, {
-      nationId: input.targetNationId,
-      kind: "admin",
-      title: `\u{1F4E2} ${input.title.trim()}`,
-      body: input.body.trim()
-    });
-  }
-  await audit(db, { actor, action: "announcement.publish", targetType: "announcement", targetId: id, after: input });
-  return { id, audience: input.targetNationId ? "nation" : "global", botTokenProvided: Boolean(botToken) };
-}
-async function listRankings(db, settings, opts = {}) {
-  const limit = Math.min(100, Math.max(1, opts.limit ?? 20));
-  if (opts.metric === "development") {
-    const devRows = await db.all(
-      sql`SELECT n.id, n.name, n.flag, n.leader_name, n.treasury, n.military_power, n.economic_score,
-                 n.equipment_count, n.wins_count, COALESCE(e.net_income, 0) AS net_income,
-                 COALESCE(b.c, 0) AS development
-            FROM nations n
-            LEFT JOIN nation_economy e ON e.nation_id = n.id
-            LEFT JOIN (SELECT nation_id, COUNT(*) AS c FROM nation_buildings GROUP BY nation_id) b ON b.nation_id = n.id
-           WHERE n.status <> 'dissolved'
-           ORDER BY development DESC, n.total_score DESC
-           LIMIT 500`
-    );
-    return devRows.map((r, i) => ({
-      rank: i + 1,
-      nationId: Number(r.id),
-      name: String(r.name),
-      flag: String(r.flag),
-      leaderName: String(r.leader_name),
-      score: Number(r.development),
-      metrics: { development: Number(r.development) },
-      raw: {
-        treasury: Number(r.treasury),
-        income: Number(r.net_income),
-        militaryPower: Number(r.military_power),
-        equipmentCount: Number(r.equipment_count),
-        warWins: Number(r.wins_count),
-        economicScore: Number(r.economic_score),
-        development: Number(r.development)
-      }
-    })).slice(0, limit);
-  }
-  const rows = await db.all(
-    sql`SELECT n.id, n.name, n.flag, n.leader_name, n.treasury, n.military_power, n.economic_score,
-               n.equipment_count, n.wins_count, COALESCE(e.net_income, 0) AS net_income
-          FROM nations n LEFT JOIN nation_economy e ON e.nation_id = n.id
-         WHERE n.status <> 'dissolved'
-         ORDER BY n.total_score DESC LIMIT 500`
-  );
-  const ranked = rankNations(
-    rows.map((r) => ({
-      nationId: Number(r.id),
-      name: String(r.name),
-      flag: String(r.flag),
-      leaderName: String(r.leader_name),
-      treasury: Number(r.treasury),
-      income: Number(r.net_income),
-      militaryPower: Number(r.military_power),
-      equipmentCount: Number(r.equipment_count),
-      warWins: Number(r.wins_count),
-      economicScore: Number(r.economic_score)
-    })),
-    settings.rankingWeights,
-    opts.metric ?? "total"
-  );
-  return ranked.slice(0, limit).map((r) => ({
-    rank: r.rank,
-    nationId: r.nationId,
-    name: r.name,
-    flag: r.flag,
-    leaderName: r.leaderName,
-    score: r.score,
-    metrics: r.metrics,
-    raw: {
-      treasury: r.treasury,
-      income: r.income,
-      militaryPower: r.militaryPower,
-      equipmentCount: r.equipmentCount,
-      warWins: r.warWins,
-      economicScore: r.economicScore
-    }
-  }));
-}
-
-// apps/worker/src/api/routes/social.ts
+init_newsService();
 init_warService();
 init_diplomacyService();
 var socialRoutes = new Hono3();
@@ -18154,6 +18735,8 @@ async function revenueHealth(db) {
 }
 
 // apps/worker/src/api/routes/admin.ts
+init_financeService();
+init_newsService();
 init_auditService();
 init_queries();
 
@@ -18164,6 +18747,524 @@ init_queries();
 init_warService();
 init_diplomacyService();
 init_authService();
+
+// apps/worker/src/services/strikeService.ts
+init_sql();
+init_format();
+init_errors2();
+init_queries();
+init_battle();
+init_warService();
+init_channelService();
+init_notificationService();
+init_telegram();
+init_queries();
+init_auditService();
+var REACTION_LABEL = {
+  air_defense: "\u{1F6E1}\uFE0F \u0641\u0639\u0627\u0644\u200C\u0633\u0627\u0632\u06CC \u067E\u062F\u0627\u0641\u0646\u062F \u0647\u0648\u0627\u06CC\u06CC",
+  intercept: "\u{1F680} \u0631\u0647\u06AF\u06CC\u0631\u06CC \u0645\u0648\u0634\u06A9\u200C\u0647\u0627",
+  jets: "\u2708\uFE0F \u0627\u0639\u0632\u0627\u0645 \u062C\u0646\u06AF\u0646\u062F\u0647\u200C\u0647\u0627",
+  radar: "\u{1F4E1} \u0641\u0639\u0627\u0644\u200C\u0633\u0627\u0632\u06CC \u0631\u0627\u062F\u0627\u0631",
+  counter: "\u2694\uFE0F \u062F\u0633\u062A\u0648\u0631 \u0636\u062F\u062D\u0645\u0644\u0647",
+  none: "\u0628\u062F\u0648\u0646 \u0648\u0627\u06A9\u0646\u0634"
+};
+async function ownerTelegramId2(db, nationId) {
+  const row = await db.first(
+    sql`SELECT u.telegram_user_id
+          FROM nations n JOIN users u ON u.id = n.owner_user_id
+         WHERE n.id = ${nationId}`
+  );
+  return row ? Number(row.telegram_user_id) : null;
+}
+async function deductInventory(db, nationId, plan, at) {
+  const inventory = await loadInventory(db, nationId);
+  const byId = new Map(inventory.map((i) => [i.templateId, i]));
+  const stmts = [];
+  for (const e of plan) {
+    const inv = byId.get(e.templateId);
+    if (!inv) continue;
+    stmts.push(sql`UPDATE nation_inventory SET quantity = MAX(0, quantity - ${e.quantity}), updated_at = ${at} WHERE id = ${inv.id}`);
+  }
+  if (stmts.length) await db.batch(stmts);
+}
+async function createStrike(db, env, attacker, targetNationId, planRaw, actor) {
+  if (attacker.id === targetNationId) throw ApiError.forbidden("\u062D\u0645\u0644\u0647 \u0628\u0647 \u06A9\u0634\u0648\u0631 \u062E\u0648\u062F \u0627\u0645\u06A9\u0627\u0646\u200C\u067E\u0630\u06CC\u0631 \u0646\u06CC\u0633\u062A.");
+  if (attacker.status !== "active") throw ApiError.forbidden("\u0648\u0636\u0639\u06CC\u062A \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u0627\u062C\u0627\u0632\u0647 \u062D\u0645\u0644\u0647 \u0646\u062F\u0627\u0631\u062F.");
+  const target = await db.first(sql`SELECT * FROM nations WHERE id = ${targetNationId}`);
+  if (!target || target.status === "dissolved") throw ApiError.notFound("\u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+  if (target.status !== "active") throw ApiError.forbidden("\u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u062F\u0631 \u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0627\u0644 \u0646\u06CC\u0633\u062A \u0648 \u0646\u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u0647\u062F\u0641 \u0642\u0631\u0627\u0631 \u06AF\u06CC\u0631\u062F.");
+  const plan = normalizeAttackPlan(planRaw);
+  if (!plan || plan.length === 0) throw ApiError.validation("\u0627\u0628\u062A\u062F\u0627 \u062D\u062F\u0627\u0642\u0644 \u06CC\u06A9 \u0633\u0644\u0627\u062D \u0628\u0631\u0627\u06CC \u0639\u0645\u0644\u06CC\u0627\u062A \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F.");
+  await validateAttackPlan(db, attacker.id, plan);
+  const resolved = await resolveAttackPlan(db, plan);
+  const fired = resolved.reduce((n, e) => n + e.quantity, 0);
+  if (fired <= 0) throw ApiError.validation("\u0645\u0647\u0645\u0627\u062A \u0627\u0646\u062A\u062E\u0627\u0628\u06CC \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A.");
+  const at = nowSeconds();
+  await deductInventory(db, attacker.id, plan, at);
+  const equipmentJson = JSON.stringify(resolved.map((r) => ({ templateId: r.templateId, quantity: r.quantity, nameFa: r.nameFa, emoji: r.emoji, categoryKey: r.categoryKey })));
+  const seed = (at >>> 0 ^ attacker.id * 2654435761 ^ target.id * 40503) >>> 0;
+  const deadline = at + defenseReactionSeconds(env);
+  const row = await db.first(
+    sql`INSERT INTO missile_strikes (attacker_nation_id, defender_nation_id, attacker_name, attacker_flag, defender_name, defender_flag,
+                                      equipment_json, missiles_fired, reaction_deadline, seed, created_at)
+         VALUES (${attacker.id}, ${target.id}, ${attacker.name}, ${attacker.flag}, ${target.name}, ${target.flag},
+                 ${equipmentJson}, ${fired}, ${deadline}, ${seed}, ${at})
+         RETURNING id`
+  );
+  const strikeId = Number(row?.id ?? 0);
+  const alertText = [
+    "\u{1F6A8} <b>\u0647\u0634\u062F\u0627\u0631 \u062D\u0645\u0644\u0647 \u0646\u0638\u0627\u0645\u06CC!</b>",
+    "",
+    `\u06A9\u0634\u0648\u0631 ${attacker.flag} <b>${escapeHtml(attacker.name)}</b> \u0628\u0647 \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 ${target.flag} <b>${escapeHtml(target.name)}</b> \u062D\u0645\u0644\u0647 \u0645\u0648\u0634\u06A9\u06CC \u06A9\u0631\u062F\u0647 \u0627\u0633\u062A!`,
+    "",
+    `\u{1F680} \u062A\u0639\u062F\u0627\u062F \u0645\u0648\u0634\u06A9\u200C\u0647\u0627\u06CC \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${fired.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
+    "\u{1F6E1}\uFE0F \u0648\u0636\u0639\u06CC\u062A \u067E\u062F\u0627\u0641\u0646\u062F: <b>\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0648\u0627\u06A9\u0646\u0634 \u0634\u0645\u0627</b>",
+    "",
+    `\u23F3 \u062A\u0627 ${Math.max(1, Math.round(defenseReactionSeconds(env) / 60))} \u062F\u0642\u06CC\u0642\u0647 \u0645\u0647\u0644\u062A \u062F\u0627\u0631\u06CC\u062F \u0648\u0627\u06A9\u0646\u0634 \u0646\u0634\u0627\u0646 \u062F\u0647\u06CC\u062F\u061B \u062F\u0631 \u063A\u06CC\u0631 \u0627\u06CC\u0646 \u0635\u0648\u0631\u062A \u062D\u0645\u0644\u0647 \u0628\u062F\u0648\u0646 \u062F\u0641\u0627\u0639 \u0634\u0645\u0627 \u0645\u062D\u0627\u0633\u0628\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.`
+  ].join("\n");
+  const reactionKeyboard = [
+    [{ text: REACTION_LABEL.air_defense, callback_data: `strike:react:${strikeId}:air_defense` }],
+    [{ text: REACTION_LABEL.intercept, callback_data: `strike:react:${strikeId}:intercept` }, { text: REACTION_LABEL.jets, callback_data: `strike:react:${strikeId}:jets` }],
+    [{ text: REACTION_LABEL.radar, callback_data: `strike:react:${strikeId}:radar` }, { text: REACTION_LABEL.counter, callback_data: `strike:react:${strikeId}:counter` }]
+  ];
+  await notify(db, {
+    nationId: target.id,
+    kind: "war",
+    title: "\u{1F6A8} \u062D\u0645\u0644\u0647 \u0645\u0648\u0634\u06A9\u06CC \u0628\u0647 \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627",
+    body: `${attacker.name} \u0637\u06CC \u06CC\u06A9 \u062D\u0645\u0644\u0647 ${fired.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F \u0645\u0647\u0645\u0627\u062A \u0634\u0644\u06CC\u06A9 \u06A9\u0631\u062F.`,
+    data: { strikeId }
+  });
+  const defenderTg = await ownerTelegramId2(db, target.id);
+  if (defenderTg && env.BOT_TOKEN) {
+    try {
+      await new TelegramApi(env.BOT_TOKEN, env.TELEGRAM_API_BASE).sendMessage(defenderTg, alertText, { inline: reactionKeyboard });
+    } catch (err) {
+      console.error("[strike] \u067E\u06CC\u0627\u0645 \u062E\u0635\u0648\u0635\u06CC \u0645\u062F\u0627\u0641\u0639 \u0627\u0631\u0633\u0627\u0644 \u0646\u0634\u062F:", err instanceof Error ? err.message : err);
+    }
+  }
+  const equipmentList = resolved.map((r) => `${r.emoji} ${escapeHtml(r.nameFa)} \xD7 ${r.quantity.toLocaleString("en-US")}`).join("\n");
+  await publishToChannel(db, env, {
+    kind: "war",
+    title: "\u{1F6A8} \u062D\u0645\u0644\u0647 \u0645\u0648\u0634\u06A9\u06CC \u06AF\u0632\u0627\u0631\u0634 \u0634\u062F!",
+    body: [
+      `\u06A9\u0634\u0648\u0631 ${attacker.flag} <b>${escapeHtml(attacker.name)}</b> \u0628\u0647 \u06A9\u0634\u0648\u0631 ${target.flag} <b>${escapeHtml(target.name)}</b> \u062D\u0645\u0644\u0647 \u0645\u0648\u0634\u06A9\u06CC \u0627\u0646\u062C\u0627\u0645 \u062F\u0627\u062F.`,
+      "",
+      `\u{1F680} \u062A\u0639\u062F\u0627\u062F \u0645\u0648\u0634\u06A9\u200C\u0647\u0627\u06CC \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${fired.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
+      "\u{1F6E1}\uFE0F \u0648\u0636\u0639\u06CC\u062A \u062F\u0641\u0627\u0639: <b>\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0648\u0627\u06A9\u0646\u0634 \u0645\u062F\u0627\u0641\u0639</b>",
+      "",
+      "\u{1F4F0} \u0633\u0627\u0645\u0627\u0646\u0647 \u062F\u0641\u0627\u0639\u06CC \u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u0627\u0632 \u062D\u0645\u0644\u0647 \u0645\u0637\u0644\u0639 \u0634\u062F\u0647 \u0648 \u0641\u0631\u0635\u062A \u0648\u0627\u06A9\u0646\u0634 \u062F\u0627\u0631\u062F."
+    ].join("\n"),
+    nationId: attacker.id,
+    targetNationId: target.id
+  });
+  await audit(db, { actor, action: "strike.launch", targetType: "strike", targetId: strikeId, after: { attackerId: attacker.id, targetId: target.id, fired } });
+  return { strikeId, fired, deadline };
+}
+async function reactToStrike(db, env, strikeId, ownerNationId, reaction) {
+  const strike = await getStrike(db, strikeId);
+  if (!strike) throw ApiError.notFound("\u0639\u0645\u0644\u06CC\u0627\u062A \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+  if (strike.defender_nation_id !== ownerNationId) throw ApiError.forbidden("\u0641\u0642\u0637 \u0635\u0627\u062D\u0628 \u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u0648\u0627\u06A9\u0646\u0634 \u0646\u0634\u0627\u0646 \u062F\u0647\u062F.");
+  if (strike.status !== "pending") throw ApiError.conflict("\u0627\u06CC\u0646 \u062D\u0645\u0644\u0647 \u0642\u0628\u0644\u0627\u064B \u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A.");
+  if (!REACTION_LABEL[reaction]) throw ApiError.validation("\u0648\u0627\u06A9\u0646\u0634 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
+  return resolveStrike(db, env, strikeId, reaction);
+}
+async function getStrike(db, strikeId) {
+  const row = await db.first(sql`SELECT * FROM missile_strikes WHERE id = ${strikeId}`);
+  if (!row) return null;
+  return { ...row, missiles_fired: Number(row.missiles_fired) };
+}
+async function listPendingStrikesForOwner(db, nationId) {
+  return db.all(sql`SELECT * FROM missile_strikes WHERE defender_nation_id = ${nationId} AND status = 'pending' ORDER BY created_at DESC LIMIT 5`);
+}
+async function resolveStrike(db, env, strikeId, forcedReaction) {
+  const strike = await getStrike(db, strikeId);
+  if (!strike) throw ApiError.notFound("\u0639\u0645\u0644\u06CC\u0627\u062A \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+  if (strike.status !== "pending") return { alreadyResolved: true, strike };
+  const at = nowSeconds();
+  const reaction = forcedReaction ?? strike.reaction ?? "none";
+  const deadlinePassed = at >= strike.reaction_deadline;
+  const auto = forcedReaction === void 0 && reaction === "none" && deadlinePassed;
+  const fired = strike.missiles_fired;
+  const attackerNation = await db.first(sql`SELECT * FROM nations WHERE id = ${strike.attacker_nation_id}`);
+  const defenderNation = await db.first(sql`SELECT * FROM nations WHERE id = ${strike.defender_nation_id}`);
+  if (!attackerNation || !defenderNation) throw ApiError.notFound("\u06A9\u0634\u0648\u0631 \u062F\u0631\u06AF\u06CC\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+  const equipment = safeParseEquipment(strike.equipment_json);
+  const attackPower = equipment.reduce((sum, e) => sum + offensePowerOf(e) * e.quantity, 0) || fired * 10;
+  const rng = mulberry32(strike.seed ^ 2772081937);
+  const defenderInventory = await loadInventory(db, defenderNation.id);
+  const defWeight = (cats) => defenderInventory.filter((i) => cats.includes(i.categoryKey)).reduce((s, i) => s + i.quantity, 0);
+  const defUnits = defenderInventory.reduce((s, i) => s + i.quantity, 0);
+  const base = defUnits <= 0 ? 0.06 : Math.min(0.3, 0.08 + Math.log10(defUnits + 1) * 0.07);
+  let reactionBonus = 0;
+  let consumedNote = "";
+  if (reaction === "air_defense") {
+    const have = defWeight(["ground_air_defense", "naval_air_defense"]);
+    reactionBonus = have > 0 ? Math.min(0.4, 0.22 + Math.log10(have + 1) * 0.06) : 0.1;
+    await consumeDefense(db, defenderNation.id, defenderInventory, ["ground_air_defense", "naval_air_defense"], 0.06, at);
+    consumedNote = "\u067E\u062F\u0627\u0641\u0646\u062F \u0647\u0648\u0627\u06CC\u06CC \u062F\u0631\u06AF\u06CC\u0631 \u0634\u062F";
+  } else if (reaction === "intercept") {
+    const have = defWeight(["air_air_defense"]);
+    reactionBonus = have > 0 ? Math.min(0.55, 0.3 + Math.log10(have + 1) * 0.08) : 0.05;
+    await consumeDefense(db, defenderNation.id, defenderInventory, ["air_air_defense"], 0.5, at);
+    consumedNote = have > 0 ? "\u0645\u0648\u0634\u06A9\u200C\u0647\u0627\u06CC \u0631\u0647\u06AF\u06CC\u0631 \u0634\u0644\u06CC\u06A9 \u0634\u062F\u0646\u062F" : "\u0645\u0648\u0634\u06A9\u06CC \u0631\u0647\u06AF\u06CC\u0631 \u0645\u0648\u062C\u0648\u062F \u0646\u0628\u0648\u062F!";
+  } else if (reaction === "jets") {
+    const have = defWeight(["fighters"]);
+    reactionBonus = have > 0 ? Math.min(0.35, 0.2 + Math.log10(have + 1) * 0.05) : 0.08;
+    await consumeDefense(db, defenderNation.id, defenderInventory, ["fighters"], 0.15, at);
+    consumedNote = "\u062C\u0646\u06AF\u0646\u062F\u0647\u200C\u0647\u0627 \u0628\u0647 \u067E\u0631\u0648\u0627\u0632 \u062F\u0631\u0622\u0645\u062F\u0646\u062F";
+  } else if (reaction === "radar") {
+    const have = defWeight(["radars"]);
+    reactionBonus = have > 0 ? Math.min(0.3, 0.18 + Math.log10(have + 1) * 0.05) : 0.05;
+    await consumeDefense(db, defenderNation.id, defenderInventory, ["radars"], 0.2, at);
+    consumedNote = "\u0631\u0627\u062F\u0627\u0631 \u0641\u0639\u0627\u0644 \u0634\u062F\u061B \u062F\u0642\u062A \u067E\u062F\u0627\u0641\u0646\u062F \u0627\u0641\u0632\u0627\u06CC\u0634 \u06CC\u0627\u0641\u062A";
+  } else if (reaction === "counter") {
+    const have = defWeight(["fighters", "missiles", "rockets"]);
+    reactionBonus = have > 0 ? 0.15 : 0.05;
+    await consumeDefense(db, defenderNation.id, defenderInventory, ["fighters", "missiles", "rockets"], 0.1, at);
+    consumedNote = "\u062F\u0633\u062A\u0648\u0631 \u0636\u062F\u062D\u0645\u0644\u0647 \u0635\u0627\u062F\u0631 \u0634\u062F";
+  } else {
+    consumedNote = "\u0645\u062F\u0627\u0641\u0639 \u0648\u0627\u06A9\u0646\u0634\u06CC \u0646\u0634\u0627\u0646 \u0646\u062F\u0627\u062F (\xAB\u0628\u062F\u0648\u0646 \u062F\u0641\u0627\u0639\xBB \u062B\u0628\u062A \u0634\u062F)";
+  }
+  let interceptChance = Math.min(0.9, Math.max(0.05, base + reactionBonus));
+  if (reaction === "counter") interceptChance = Math.min(interceptChance, 0.35);
+  const intercepted = Math.min(fired, Math.round(fired * interceptChance * (0.85 + rng() * 0.3)));
+  const hit = Math.max(0, fired - intercepted);
+  const damageFrac = fired > 0 ? hit / fired : 0;
+  const cashLost = Math.min(defenderNation.treasury, Math.round(defenderNation.treasury * (0.02 + 0.16 * damageFrac) * (0.8 + rng() * 0.4)));
+  const ext = await ensureNationExt(db, defenderNation.id);
+  const stocks = await db.all(
+    sql`SELECT resource_key, stock FROM nation_resources WHERE nation_id = ${defenderNation.id} AND resource_key IN ('oil','iron','gold')`
+  );
+  const stockMap = new Map(stocks.map((s) => [s.resource_key, Number(s.stock)]));
+  const resLoss = (key) => Math.min(stockMap.get(key) ?? 0, Math.round((stockMap.get(key) ?? 0) * (0.03 + 0.22 * damageFrac) * (0.8 + rng() * 0.4)));
+  const oilLost = resLoss("oil");
+  const ironLost = resLoss("iron");
+  const goldLost = resLoss("gold");
+  const infraDamage = Math.min(0.5, (0.02 + 0.18 * damageFrac) * (0.8 + rng() * 0.4));
+  let populationLost = 0;
+  try {
+    const pop = await populationState(db, defenderNation);
+    populationLost = Math.round(pop.total * (4e-3 + 0.05 * damageFrac) * (0.8 + rng() * 0.4));
+  } catch {
+    populationLost = 0;
+  }
+  const satisfactionCut = Math.round(3 + hit * 0.4);
+  const at2 = nowSeconds();
+  const stmts = [
+    sql`UPDATE nations SET treasury = MAX(0, treasury - ${cashLost}), updated_at = ${at2} WHERE id = ${defenderNation.id}`,
+    sql`UPDATE nation_economy SET war_loss_total = war_loss_total + ${cashLost}, updated_at = ${at2} WHERE nation_id = ${defenderNation.id}`,
+    sql`UPDATE nation_state_ext
+           SET infra_level = MAX(1, infra_level - ${Math.max(0, Math.floor(infraDamage * 3))}),
+               satisfaction = MAX(5, satisfaction - ${satisfactionCut}),
+               updated_at = ${at2}
+         WHERE nation_id = ${defenderNation.id}`
+  ];
+  if (oilLost > 0) stmts.push(sql`UPDATE nation_resources SET stock = MAX(0, stock - ${oilLost}), updated_at = ${at2} WHERE nation_id = ${defenderNation.id} AND resource_key = 'oil'`);
+  if (ironLost > 0) stmts.push(sql`UPDATE nation_resources SET stock = MAX(0, stock - ${ironLost}), updated_at = ${at2} WHERE nation_id = ${defenderNation.id} AND resource_key = 'iron'`);
+  if (goldLost > 0) stmts.push(sql`UPDATE nation_resources SET stock = MAX(0, stock - ${goldLost}), updated_at = ${at2} WHERE nation_id = ${defenderNation.id} AND resource_key = 'gold'`);
+  await db.batch(stmts);
+  const damageJson = JSON.stringify({ cashLost, oilLost, ironLost, goldLost, infraDamage: Math.round(infraDamage * 1e3) / 10, populationLost, satisfactionCut, attackPower: Math.round(attackPower) });
+  const defenseReport = [
+    consumedNote,
+    `\u0631\u0647\u06AF\u06CC\u0631\u06CC\u200C\u0634\u062F\u0647: ${intercepted.toLocaleString("en-US")} \u0627\u0632 ${fired.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F (${Math.round(intercepted / Math.max(1, fired) * 100)}\u066A)`
+  ].join(" \u2014 ");
+  await db.run(
+    sql`UPDATE missile_strikes
+           SET reaction = ${reaction}, intercepted = ${intercepted}, hit = ${hit}, damage_json = ${damageJson},
+               defense_report = ${defenseReport}, status = ${auto ? "auto_resolved" : "resolved"}, resolved_at = ${at2}
+         WHERE id = ${strike.id}`
+  );
+  const hitPct = Math.round(damageFrac * 100);
+  const resultLines = [
+    `\u{1F4CA} <b>\u0646\u062A\u06CC\u062C\u0647 \u0639\u0645\u0644\u06CC\u0627\u062A \u0645\u0648\u0634\u06A9\u06CC</b>`,
+    ``,
+    `\u{1F680} \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${fired.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
+    `\u{1F6AB} \u0631\u0647\u06AF\u06CC\u0631\u06CC\u200C\u0634\u062F\u0647: <b>${intercepted.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
+    `\u{1F4A5} \u0627\u0635\u0627\u0628\u062A\u200C\u06A9\u0631\u062F\u0647: <b>${hit.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F (${hitPct}\u066A)</b>`,
+    ``,
+    `\u{1F6E1} \u0639\u0645\u0644\u06A9\u0631\u062F \u062F\u0641\u0627\u0639\u06CC: ${defenseReport}`,
+    ``,
+    `\u{1F4A5} \u062E\u0633\u0627\u0631\u0627\u062A \u0648\u0627\u0631\u062F\u0647:`,
+    `\u{1F4B0} \u067E\u0648\u0644 \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${cashLost.toLocaleString("en-US")} \u0633\u06A9\u0647</b>`,
+    `\u{1F6E2} \u0646\u0641\u062A: <b>${Math.round(oilLost).toLocaleString("en-US")}</b> | \u{1F528} \u0622\u0647\u0646: <b>${Math.round(ironLost).toLocaleString("en-US")}</b> | \u{1F947} \u0637\u0644\u0627: <b>${Math.round(goldLost).toLocaleString("en-US")}</b>`,
+    `\u{1F3ED} \u062E\u0633\u0627\u0631\u062A \u0632\u06CC\u0631\u0633\u0627\u062E\u062A\u06CC: <b>${Math.round(infraDamage * 100)}\u066A</b>`,
+    `\u2620\uFE0F \u062A\u0644\u0641\u0627\u062A: <b>${populationLost.toLocaleString("en-US")} \u0646\u0641\u0631</b>`
+  ];
+  const notifyOwner = async (nationId, title) => {
+    await notify(db, { nationId, kind: "war", title, body: `\u0646\u062A\u06CC\u062C\u0647 \u062D\u0645\u0644\u0647 ${attackerNation.name} \u0628\u0647 ${defenderNation.name} \u062B\u0628\u062A \u0634\u062F.`, data: { strikeId: strike.id } });
+    const tgId = await ownerTelegramId2(db, nationId);
+    if (tgId && env.BOT_TOKEN) {
+      try {
+        await new TelegramApi(env.BOT_TOKEN, env.TELEGRAM_API_BASE).sendMessage(tgId, resultLines.join("\n"));
+      } catch (err) {
+        console.error("[strike] \u067E\u06CC\u0627\u0645 \u0646\u062A\u06CC\u062C\u0647 \u0627\u0631\u0633\u0627\u0644 \u0646\u0634\u062F:", err instanceof Error ? err.message : err);
+      }
+    }
+  };
+  await notifyOwner(defenderNation.id, "\u{1F6A8} \u0646\u062A\u06CC\u062C\u0647 \u062D\u0645\u0644\u0647 \u0628\u0647 \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627");
+  await notifyOwner(attackerNation.id, "\u{1F4CA} \u0646\u062A\u06CC\u062C\u0647 \u0639\u0645\u0644\u06CC\u0627\u062A \u0634\u0645\u0627");
+  const equipmentText = equipment.map((e) => `${e.emoji} ${escapeHtml(e.nameFa)} \xD7 ${e.quantity.toLocaleString("en-US")}`).join("\n");
+  await publishToChannel(db, env, {
+    kind: "war",
+    title: "\u{1F680} \u06AF\u0632\u0627\u0631\u0634 \u0646\u0647\u0627\u06CC\u06CC \u0628\u0631\u062E\u0648\u0631\u062F \u0645\u0648\u0634\u06A9\u06CC",
+    body: [
+      `\u2694\uFE0F \u0645\u0647\u0627\u062C\u0645: ${attackerNation.flag} ${escapeHtml(attackerNation.name)}`,
+      `\u{1F6E1} \u0647\u062F\u0641: ${defenderNation.flag} ${escapeHtml(defenderNation.name)}`,
+      `\u{1F6E1} \u0644\u0627\u06CC\u0647 \u062F\u0641\u0627\u0639\u06CC \u062F\u0631\u06AF\u06CC\u0631: <b>${REACTION_LABEL[reaction].replace(/^\S+\s/, "")}</b>${reaction === "none" ? " (\xAB\u0628\u062F\u0648\u0646 \u062F\u0641\u0627\u0639\xBB \u062B\u0628\u062A \u0634\u062F)" : ""}`,
+      ``,
+      `\u{1F4CA} \u0622\u0645\u0627\u0631 \u0639\u0645\u0644\u06CC\u0627\u062A:`,
+      `\u{1F680} \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${fired.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
+      `\u{1F6AB} \u0631\u0647\u06AF\u06CC\u0631\u06CC\u200C\u0634\u062F\u0647: <b>${intercepted.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
+      `\u{1F4A5} \u0627\u0635\u0627\u0628\u062A \u0645\u0648\u0641\u0642: <b>${hit.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
+      ``,
+      `\u{1F9E8} \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0627\u0633\u062A\u0641\u0627\u062F\u0647\u200C\u0634\u062F\u0647:`,
+      equipmentText,
+      ``,
+      `\u{1F6E1} \u0639\u0645\u0644\u06A9\u0631\u062F \u062F\u0641\u0627\u0639\u06CC:`,
+      defenseReport,
+      ``,
+      `\u{1F4A5} \u062E\u0633\u0627\u0631\u0627\u062A \u0648\u0627\u0631\u062F\u0647:`,
+      `\u{1F4B0} \u067E\u0648\u0644 \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${cashLost.toLocaleString("en-US")} \u0633\u06A9\u0647</b>`,
+      `\u{1F6E2} \u0646\u0641\u062A \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${Math.round(oilLost).toLocaleString("en-US")}</b>`,
+      `\u{1F528} \u0622\u0647\u0646 \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${Math.round(ironLost).toLocaleString("en-US")}</b>`,
+      `\u{1F947} \u0637\u0644\u0627 \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${Math.round(goldLost).toLocaleString("en-US")}</b>`,
+      `\u{1F3ED} \u062E\u0633\u0627\u0631\u062A \u0632\u06CC\u0631\u0633\u0627\u062E\u062A\u06CC: <b>${Math.round(infraDamage * 100)}\u066A</b>`,
+      `\u26B0\uFE0F \u062A\u0644\u0641\u0627\u062A: <b>${populationLost.toLocaleString("en-US")} \u0646\u0641\u0631</b>`
+    ].join("\n"),
+    nationId: attackerNation.id,
+    targetNationId: defenderNation.id
+  });
+  if (reaction === "counter") {
+    const counterDamage = Math.min(attackerNation.treasury, Math.round(attackerNation.treasury * 0.03));
+    if (counterDamage > 0) {
+      await db.batch([
+        sql`UPDATE nations SET treasury = MAX(0, treasury - ${counterDamage}), updated_at = ${at2} WHERE id = ${attackerNation.id}`,
+        sql`UPDATE nation_economy SET war_loss_total = war_loss_total + ${counterDamage}, updated_at = ${at2} WHERE nation_id = ${attackerNation.id}`
+      ]);
+    }
+  }
+  return {
+    alreadyResolved: false,
+    strikeId: strike.id,
+    reaction,
+    fired,
+    intercepted,
+    hit,
+    cashLost,
+    oilLost,
+    ironLost,
+    goldLost,
+    infraDamage: Math.round(infraDamage * 1e3) / 10,
+    populationLost
+  };
+}
+async function consumeDefense(db, nationId, inventory, categories, fraction, at) {
+  const units = inventory.filter((i) => categories.includes(i.categoryKey) && i.quantity > 0);
+  if (units.length === 0) return;
+  const stmts = [];
+  for (const u of units) {
+    const consume = Math.max(1, Math.floor(u.quantity * fraction));
+    stmts.push(sql`UPDATE nation_inventory SET quantity = MAX(0, quantity - ${consume}), updated_at = ${at} WHERE id = ${u.id}`);
+  }
+  await db.batch(stmts);
+}
+function safeParseEquipment(raw2) {
+  try {
+    const parsed = JSON.parse(raw2);
+    if (Array.isArray(parsed)) return parsed;
+  } catch {
+  }
+  return [];
+}
+function offensePowerOf(e) {
+  return Number(e.attackPoints ?? 12);
+}
+async function autoResolveDueStrikes(db, env, now = nowSeconds(), limit = 10) {
+  const due = await db.all(
+    sql`SELECT id FROM missile_strikes WHERE status = 'pending' AND reaction_deadline <= ${now} ORDER BY id LIMIT ${limit}`
+  );
+  let done = 0;
+  for (const s of due) {
+    try {
+      await resolveStrike(db, env, Number(s.id));
+      done++;
+    } catch (err) {
+      console.error("[strike] \u062E\u0648\u062F\u06A9\u0627\u0631-\u062D\u0644 \u0639\u0645\u0644\u06CC\u0627\u062A %s \u0646\u0627\u0645\u0648\u0641\u0642:", s.id, err);
+    }
+  }
+  return done;
+}
+
+// apps/worker/src/services/disasterService.ts
+init_sql();
+init_format();
+init_errors2();
+init_queries();
+init_battle();
+init_channelService();
+init_auditService();
+var DISASTER_TYPES = [
+  { type: "volcano", nameFa: "\u0641\u0648\u0631\u0627\u0646 \u0622\u062A\u0634\u0641\u0634\u0627\u0646", emoji: "\u{1F30B}" },
+  { type: "tsunami", nameFa: "\u0633\u0648\u0646\u0627\u0645\u06CC", emoji: "\u{1F30A}" },
+  { type: "storm", nameFa: "\u0637\u0648\u0641\u0627\u0646 \u0634\u062F\u06CC\u062F", emoji: "\u{1F32A}\uFE0F" },
+  { type: "earthquake", nameFa: "\u0632\u0644\u0632\u0644\u0647", emoji: "\u{1F30D}" },
+  { type: "pandemic", nameFa: "\u0628\u06CC\u0645\u0627\u0631\u06CC \u0647\u0645\u0647\u200C\u06AF\u06CC\u0631", emoji: "\u{1F9A0}" },
+  { type: "drought", nameFa: "\u062E\u0634\u06A9\u0633\u0627\u0644\u06CC", emoji: "\u{1F335}" },
+  { type: "flood", nameFa: "\u0633\u06CC\u0644 \u06AF\u0633\u062A\u0631\u062F\u0647", emoji: "\u{1F327}\uFE0F" },
+  { type: "wildfire", nameFa: "\u0622\u062A\u0634\u200C\u0633\u0648\u0632\u06CC \u062C\u0646\u06AF\u0644\u06CC", emoji: "\u{1F525}" },
+  { type: "coldwave", nameFa: "\u0633\u0631\u0645\u0627\u06CC \u0634\u062F\u06CC\u062F", emoji: "\u2744\uFE0F" },
+  { type: "locust", nameFa: "\u0647\u062C\u0648\u0645 \u0622\u0641\u062A\u200C\u0647\u0627\u06CC \u06A9\u0634\u0627\u0648\u0631\u0632\u06CC", emoji: "\u{1F997}" },
+  { type: "desertification", nameFa: "\u0628\u06CC\u0627\u0628\u0627\u0646\u200C\u0632\u0627\u06CC\u06CC", emoji: "\u{1F3DC}\uFE0F" },
+  { type: "meteor", nameFa: "\u0628\u0631\u062E\u0648\u0631\u062F \u0634\u0647\u0627\u0628\u200C\u0633\u0646\u06AF", emoji: "\u2604\uFE0F" },
+  { type: "dust", nameFa: "\u06AF\u0631\u062F\u0648\u062E\u0627\u06A9", emoji: "\u{1F32B}\uFE0F" },
+  { type: "elnino", nameFa: "\u0627\u0644\u200C\u0646\u06CC\u0646\u0648", emoji: "\u{1F321}\uFE0F" }
+];
+var DISASTER_BY_TYPE = new Map(DISASTER_TYPES.map((d) => [d.type, d]));
+function severityLabel(percent2) {
+  const s = Number(percent2);
+  if (s <= 20) return "\u0622\u0633\u0627\u0646";
+  if (s <= 40) return "\u0645\u062A\u0648\u0633\u0637";
+  if (s <= 60) return "\u0634\u062F\u06CC\u062F";
+  if (s <= 80) return "\u0641\u0627\u062C\u0639\u0647\u200C\u0628\u0627\u0631";
+  return "\u0628\u062D\u0631\u0627\u0646\u06CC";
+}
+function severityEmoji(percent2) {
+  const s = Number(percent2);
+  if (s <= 20) return "\u{1F7E2}";
+  if (s <= 40) return "\u{1F7E1}";
+  if (s <= 60) return "\u{1F7E0}";
+  if (s <= 80) return "\u{1F534}";
+  return "\u2620\uFE0F";
+}
+async function resourceStocks(db, nationId) {
+  const rows = await db.all(
+    sql`SELECT resource_key, stock FROM nation_resources WHERE nation_id = ${nationId} AND resource_key IN ('oil','iron','gold')`
+  );
+  return new Map(rows.map((r) => [r.resource_key, Number(r.stock)]));
+}
+async function applyDisaster(db, env, nation, opts) {
+  const def = DISASTER_BY_TYPE.get(opts.type);
+  if (!def) throw ApiError.validation("\u0646\u0648\u0639 \u0628\u0644\u0627\u06CC\u0627 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
+  const severity = Math.min(100, Math.max(1, Number(opts.severityPercent) || 10));
+  const s = severity / 100;
+  const seed = opts.seed ?? (Date.now() >>> 0 ^ nation.id * 2654435761) >>> 0;
+  const rng = mulberry32(seed);
+  const jitter = () => 0.75 + rng() * 0.5;
+  const ext = await ensureNationExt(db, nation.id);
+  const stocks = await resourceStocks(db, nation.id);
+  const pop = await populationState(db, nation);
+  const cashLost = Math.min(nation.treasury, Math.round(nation.treasury * Math.min(0.35, 0.02 + 0.26 * s) * jitter()));
+  const stockLoss = (key) => Math.min(stocks.get(key) ?? 0, Math.round((stocks.get(key) ?? 0) * Math.min(0.45, 0.05 + 0.34 * s) * jitter() * 10) / 10);
+  const oilLost = stockLoss("oil");
+  const ironLost = stockLoss("iron");
+  const goldLost = stockLoss("gold");
+  const industryLost = Math.min(0.6, 0.05 + 0.3 * s * jitter());
+  const populationLost = Math.round(pop.total * (4e-3 + 0.045 * s) * jitter());
+  const incomeCut = Math.min(0.5, 0.05 + 0.25 * s * jitter());
+  const satisfactionCut = Math.round(6 + severity * 0.32);
+  const stabilityCut = Math.round(4 + severity * 0.22);
+  const at = nowSeconds();
+  const label = severityLabel(severity);
+  const sets = [sql`UPDATE nations SET treasury = MAX(0, treasury - ${cashLost}), updated_at = ${at} WHERE id = ${nation.id}`];
+  if (oilLost > 0) sets.push(sql`UPDATE nation_resources SET stock = MAX(0, stock - ${oilLost}), updated_at = ${at} WHERE nation_id = ${nation.id} AND resource_key = 'oil'`);
+  if (ironLost > 0) sets.push(sql`UPDATE nation_resources SET stock = MAX(0, stock - ${ironLost}), updated_at = ${at} WHERE nation_id = ${nation.id} AND resource_key = 'iron'`);
+  if (goldLost > 0) sets.push(sql`UPDATE nation_resources SET stock = MAX(0, stock - ${goldLost}), updated_at = ${at} WHERE nation_id = ${nation.id} AND resource_key = 'gold'`);
+  sets.push(
+    sql`INSERT INTO nation_economy (nation_id, war_loss_total, updated_at)
+         VALUES (${nation.id}, ${cashLost}, ${at})
+         ON CONFLICT (nation_id) DO UPDATE SET war_loss_total = war_loss_total + ${cashLost}, updated_at = ${at}`
+  );
+  sets.push(
+    sql`UPDATE nation_state_ext
+           SET satisfaction = MAX(5, satisfaction - ${satisfactionCut}),
+               stability = MAX(5, stability - ${stabilityCut}),
+               last_disaster_at = ${at},
+               last_disaster_type = ${def.type},
+               updated_at = ${at}
+         WHERE nation_id = ${nation.id}`
+  );
+  await db.batch(sets);
+  const row = await db.first(
+    sql`INSERT INTO disasters (nation_id, type, name_fa, emoji, severity_percent, severity_label,
+                                cash_lost, oil_lost, iron_lost, gold_lost, industry_lost, population_lost,
+                                income_cut, is_manual, created_by_user_id, created_at)
+         VALUES (${nation.id}, ${def.type}, ${def.nameFa}, ${def.emoji}, ${severity}, ${label},
+                 ${cashLost}, ${oilLost}, ${ironLost}, ${goldLost}, ${Math.round(industryLost * 1e3) / 10}, ${populationLost},
+                 ${Math.round(incomeCut * 1e3) / 10}, ${opts.isManual ? 1 : 0}, ${opts.createdByUserId ?? null}, ${at})
+         RETURNING id`
+  );
+  const id = Number(row?.id ?? 0);
+  await audit(db, {
+    actor: opts.createdByUserId != null ? { userId: opts.createdByUserId, telegramId: 0 } : null,
+    action: opts.isManual ? "disaster.manual" : "disaster.auto",
+    targetType: "nation",
+    targetId: nation.id,
+    after: { type: def.type, severity, cashLost, oilLost, ironLost, goldLost, industryLost, populationLost },
+    reason: def.nameFa
+  });
+  const text = formatDisasterChannel(def, severity, label, nation, { cashLost, oilLost, ironLost, goldLost, industryLost, populationLost, incomeCut });
+  await publishToChannel(db, env, { kind: "event", title: `${def.emoji} \u0628\u0644\u0627\u06CC \u0637\u0628\u06CC\u0639\u06CC!`, body: text, nationId: nation.id });
+  return {
+    id,
+    nationId: nation.id,
+    type: def.type,
+    nameFa: def.nameFa,
+    emoji: def.emoji,
+    severityPercent: severity,
+    severityLabel: label,
+    cashLost,
+    oilLost,
+    ironLost,
+    goldLost,
+    industryLost: Math.round(industryLost * 1e3) / 10,
+    populationLost,
+    incomeCut: Math.round(incomeCut * 1e3) / 10,
+    satisfactionCut
+  };
+}
+function formatDisasterChannel(def, severity, label, nation, dmg) {
+  const pct = Math.round(severity);
+  return [
+    `${def.emoji} ${def.nameFa} \u0628\u0627 \u0634\u062F\u062A <b>${pct}\u066A</b> (${severityEmoji(severity)} ${label}) \u06A9\u0634\u0648\u0631 ${nation.flag} ${nation.name} \u0631\u0627 \u062F\u0631\u0646\u0648\u0631\u062F\u06CC\u062F.`,
+    "",
+    "\u0628\u062E\u0634\u200C\u0647\u0627\u06CC\u06CC \u0627\u0632 \u0632\u06CC\u0631\u0633\u0627\u062E\u062A \u0627\u0642\u062A\u0635\u0627\u062F\u06CC \u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u062F\u0631 \u0627\u06CC\u0646 \u062D\u0627\u062F\u062B\u0647 \u0622\u0633\u06CC\u0628 \u062F\u06CC\u062F.",
+    "",
+    "\u{1F4A5} \u062C\u0632\u0626\u06CC\u0627\u062A \u062E\u0633\u0627\u0631\u062A:",
+    `\u{1F4B5} \u067E\u0648\u0644 \u0646\u0642\u062F \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${dmg.cashLost.toLocaleString("en-US")} \u0633\u06A9\u0647</b>`,
+    `\u{1F6E2} \u0646\u0641\u062A \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${Math.round(dmg.oilLost).toLocaleString("en-US")} \u0628\u0634\u06A9\u0647</b>`,
+    `\u{1F528} \u0622\u0647\u0646 \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${Math.round(dmg.ironLost).toLocaleString("en-US")} \u062A\u0646</b>`,
+    `\u{1F947} \u0637\u0644\u0627 \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${Math.round(dmg.goldLost).toLocaleString("en-US")} \u06A9\u06CC\u0644\u0648\u06AF\u0631\u0645</b>`,
+    `\u{1F3ED} \u062A\u062E\u0631\u06CC\u0628 \u0632\u06CC\u0631\u0633\u0627\u062E\u062A \u0635\u0646\u0639\u062A\u06CC: <b>${Math.round(dmg.industryLost)}\u066A</b>`,
+    `\u{1F465} \u062A\u0644\u0641\u0627\u062A \u0627\u0646\u0633\u0627\u0646\u06CC: <b>${dmg.populationLost.toLocaleString("en-US")} \u0646\u0641\u0631</b>`,
+    `\u{1F4C9} \u06A9\u0627\u0647\u0634 \u062F\u0631\u0622\u0645\u062F \u0627\u06CC\u0646 \u062F\u0648\u0631\u0647: <b>${Math.round(dmg.incomeCut)}\u066A</b>`
+  ].join("\n");
+}
+var AUTO_DISASTER_TYPES = DISASTER_TYPES.filter((d) => d.type !== "dust" && d.type !== "elnino");
+var COOLDOWN_SECONDS = 6 * 3600;
+async function autoDisasterJob(db, env, now = nowSeconds(), chance = 0.22) {
+  const roll = mulberry32((now >>> 0 ^ 2654435769) >>> 0);
+  if (roll() > chance) return { processed: 0, detail: "no-disaster" };
+  const eligible = await db.all(
+    sql`SELECT n.id FROM nations n
+          LEFT JOIN nation_state_ext e ON e.nation_id = n.id
+         WHERE n.status = 'active'
+           AND (e.last_disaster_at IS NULL OR e.last_disaster_at < ${now - COOLDOWN_SECONDS})
+         ORDER BY RANDOM() LIMIT 1`
+  );
+  const pick = eligible[0];
+  if (!pick) return { processed: 0, detail: "no-eligible-nation" };
+  const nation = await db.first(sql`SELECT * FROM nations WHERE id = ${pick.id}`);
+  if (!nation) return { processed: 0, detail: "nation-missing" };
+  const rng = mulberry32(((now >>> 0) + nation.id * 40503 ^ 20907) >>> 0);
+  const type = AUTO_DISASTER_TYPES[Math.floor(rng() * AUTO_DISASTER_TYPES.length)];
+  const severity = Math.round((0.1 + rng() * 0.9) * 100);
+  const result = await applyDisaster(db, env, nation, { type: type.type, severityPercent: severity, seed: Math.floor(rng() * 1e9) });
+  return { processed: 1, detail: `${type.type}:${severity}->${nation.id}` };
+}
+
+// apps/worker/src/scheduled/cron.ts
+init_channelService();
+init_newsService();
 async function runScheduled(env, db, eventCron, now = nowSeconds()) {
   const startedAt = now;
   const jobs = [];
@@ -18186,27 +19287,40 @@ async function runScheduled(env, db, eventCron, now = nowSeconds()) {
   }
   const settings = await loadSettings(db, { force: true });
   const paused = await isCronPaused(db, settings);
-  await run("wars", () => warJob(db, settings, now));
+  await run("wars", () => warJob(db, settings, now, env));
   await run("war_expiry", () => warExpiryJob(db, settings, now));
+  await run("strikes", () => strikeJob(db, env, now));
+  await run("build_sweep", () => buildSweepJob(db, env, now));
   if (paused) {
     push({ job: "ranking", processed: 0, ok: true, detail: "skipped:quota-guard" });
     push({ job: "diplomacy_expiry", processed: 0, ok: true, detail: "skipped:quota-guard" });
     push({ job: "housekeeping", processed: 0, ok: true, detail: "skipped:quota-guard" });
   } else {
     await run("diplomacy_expiry", () => diplomacyExpiryJob(db, now));
-    await run("ranking", () => rankingJob(db, settings, now));
+    await run("ranking", () => rankingJob(db, settings, now, env));
+    await run("disasters", () => disasterJob(db, env, now));
     await run("housekeeping", () => housekeepingJob(db, now));
   }
   await snapshotQuota(db, settings);
   await flushQuota(db);
   return { startedAt, finishedAt: nowSeconds(), jobs, ...{ cron: eventCron ?? null } };
 }
-async function warJob(db, settings, now) {
+async function buildSweepJob(db, env, now) {
+  const rows = await db.all(
+    sql`SELECT DISTINCT nation_id FROM nation_build_projects WHERE completes_at <= ${now} LIMIT 25`
+  );
+  let done = 0;
+  for (const r of rows) {
+    done += await sweepBuildProjects(db, Number(r.nation_id), now, env);
+  }
+  return { processed: done, detail: String(done) };
+}
+async function warJob(db, settings, now, env) {
   const due = await listDueWars(db, now, 12);
   let done = 0;
   for (const w of due) {
     try {
-      await resolveRound(db, w.id, settings, { force: true });
+      await resolveRound(db, w.id, settings, { force: true, env });
       done++;
     } catch (err) {
       await markJob(db, "wars", { error: `${w.id}: ${err instanceof Error ? err.message.slice(0, 120) : "round failed"}` });
@@ -18214,7 +19328,7 @@ async function warJob(db, settings, now) {
   }
   const overdue = await listOverdueWars(db, now, 8);
   for (const w of overdue) {
-    await finalizeWar(db, w.id, settings, now);
+    await finalizeWar(db, w.id, settings, now, env);
     done++;
   }
   return { processed: done, detail: String(done) };
@@ -18228,12 +19342,40 @@ async function diplomacyExpiryJob(db, now) {
   const expired = await expireRequests(db, now, 200);
   return { processed: expired, detail: String(expired) };
 }
-async function rankingJob(db, settings, now) {
+async function strikeJob(db, env, now) {
+  const done = await autoResolveDueStrikes(db, env, now, 12);
+  return { processed: done, detail: String(done) };
+}
+async function disasterJob(db, env, now) {
+  return autoDisasterJob(db, env, now);
+}
+async function maybePostRankings(db, env, settings, now) {
+  try {
+    const last = await db.first(sql`SELECT last_success_at FROM job_checkpoints WHERE job_key = 'ranking_post'`);
+    if (last?.last_success_at && now - Number(last.last_success_at) < 20 * 3600) return;
+    const rows = await listRankings(db, settings, { limit: 10 });
+    if (rows.length === 0) return;
+    const medals = ["\u{1F947}", "\u{1F948}", "\u{1F949}"];
+    const lines = [
+      "\u{1F3C6} <b>\u0631\u062A\u0628\u0647\u200C\u0628\u0646\u062F\u06CC \u0642\u062F\u0631\u062A \u06A9\u0634\u0648\u0631\u0647\u0627\u06CC \u062C\u0647\u0627\u0646</b>",
+      "",
+      ...rows.map((r, i) => `${medals[i] ?? `#${i + 1}`} ${r.flag} <b>${r.name}</b> \u2014 \u0627\u0645\u062A\u06CC\u0627\u0632 ${Math.round(r.score).toLocaleString("en-US")}`),
+      "",
+      "\u0642\u062F\u0631\u062A \u0628\u0631\u0627\u0633\u0627\u0633 \u0646\u0638\u0627\u0645\u06CC\u060C \u062A\u062C\u0647\u06CC\u0632\u0627\u062A\u060C \u0627\u0642\u062A\u0635\u0627\u062F\u060C \u0645\u0646\u0627\u0628\u0639 \u0648 \u0632\u06CC\u0631\u0633\u0627\u062E\u062A \u0645\u062D\u0627\u0633\u0628\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F."
+    ];
+    await publishToChannel(db, env, { kind: "news", title: "\u{1F3C6} \u0631\u062A\u0628\u0647\u200C\u0628\u0646\u062F\u06CC \u0642\u062F\u0631\u062A\u200C\u0647\u0627\u06CC \u062C\u0647\u0627\u0646", body: lines.join("\n") });
+    await markJob(db, "ranking_post", { rowsProcessed: rows.length, success: true });
+  } catch (err) {
+    console.error("[ranking_post] \u0627\u0631\u0633\u0627\u0644 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
+  }
+}
+async function rankingJob(db, settings, now, env) {
   const last = await db.first(sql`SELECT last_success_at FROM job_checkpoints WHERE job_key = 'ranking'`);
   if (last?.last_success_at && now - Number(last.last_success_at) < 600) {
     return { processed: 0, detail: "too-soon" };
   }
   const total = await recomputeRankings(db, settings);
+  if (env) await maybePostRankings(db, env, settings, now);
   await db.batch([
     sql`UPDATE nations SET
           allies_count = (SELECT COUNT(*) FROM diplomatic_relations r WHERE r.nation_id = nations.id AND r.status IN ('friend','ally')),
@@ -18278,19 +19420,28 @@ async function triggerJobsManually(env, db, jobs) {
   for (const job of jobs) {
     switch (job) {
       case "wars":
-        await runOne(job, () => warJob(db, settings, now));
+        await runOne(job, () => warJob(db, settings, now, env));
         break;
       case "war_expiry":
         await runOne(job, () => warExpiryJob(db, settings, now));
         break;
       case "ranking":
-        await runOne(job, () => rankingJob(db, settings, now));
+        await runOne(job, () => rankingJob(db, settings, now, env));
         break;
       case "diplomacy_expiry":
         await runOne(job, () => diplomacyExpiryJob(db, now));
         break;
       case "housekeeping":
         await runOne(job, () => housekeepingJob(db, now));
+        break;
+      case "strikes":
+        await runOne(job, () => strikeJob(db, env, now));
+        break;
+      case "build_sweep":
+        await runOne(job, () => buildSweepJob(db, env, now));
+        break;
+      case "disasters":
+        await runOne(job, () => disasterJob(db, env, now));
         break;
       default:
         results.push({ job, processed: 0, ok: false, detail: "unknown job" });
@@ -18306,10 +19457,13 @@ init_warService();
 init_sql();
 init_errors2();
 init_format();
+init_nationService();
 init_queries();
 init_auditService();
-init_queries();
-async function determineCountry(db, actor, input, settings, now = nowSeconds()) {
+init_channelService();
+init_catalogService();
+init_telegram();
+async function determineCountry(db, actor, input, settings, env, now = nowSeconds()) {
   const telegramId = Math.floor(Number(input.telegramId));
   if (!Number.isFinite(telegramId) || telegramId <= 0) throw ApiError.validation("\u0622\u06CC\u062F\u06CC \u0639\u062F\u062F\u06CC \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
   const countryName = String(input.countryName ?? "").trim();
@@ -18320,43 +19474,82 @@ async function determineCountry(db, actor, input, settings, now = nowSeconds()) 
   );
   if (!user) throw ApiError.notFound("\u0628\u0627\u0632\u06CC\u06A9\u0646\u06CC \u0628\u0627 \u0627\u06CC\u0646 \u0622\u06CC\u062F\u06CC \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
   const owned = await loadNationOwnedBy(db, user.id);
-  const dup = await db.first(
-    sql`SELECT id, owner_user_id FROM nations WHERE name = ${countryName} COLLATE NOCASE`
-  );
-  if (dup && (!owned || Number(dup.id) !== Number(owned.id))) {
-    throw ApiError.conflict("\u0627\u06CC\u0646 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0642\u0628\u0644\u0627\u064B \u062B\u0628\u062A \u0634\u062F\u0647 \u0627\u0633\u062A.");
-  }
-  let nationId;
-  let created = false;
   if (owned) {
-    if (owned.name !== countryName) {
-      await db.run(sql`UPDATE nations SET name = ${countryName}, updated_at = ${now} WHERE id = ${owned.id}`);
-      await refreshNationStats(db, { ...owned, name: countryName }, settings).catch(() => void 0);
+    throw ApiError.conflict(`\u0627\u06CC\u0646 \u0628\u0627\u0632\u06CC\u06A9\u0646 \u0642\u0628\u0644\u0627\u064B \u06A9\u0634\u0648\u0631 \xAB${owned.name}\xBB \u0631\u0627 \u062F\u0627\u0631\u062F \u0648 \u0627\u0645\u06A9\u0627\u0646 \u0627\u062E\u062A\u0635\u0627\u0635 \u06A9\u0634\u0648\u0631 \u062F\u0648\u0645 \u0648\u062C\u0648\u062F \u0646\u062F\u0627\u0631\u062F.`);
+  }
+  const match2 = await findCatalogByName(db, countryName);
+  if (match2?.owner_user_id) {
+    throw ApiError.conflict("\u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631/\u06AF\u0631\u0648\u0647\u06A9 \u0642\u0628\u0644\u0627\u064B \u062A\u0648\u0633\u0637 \u0628\u0627\u0632\u06CC\u06A9\u0646 \u062F\u06CC\u06AF\u0631\u06CC \u0627\u0646\u062A\u062E\u0627\u0628 \u06CC\u0627 \u0627\u062E\u062A\u0635\u0627\u0635 \u06CC\u0627\u0641\u062A\u0647 \u0627\u0633\u062A.");
+  }
+  let reservedKey = null;
+  if (match2) {
+    const reserved = await db.run(
+      sql`UPDATE nation_catalog SET owner_user_id = ${user.id}, claimed_at = ${now}
+           WHERE key = ${match2.key} AND owner_user_id IS NULL`
+    );
+    if (Number(reserved.meta?.changes ?? 0) !== 1) {
+      throw ApiError.conflict("\u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631/\u06AF\u0631\u0648\u0647\u06A9 \u0647\u0645\u06CC\u0646 \u0644\u062D\u0638\u0647 \u062A\u0648\u0633\u0637 \u0641\u0631\u062F \u062F\u06CC\u06AF\u0631\u06CC \u0627\u062E\u062A\u0635\u0627\u0635 \u06CC\u0627\u0641\u062A.");
     }
-    nationId = owned.id;
-  } else {
+    reservedKey = match2.key;
+  }
+  const flag = match2?.flag ?? "\u{1F3F3}\uFE0F";
+  const leaderName = (user.first_name ?? "").trim() || "\u0641\u0631\u0645\u0627\u0646\u062F\u0647";
+  let nationId;
+  try {
     const result = await createNation(
       db,
       { userId: user.id, telegramId: Number(user.telegram_user_id) },
-      { name: countryName, leaderName: (user.first_name ?? "").trim() || "\u0641\u0631\u0645\u0627\u0646\u062F\u0647", flag: "\u{1F3F3}\uFE0F" },
+      { name: countryName, leaderName, flag },
       settings
     );
     nationId = result.nationId;
-    created = true;
+    if (reservedKey) {
+      await db.batch([
+        sql`UPDATE nation_catalog SET owner_nation_id = ${nationId} WHERE key = ${reservedKey}`,
+        sql`UPDATE nations SET catalog_key = ${reservedKey}, updated_at = ${now} WHERE id = ${nationId}`
+      ]);
+    }
+  } catch (err) {
+    if (reservedKey) {
+      await db.run(
+        sql`UPDATE nation_catalog SET owner_user_id = NULL, owner_nation_id = NULL, claimed_at = NULL
+             WHERE key = ${reservedKey} AND owner_user_id = ${user.id}`
+      );
+    }
+    throw err;
   }
   await audit(db, {
     actor,
     action: "admin.assign_country",
     targetType: "nation",
     targetId: nationId,
-    before: { telegramId, previousName: owned?.name ?? null },
-    after: { telegramId, name: countryName, created },
+    before: { telegramId, previousName: null },
+    after: { telegramId, name: countryName, catalogKey: reservedKey },
     reason: `\u062A\u0639\u06CC\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u0628\u0627\u0632\u06CC\u06A9\u0646 \u062A\u0648\u0633\u0637 \u0627\u062F\u0645\u06CC\u0646: ${countryName}`
   });
+  const mention = user.username ? `@${user.username}` : (user.first_name ?? "").trim() || String(telegramId);
+  let channelDelivered = false;
+  try {
+    const pub = await publishToChannel(db, env ?? {}, {
+      kind: "news",
+      title: "\u0627\u062E\u062A\u0635\u0627\u0635 \u06A9\u0634\u0648\u0631 \u062C\u062F\u06CC\u062F",
+      body: [
+        `\u06A9\u0634\u0648\u0631 ${flag} <b>${escapeHtml(countryName)}</b> \u0628\u0647 ${escapeHtml(mention)} \u0627\u062E\u062A\u0635\u0627\u0635 \u06CC\u0627\u0641\u062A!`,
+        "",
+        "\u0628\u0631\u0627\u06CC \u0627\u06CC\u0646 \u0641\u0631\u0645\u0627\u0646\u062F\u0647 \u062F\u0631 \u0641\u0635\u0644 \u062C\u062F\u06CC\u062F \u0622\u0631\u0632\u0648\u06CC \u0645\u0648\u0641\u0642\u06CC\u062A \u0648 \u067E\u06CC\u0631\u0648\u0632\u06CC\u200C\u0647\u0627\u06CC \u0628\u0632\u0631\u06AF \u062F\u0627\u0631\u06CC\u0645!"
+      ].join("\n"),
+      nationId
+    });
+    channelDelivered = pub.delivered;
+  } catch (err) {
+    console.error("[admin] \u0627\u0639\u0644\u0627\u0645 \u0627\u062E\u062A\u0635\u0627\u0635 \u06A9\u0634\u0648\u0631 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
+  }
   return {
     nationId,
     nationName: countryName,
-    created,
+    created: true,
+    catalogKey: reservedKey,
+    channelDelivered,
     user: { id: Number(user.id), telegramId, firstName: user.first_name, username: user.username }
   };
 }
@@ -18428,7 +19621,7 @@ adminRoutes.post("/determine-country", write("users"), async (c) => {
     await parseJson(c)
   );
   const settings = await settingsFor(c);
-  const result = await determineCountry(c.get("db"), adminActorOf(c.get("user")), body, settings);
+  const result = await determineCountry(c.get("db"), adminActorOf(c.get("user")), body, settings, c.env);
   return c.json(result);
 });
 adminRoutes.post("/users/:id/status", write("users"), async (c) => {
@@ -18711,7 +19904,7 @@ adminRoutes.get(
 );
 adminRoutes.post("/statements/:id/review", write("statements"), async (c) => {
   const body = parse5(external_exports2.object({ decision: external_exports2.enum(["approve", "reject", "remove"]), note: external_exports2.string().trim().max(200).optional() }), await parseJson(c));
-  return c.json(await adminReviewStatement(c.get("db"), Number(c.req.param("id")), body.decision, body.note ?? null, adminActorOf(c.get("user"))));
+  return c.json(await adminReviewStatement(c.get("db"), Number(c.req.param("id")), body.decision, body.note ?? null, adminActorOf(c.get("user")), c.env));
 });
 adminRoutes.post("/announcements", write("statements"), async (c) => {
   const body = parse5(external_exports2.object({ title: external_exports2.string().trim().min(3).max(120), body: external_exports2.string().trim().min(3).max(1200), targetNationId: external_exports2.coerce.number().int().positive().nullable().optional() }), await parseJson(c));
@@ -18832,6 +20025,61 @@ adminRoutes.post("/backup/restore", write("backup"), async (c) => {
   await audit(db, { actor: adminActorOf(c.get("user")), action: "backup.restore", after: { tables: applied } });
   return c.json({ applied });
 });
+adminRoutes.get("/currency-rates", requireAdmin("economy"), async (c) => {
+  const { listCurrencyRates: listCurrencyRates2 } = await Promise.resolve().then(() => (init_currencyService(), currencyService_exports));
+  return c.json({ rates: await listCurrencyRates2(c.get("db")) });
+});
+adminRoutes.put("/currency-rates/:key", write("economy"), async (c) => {
+  const db = c.get("db");
+  const body = parse5(external_exports2.object({ buyRate: external_exports2.coerce.number().positive(), sellRate: external_exports2.coerce.number().positive() }), await parseJson(c));
+  const { setCurrencyRate: setCurrencyRate2 } = await Promise.resolve().then(() => (init_currencyService(), currencyService_exports));
+  const res = await setCurrencyRate2(db, c.req.param("key"), body.buyRate, body.sellRate, c.get("user").userId);
+  return c.json(res);
+});
+adminRoutes.get("/vip-prices", requireAdmin("shop"), async (c) => {
+  const { listCatalog: listCatalog2 } = await Promise.resolve().then(() => (init_catalogService(), catalogService_exports));
+  const entries = await listCatalog2(c.get("db"), "vip");
+  return c.json({
+    prices: entries.map((e) => ({
+      key: e.key,
+      name_fa: e.name_fa,
+      flag: e.flag,
+      price_toman: e.price_toman ?? 0,
+      claimedBy: e.owner_user_id,
+      claimedAt: e.claimed_at
+    }))
+  });
+});
+adminRoutes.put("/vip-prices/:key", write("shop"), async (c) => {
+  const db = c.get("db");
+  const body = parse5(
+    external_exports2.object({ priceToman: external_exports2.coerce.number().int().min(0).max(1e9) }),
+    await parseJson(c)
+  );
+  const { getCatalogEntry: getCatalogEntry2 } = await Promise.resolve().then(() => (init_catalogService(), catalogService_exports));
+  const entry = await getCatalogEntry2(db, c.req.param("key"));
+  if (!entry || entry.tier !== "vip") throw ApiError.notFound("\u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 VIP \u062F\u0631 \u06A9\u0627\u062A\u0627\u0644\u0648\u06AF \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+  if (entry.owner_user_id) throw ApiError.conflict("\u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 VIP \u0642\u0628\u0644\u0627\u064B \u0627\u062E\u062A\u0635\u0627\u0635 \u06CC\u0627\u0641\u062A\u0647 \u0648 \u0642\u06CC\u0645\u062A\u0634 \u0642\u0641\u0644 \u0627\u0633\u062A.");
+  await db.run(
+    sql`UPDATE nation_catalog SET price_toman = ${body.priceToman} WHERE key = ${entry.key}`
+  );
+  await audit(db, {
+    actor: adminActorOf(c.get("user")),
+    action: "admin.vip_price_set",
+    targetType: "nation_catalog",
+    targetId: 0,
+    before: { key: entry.key, price_toman: entry.price_toman },
+    after: { key: entry.key, price_toman: body.priceToman },
+    reason: `\u062A\u063A\u06CC\u06CC\u0631 \u0642\u06CC\u0645\u062A VIP ${entry.name_fa}`
+  });
+  return c.json({ ok: true, key: entry.key, priceToman: body.priceToman });
+});
+adminRoutes.get("/catalog", requireAdmin("users"), async (c) => {
+  const rows = await c.get("db").all(
+    sql`SELECT key, name_fa, flag, tier, price_toman, owner_user_id FROM nation_catalog ORDER BY CASE tier WHEN 'vip' THEN 0 WHEN 'medium' THEN 1 WHEN 'regular' THEN 2 WHEN 'group' THEN 3 ELSE 4 END, sort_order ASC`
+  );
+  return c.json({ catalog: rows });
+});
 function mountAdmin(app2) {
   app2.route("/api/admin", adminRoutes);
 }
@@ -18842,9 +20090,12 @@ init_sql();
 init_format();
 init_errors2();
 init_authService();
+init_nationService();
 init_queries();
+init_financeService();
 init_warService();
 init_diplomacyService();
+init_newsService();
 init_telegram();
 
 // apps/worker/src/bot/ui.ts
@@ -18853,26 +20104,24 @@ init_telegram();
 var REPLY_MENU = [
   [{ text: "\u{1F6E1}\uFE0F \u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0634\u0648\u0631" }, { text: "\u{1F4B0} \u062F\u0627\u0631\u0627\u06CC\u06CC" }],
   [{ text: "\u{1F6D2} \u062E\u0631\u06CC\u062F \u062A\u062C\u0647\u06CC\u0632\u0627\u062A" }, { text: "\u2694\uFE0F \u062D\u0645\u0644\u0647" }],
-  [{ text: "\u{1F6E1}\uFE0F \u062F\u0641\u0627\u0639" }, { text: "\u{1F381} \u062C\u0648\u0627\u06CC\u0632 \u0631\u0648\u0632\u0627\u0646\u0647" }],
-  [{ text: "\u{1F4DC} \u0628\u06CC\u0627\u0646\u06CC\u0647\u200C\u0647\u0627" }, { text: "\u{1F3D7}\uFE0F \u0633\u0627\u062E\u062A \u0648 \u0633\u0627\u0632" }],
-  [{ text: "\u{1F3E6} \u0628\u0627\u0646\u06A9 \u0645\u0631\u06A9\u0632\u06CC" }, { text: "\u{1F3C6} \u0631\u062A\u0628\u0647\u200C\u0628\u0646\u062F\u06CC \u06A9\u0634\u0648\u0631\u0647\u0627" }]
+  [{ text: "\u{1F4B1} \u0628\u0627\u0632\u0627\u0631 \u0627\u0631\u0632" }, { text: "\u{1F6E1}\uFE0F \u062F\u0641\u0627\u0639" }],
+  [{ text: "\u{1F381} \u062C\u0648\u0627\u06CC\u0632 \u0631\u0648\u0632\u0627\u0646\u0647" }, { text: "\u{1F4DC} \u0628\u06CC\u0627\u0646\u06CC\u0647\u200C\u0647\u0627" }],
+  [{ text: "\u{1F3D7}\uFE0F \u0633\u0627\u062E\u062A \u0648 \u0633\u0627\u0632" }, { text: "\u{1F3E6} \u0628\u0627\u0646\u06A9 \u0645\u0631\u06A9\u0632\u06CC" }],
+  [{ text: "\u{1F3C6} \u0631\u062A\u0628\u0647\u200C\u0628\u0646\u062F\u06CC \u06A9\u0634\u0648\u0631\u0647\u0627" }, { text: "\u{1F310} \u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC" }]
 ];
 var REPLY_TO_LABEL = {
-  "\u{1F6E1}\uFE0F \u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0634\u0648\u0631": "country",
-  "\u{1F4B0} \u062F\u0627\u0631\u0627\u06CC\u06CC": "economy",
   "\u{1F6D2} \u062E\u0631\u06CC\u062F \u062A\u062C\u0647\u06CC\u0632\u0627\u062A": "marketplace",
-  "\u2694\uFE0F \u062D\u0645\u0644\u0647": "war",
   "\u{1F6E1}\uFE0F \u062F\u0641\u0627\u0639": "defense",
-  "\u{1F310} \u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC": "diplomacy",
   "\u{1F4DC} \u0628\u06CC\u0627\u0646\u06CC\u0647\u200C\u0647\u0627": "statements"
 };
 function mainMenu(webAppUrl) {
   const rows = [];
   if (webAppUrl) rows.push([{ text: "\u{1F916} \u0648\u0631\u0648\u062F \u0628\u0647 \u0628\u0627\u0632\u06CC \u06A9\u0633\u0628\u200C\u062F\u0631\u0622\u0645\u062F \u{1F916}", web_app: { url: webAppUrl } }]);
   rows.push(
-    [{ text: "\u{1F4B0} \u062F\u0627\u0631\u0627\u06CC\u06CC", callback_data: "nav:economy" }, { text: "\u{1F6E1}\uFE0F \u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0634\u0648\u0631", callback_data: "nav:country" }],
+    [{ text: "\u{1F4B0} \u062F\u0627\u0631\u0627\u06CC\u06CC", callback_data: "nav:economy" }, { text: "\u{1F3DB}\uFE0F \u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0634\u0648\u0631", callback_data: "nav:country" }],
     [{ text: "\u{1F6D2} \u062E\u0631\u06CC\u062F \u062A\u062C\u0647\u06CC\u0632\u0627\u062A", callback_data: "nav:marketplace" }, { text: "\u2694\uFE0F \u062D\u0645\u0644\u0647", callback_data: "nav:war" }],
-    [{ text: "\u{1F6E1}\uFE0F \u062F\u0641\u0627\u0639", callback_data: "nav:defense" }],
+    [{ text: "\u{1F4B1} \u0628\u0627\u0632\u0627\u0631 \u0627\u0631\u0632", callback_data: "fx:home" }, { text: "\u{1F6E1}\uFE0F \u062F\u0641\u0627\u0639", callback_data: "nav:defense" }],
+    [{ text: "\u{1F310} \u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC", callback_data: "diplo:home" }],
     [{ text: "\u2139\uFE0F \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0628\u06CC\u0634\u062A\u0631 \u0648 \u062A\u0646\u0638\u06CC\u0645\u0627\u062A", callback_data: "h" }, { text: "\u{1F9ED} \u0633\u0627\u06CC\u0631 \u0628\u062E\u0634\u200C\u0647\u0627", callback_data: "m:more" }]
   );
   return rows;
@@ -18903,13 +20152,6 @@ var CATEGORY_KEYPAD = (() => {
 function backButton(label = "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC") {
   return [[{ text: label, callback_data: "m" }]];
 }
-function flagKeyboard() {
-  const buttons = FLAG_CHOICES.map((flag, index) => ({ text: flag, callback_data: `flag:${index}` }));
-  const rows = [];
-  for (let i = 0; i < buttons.length; i += 4) rows.push(buttons.slice(i, i + 4));
-  rows.push([{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "flow:cancel" }]);
-  return rows;
-}
 function yesNoRows(callbackPrefix, yes = "\u2705 \u062A\u0623\u06CC\u06CC\u062F", no = "\u274C \u0644\u063A\u0648") {
   return [[{ text: yes, callback_data: `${callbackPrefix}:yes` }, { text: no, callback_data: `${callbackPrefix}:no` }]];
 }
@@ -18927,14 +20169,1274 @@ function pager(prefix, offset, total, pageSize = 8) {
 function statLine(label, value) {
   return `${escapeHtml(label)}: <b>${escapeHtml(value)}</b>`;
 }
-function formatNumber(n) {
+function formatNumber2(n) {
   return Math.round(n).toLocaleString("en-US");
 }
 function percent(v) {
   return `${Math.round(v * 100)}\u066A`;
 }
 
+// apps/worker/src/bot/catalog.ts
+init_errors2();
+init_telegram();
+init_catalogService();
+var M = (text, data) => ({ text, callback_data: data });
+function pairRows(buttons) {
+  const rows = [];
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  return rows;
+}
+async function sendTierPicker(ctx, chatId, opts = {}) {
+  const text = [
+    "\u{1F6C2} <b>\u0646\u0648\u0639 \u06A9\u0634\u0648\u0631 \u062E\u0648\u062F \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F</b>",
+    "",
+    "\u0644\u0637\u0641\u0627\u064B \u06CC\u06A9\u06CC \u0627\u0632 \u062F\u0633\u062A\u0647\u200C\u0647\u0627\u06CC \u0632\u06CC\u0631 \u0631\u0627 \u0628\u0631\u0627\u06CC \u0634\u0631\u0648\u0639 \u0628\u0627\u0632\u06CC \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:"
+  ].join("\n");
+  const rows = [
+    [M("\u{1F48E} \u06A9\u0634\u0648\u0631\u0647\u0627\u06CC VIP", "tier:vip")],
+    [M("\u{1F31F} \u06A9\u0634\u0648\u0631\u0647\u0627\u06CC \u0645\u062A\u0648\u0633\u0637", "tier:medium")],
+    [M("\u{1F539} \u06A9\u0634\u0648\u0631\u0647\u0627\u06CC \u0645\u0639\u0645\u0648\u0644\u06CC", "tier:regular")],
+    [M("\u{1F3F4} \u06AF\u0631\u0648\u0647\u06A9\u200C\u0647\u0627", "tier:group")]
+  ];
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+}
+var TIER_TITLES = {
+  vip: "\u{1F48E} <b>\u06A9\u0634\u0648\u0631\u0647\u0627\u06CC VIP</b>",
+  medium: "\u{1F31F} <b>\u06A9\u0634\u0648\u0631\u0647\u0627\u06CC \u0645\u062A\u0648\u0633\u0637</b>",
+  regular: "\u{1F539} <b>\u06A9\u0634\u0648\u0631\u0647\u0627\u06CC \u0639\u0627\u062F\u06CC</b>",
+  group: "\u{1F3F4} <b>\u0627\u0646\u062A\u062E\u0627\u0628 \u06AF\u0631\u0648\u0647\u06A9</b>"
+};
+async function sendTierList(ctx, chatId, tier, opts = {}) {
+  const entries = await listCatalog(ctx.db, tier, { onlyAvailable: true });
+  let text;
+  let rows;
+  if (entries.length === 0) {
+    text = [TIER_TITLES[tier], "", "\u062A\u0645\u0627\u0645 \u06A9\u0634\u0648\u0631\u0647\u0627\u06CC \u0627\u06CC\u0646 \u062F\u0633\u062A\u0647 \u0627\u0646\u062A\u062E\u0627\u0628 \u0634\u062F\u0647\u200C\u0627\u0646\u062F"].join("\n");
+    rows = [[M("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", "new")]];
+  } else {
+    text = [
+      TIER_TITLES[tier],
+      "",
+      tier === "group" ? "\u0644\u0637\u0641\u0627\u064B \u06AF\u0631\u0648\u0647\u06A9 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u062E\u0648\u062F \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:" : "\u0644\u0637\u0641\u0627\u064B \u06A9\u0634\u0648\u0631 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u062E\u0648\u062F \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:"
+    ].join("\n");
+    rows = entries.map(
+      (e) => tier === "vip" ? [M(`${e.flag} ${e.name_fa} \u2014 ${formatToman(e.price_toman ?? 0)}`, `vipbuy:${e.key}`)] : [M(`${e.flag} ${e.name_fa}`, `pick:${e.key}`)]
+    );
+    rows.push([M("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", "new")]);
+  }
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+}
+async function sendPickInfo(ctx, chatId, key, opts = {}) {
+  const entry = await getCatalogEntry(ctx.db, key);
+  if (!entry) {
+    await sendTierPicker(ctx, chatId, opts);
+    return;
+  }
+  if (entry.owner_user_id) {
+    const taken = [TIER_TITLES[entry.tier], "", `\xAB${entry.flag} ${escapeHtml(entry.name_fa)}\xBB \u0642\u0628\u0644\u0627\u064B \u062A\u0648\u0633\u0637 \u0628\u0627\u0632\u06CC\u06A9\u0646 \u062F\u06CC\u06AF\u0631\u06CC \u0627\u0646\u062A\u062E\u0627\u0628 \u0634\u062F\u0647 \u0627\u0633\u062A.`, "", "\u0644\u0637\u0641\u0627\u064B \u06AF\u0632\u06CC\u0646\u0647\u0654 \u062F\u06CC\u06AF\u0631\u06CC \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:"].join("\n");
+    if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, taken, [[M("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", `tier:${entry.tier}`)]]);
+    else await ctx.tg.sendMessage(chatId, taken, { inline: [[M("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", `tier:${entry.tier}`)]] });
+    return;
+  }
+  let text;
+  if (entry.tier === "group") {
+    const info = GROUP_INFO[entry.key];
+    text = [
+      `\u{1F3F4} <b>${escapeHtml(info?.title ?? `\u06AF\u0631\u0648\u0647\u06A9 ${entry.name_fa}`)}</b>`,
+      "",
+      ...info?.lines ?? ["\u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0627\u06CC\u0646 \u06AF\u0631\u0648\u0647\u06A9 \u062B\u0628\u062A \u0646\u0634\u062F\u0647 \u0627\u0633\u062A."],
+      "",
+      "\u0646\u0648\u0639: \u06AF\u0631\u0648\u0647\u06A9 \u2014 \u0633\u06CC\u0633\u062A\u0645 \u0645\u0633\u062A\u0642\u0644\u061B \u0628\u0627 \u06A9\u0634\u0648\u0631\u0647\u0627\u06CC \u0639\u0627\u062F\u06CC \u0627\u0634\u062A\u0628\u0627\u0647 \u06AF\u0631\u0641\u062A\u0647 \u0646\u0645\u06CC\u200C\u0634\u0648\u062F.",
+      "",
+      "\u0622\u06CC\u0627 \u0627\u0632 \u0627\u0646\u062A\u062E\u0627\u0628 \u0627\u06CC\u0646 \u06AF\u0631\u0648\u0647\u06A9 \u0645\u0637\u0645\u0626\u0646 \u0647\u0633\u062A\u06CC\u062F\u061F \u067E\u0633 \u0627\u0632 \u062B\u0628\u062A \u0646\u0647\u0627\u06CC\u06CC\u060C \u06AF\u0631\u0648\u0647\u06A9 \u0627\u0632 \u0641\u0647\u0631\u0633\u062A \u0627\u0646\u062A\u062E\u0627\u0628 \u062D\u0630\u0641 \u0645\u06CC\u200C\u0634\u0648\u062F \u0648 \u0627\u0645\u06A9\u0627\u0646 \u0627\u0646\u062A\u062E\u0627\u0628 \u0645\u062C\u062F\u062F \u0646\u062F\u0627\u0631\u06CC\u062F."
+    ].join("\n");
+  } else {
+    text = [
+      `${entry.flag} <b>${escapeHtml(entry.name_fa)}</b>`,
+      "",
+      `\u0646\u0648\u0639: ${TIER_LABEL_FA[entry.tier]}`,
+      "",
+      "\u0622\u06CC\u0627 \u0627\u0632 \u0627\u0646\u062A\u062E\u0627\u0628 \u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u0645\u0637\u0645\u0626\u0646 \u0647\u0633\u062A\u06CC\u062F\u061F \u067E\u0633 \u0627\u0632 \u062B\u0628\u062A \u0646\u0647\u0627\u06CC\u06CC\u060C \u06A9\u0634\u0648\u0631 \u0627\u0632 \u0641\u0647\u0631\u0633\u062A \u0627\u0646\u062A\u062E\u0627\u0628 \u062D\u0630\u0641 \u0645\u06CC\u200C\u0634\u0648\u062F \u0648 \u0627\u0645\u06A9\u0627\u0646 \u0627\u0646\u062A\u062E\u0627\u0628 \u0645\u062C\u062F\u062F \u0646\u062F\u0627\u0631\u06CC\u062F."
+    ].join("\n");
+  }
+  const rows = [
+    [M("\u2705 \u062A\u0623\u06CC\u06CC\u062F \u0648 \u062B\u0628\u062A \u0646\u0647\u0627\u06CC\u06CC", `claim:${entry.key}`)],
+    [M("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", `tier:${entry.tier}`)]
+  ];
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+}
+async function sendVipPurchase(ctx, chatId, key, opts = {}) {
+  const entry = await getCatalogEntry(ctx.db, key);
+  if (!entry || entry.tier !== "vip") {
+    await sendTierPicker(ctx, chatId, opts);
+    return;
+  }
+  const text = [
+    `\u{1F451} <b>\u062E\u0631\u06CC\u062F \u06A9\u0634\u0648\u0631 ${escapeHtml(entry.name_fa)}</b>`,
+    "",
+    `\u{1F4B0} \u0642\u06CC\u0645\u062A \u06A9\u0634\u0648\u0631: ${formatToman(entry.price_toman ?? 0)}`,
+    "",
+    `\u0628\u0631\u0627\u06CC \u062E\u0631\u06CC\u062F \u0648 \u062B\u0628\u062A \u06A9\u0634\u0648\u0631 ${escapeHtml(entry.name_fa)}\u060C \u0644\u0637\u0641\u0627\u064B \u0628\u0647 \u0622\u06CC\u062F\u06CC \u0632\u06CC\u0631 \u067E\u06CC\u0627\u0645 \u062F\u0647\u06CC\u062F:`,
+    "",
+    `<b>${VIP_CONTACT}</b>`,
+    "",
+    "\u067E\u0633 \u0627\u0632 \u0647\u0645\u0627\u0647\u0646\u06AF\u06CC \u0648 \u062A\u0623\u06CC\u06CC\u062F \u062E\u0631\u06CC\u062F\u060C \u06A9\u0634\u0648\u0631 \u0628\u0631\u0627\u06CC \u0634\u0645\u0627 \u062B\u0628\u062A \u062E\u0648\u0627\u0647\u062F \u0634\u062F."
+  ].join("\n");
+  const rows = [[M("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", "tier:vip")]];
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+}
+var CLAIM_SUCCESS_TEXT = [
+  "\u{1F389} <b>\u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u062B\u0628\u062A \u0634\u062F!</b>",
+  "",
+  "\u0627\u0646\u062A\u062E\u0627\u0628 \u0634\u0645\u0627 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u062F\u0631 \u0628\u0627\u0632\u06CC \u062B\u0628\u062A \u06AF\u0631\u062F\u06CC\u062F.",
+  "",
+  "\u2705 \u0627\u0632 \u0627\u06CC\u0646 \u0644\u062D\u0638\u0647 \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u0628\u0627\u0632\u06CC \u0631\u0627 \u0622\u063A\u0627\u0632 \u06A9\u0646\u06CC\u062F."
+].join("\n");
+async function claimAndReply(ctx, chatId, identity, key, opts = {}) {
+  try {
+    await claimCatalogEntry(ctx.db, { userId: identity.userId, telegramId: identity.telegramId, firstName: identity.firstName }, key, ctx.settings);
+  } catch (err) {
+    const message = err instanceof ApiError ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062B\u0628\u062A \u06A9\u0634\u0648\u0631. \u062F\u0648\u0628\u0627\u0631\u0647 \u062A\u0644\u0627\u0634 \u06A9\u0646\u06CC\u062F.";
+    const text = [`\u26A0\uFE0F ${escapeHtml(message)}`].join("\n");
+    const rows = [[M("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", "new")]];
+    if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+    else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+    return;
+  }
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, CLAIM_SUCCESS_TEXT, mainMenu(ctx.webAppUrl));
+  else await ctx.tg.sendMessage(chatId, CLAIM_SUCCESS_TEXT, { inline: mainMenu(ctx.webAppUrl) });
+  await ctx.tg.sendMessage(chatId, "\u2328\uFE0F \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC \u06A9\u0634\u0648\u0631 (\u06F9 \u0628\u062E\u0634) \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u0635\u0641\u062D\u0647\u200C\u06A9\u0644\u06CC\u062F \u067E\u0627\u06CC\u06CC\u0646 \u062A\u0644\u06AF\u0631\u0627\u0645 \u0646\u0635\u0628 \u0634\u062F. \xAB\u{1F504} \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC\xBB \u0647\u0645\u06CC\u0634\u0647 \u0622\u0646 \u0631\u0627 \u0628\u0627\u0632\u0645\u06CC\u200C\u06AF\u0631\u062F\u0627\u0646\u062F.", { reply: REPLY_MENU });
+}
+var GRID_COPY = {
+  attack: {
+    title: "\u{1F3AF} <b>\u0627\u0646\u062A\u062E\u0627\u0628 \u0647\u062F\u0641 \u062D\u0645\u0644\u0647</b>",
+    body: "\u0644\u0637\u0641\u0627\u064B \u0647\u062F\u0641 \u062D\u0645\u0644\u0647 \u062E\u0648\u062F \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:",
+    callbackFor: (n) => `war:ask:${n.nationId}`,
+    backTo: "m"
+  },
+  peace: {
+    title: "\u{1F54A}\uFE0F <b>\u0627\u0639\u0644\u0627\u0645 \u0635\u0644\u062D</b>",
+    body: "\u0644\u0637\u0641\u0627\u064B \u06A9\u0634\u0648\u0631 \u06CC\u0627 \u06AF\u0631\u0648\u0647\u06A9 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0628\u0631\u0627\u06CC \u0627\u0639\u0644\u0627\u0645 \u0635\u0644\u062D \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:",
+    callbackFor: (n) => `peace:do:${n.nationId}`,
+    backTo: "diplo:home"
+  },
+  war: {
+    title: "\u2694\uFE0F <b>\u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF</b>",
+    body: "\u0644\u0637\u0641\u0627\u064B \u06A9\u0634\u0648\u0631 \u06CC\u0627 \u06AF\u0631\u0648\u0647\u06A9 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:",
+    callbackFor: (n) => `wdecl:ask:${n.nationId}`,
+    backTo: "diplo:home"
+  }
+};
+async function sendTargetGrid(ctx, kind, chatId, ownerNationId, opts = {}) {
+  const copy = GRID_COPY[kind];
+  const entries = await listClaimTargets(ctx.db, ownerNationId);
+  const buttons = entries.map((e) => M(`${e.flag} ${e.name}`, copy.callbackFor(e)));
+  const rows = [...pairRows(buttons), [M("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", copy.backTo)]];
+  const lines = [copy.title, "", copy.body];
+  if (entries.length === 0) lines.push("", "\u0647\u0646\u0648\u0632 \u06A9\u0634\u0648\u0631/\u06AF\u0631\u0648\u0647\u06A9 \u062F\u06CC\u06AF\u0631\u06CC \u062F\u0631 \u0628\u0627\u0632\u06CC \u0646\u06CC\u0633\u062A.");
+  const text = lines.join("\n");
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+}
+
+// apps/worker/src/bot/manage.ts
+init_sql();
+init_queries();
+init_telegram();
+
+// apps/worker/src/services/reportService.ts
+init_queries();
+init_nationService();
+init_format();
+var clamp4 = (v, min, max) => Math.min(max, Math.max(min, v));
+async function nationalStatus(db, nation, settings) {
+  const [ext, pop, view] = await Promise.all([ensureNationExt(db, nation.id), populationState(db, nation), buildNationView(db, nation, settings)]);
+  const total = pop.total;
+  const childrenShare = clamp4(0.24 - pop.hospitalLevel * 4e-3, 0.15, 0.3);
+  const youthShare = clamp4(0.27 - pop.schoolLevel * 2e-3, 0.2, 0.32);
+  const eldersShare = clamp4(0.09 + pop.hospitalLevel * 4e-3, 0.06, 0.16);
+  const children = Math.round(total * childrenShare);
+  const youth = Math.round(total * youthShare);
+  const elders = Math.round(total * eldersShare);
+  const adults = Math.max(0, total - children - youth - elders);
+  const hospital = Math.max(1, ext?.hospital_level ?? pop.hospitalLevel);
+  const education = Math.max(1, ext?.education_level ?? pop.schoolLevel);
+  const housing = Math.max(1, ext?.housing_level ?? pop.housingLevel);
+  const police = Number(ext?.police ?? 0);
+  const border = Number(ext?.border_level ?? 1);
+  const health = clamp4(Math.round(40 + hospital * 6), 5, 99);
+  const educationScore = clamp4(Math.round(35 + education * 6.5), 5, 99);
+  const welfare = clamp4(Math.round(38 + housing * 6), 5, 99);
+  const employment = Math.round(pop.employmentRate * 100);
+  const unemployment = 100 - employment;
+  const security = clamp4(Math.round(35 + police * 0.9 + border * 4.5), 5, 99);
+  const stability = clamp4(Math.round(Number(ext?.stability ?? 85)), 5, 99);
+  const satisfaction = clamp4(Math.round(Number(ext?.satisfaction ?? 85)), 5, 99);
+  const readiness = clamp4(Math.round(40 + (ext?.equipment_health ?? 85) * 0.45), 5, 99);
+  const defense = clamp4(Math.round(30 + view.military.defensePower / 10), 5, 99);
+  const power = clamp4(Math.round(Math.log10(Math.max(1, view.military.attackPower) + view.military.defensePower + 1) * 14), 5, 99);
+  const socialAvg = (satisfaction + health + educationScore + welfare + employment) / 5;
+  const overall = socialAvg * 0.5 + stability * 0.3 + security * 0.2;
+  const status = overall >= 60 ? "stable" : overall >= 35 ? "warning" : "crisis";
+  return {
+    treasury: nation.treasury,
+    totalScore: view.nation.totalScore,
+    worldRank: view.nation.worldRank,
+    population: { total, children, youth, adults, elders },
+    social: { satisfaction, health, education: educationScore, welfare, employment, unemployment },
+    political: { government: nation.government ?? "\u062C\u0645\u0647\u0648\u0631\u06CC", religion: nation.religion ?? "\u0627\u0633\u0644\u0627\u0645", security, stability },
+    military: { power, readiness, defense },
+    status
+  };
+}
+var STATUS_LABEL = {
+  stable: "\u067E\u0627\u06CC\u062F\u0627\u0631",
+  warning: "\u0647\u0634\u062F\u0627\u0631",
+  crisis: "\u0628\u062D\u0631\u0627\u0646\u06CC"
+};
+function formatNationalReport(nation, s) {
+  const statusFa = STATUS_LABEL[s.status];
+  const fmt3 = (n) => formatNumber(n);
+  return [
+    `\u{1F4B0} <b>\u062F\u0627\u0631\u0627\u06CC\u06CC \u0648 \u0648\u0636\u0639\u06CC\u062A \u0645\u0644\u06CC \u06A9\u0634\u0648\u0631</b>`,
+    ``,
+    `${nation.flag} <b>\u06AF\u0632\u0627\u0631\u0634 \u0648\u0636\u0639\u06CC\u062A \u06A9\u0634\u0648\u0631 ${escape(nation.name)}</b>`,
+    ``,
+    `\u0648\u0636\u0639\u06CC\u062A \u06A9\u0634\u0648\u0631: <b>${statusFa}</b>`,
+    ``,
+    `\u{1F4B5} \u062F\u0627\u0631\u0627\u06CC\u06CC \u0645\u0627\u0644\u06CC`,
+    `\u067E\u0648\u0644 \u0646\u0642\u062F: <b>${fmt3(s.treasury)} $</b>`,
+    `\u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647: <b>${fmt3(s.treasury)} $</b>`,
+    `\u0631\u062A\u0628\u0647 \u062C\u0647\u0627\u0646\u06CC: <b>#${s.worldRank}</b> | \u0627\u0645\u062A\u06CC\u0627\u0632 \u06A9\u0644: <b>${fmt3(s.totalScore)}</b>`,
+    ``,
+    `\u{1F465} \u062C\u0645\u0639\u06CC\u062A \u0648 \u0645\u0631\u062F\u0645`,
+    `\u062C\u0645\u0639\u06CC\u062A \u06A9\u0644: <b>${fmt3(s.population.total)} \u0646\u0641\u0631</b>`,
+    `\u{1F476} \u06A9\u0648\u062F\u06A9\u0627\u0646: ${fmt3(s.population.children)} \u0646\u0641\u0631`,
+    `\u{1F9D1} \u062C\u0648\u0627\u0646\u0627\u0646: ${fmt3(s.population.youth)} \u0646\u0641\u0631`,
+    `\u{1F468}\u200D\u{1F4BC} \u0628\u0632\u0631\u06AF\u0633\u0627\u0644\u0627\u0646: ${fmt3(s.population.adults)} \u0646\u0641\u0631`,
+    `\u{1F474} \u0633\u0627\u0644\u0645\u0646\u062F\u0627\u0646: ${fmt3(s.population.elders)} \u0646\u0641\u0631`,
+    ``,
+    `\u2764\uFE0F \u0648\u0636\u0639\u06CC\u062A \u0627\u062C\u062A\u0645\u0627\u0639\u06CC`,
+    `\u0631\u0636\u0627\u06CC\u062A \u0645\u0631\u062F\u0645: ${s.social.satisfaction}\u066A`,
+    `\u{1F3E5} \u0648\u0636\u0639\u06CC\u062A \u0628\u0647\u062F\u0627\u0634\u062A: ${s.social.health}\u066A`,
+    `\u{1F393} \u0633\u0637\u062D \u0622\u0645\u0648\u0632\u0634: ${s.social.education}\u066A`,
+    `\u{1F3E0} \u0648\u0636\u0639\u06CC\u062A \u0631\u0641\u0627\u0647: ${s.social.welfare}\u066A`,
+    `\u{1F4BC} \u0646\u0631\u062E \u0627\u0634\u062A\u063A\u0627\u0644: ${s.social.employment}\u066A`,
+    `\u{1F4C9} \u0646\u0631\u062E \u0628\u06CC\u06A9\u0627\u0631\u06CC: ${s.social.unemployment}\u066A`,
+    ``,
+    `\u{1F3DB}\uFE0F \u0648\u0636\u0639\u06CC\u062A \u0633\u06CC\u0627\u0633\u06CC`,
+    `\u0646\u0648\u0639 \u062D\u06A9\u0648\u0645\u062A: ${escape(s.political.government)}`,
+    `\u062F\u06CC\u0646 \u0631\u0633\u0645\u06CC: ${escape(s.political.religion)}`,
+    `\u{1F6E1}\uFE0F \u0627\u0645\u0646\u06CC\u062A \u062F\u0627\u062E\u0644\u06CC: ${s.political.security}\u066A`,
+    `\u2696\uFE0F \u062B\u0628\u0627\u062A \u0633\u06CC\u0627\u0633\u06CC: ${s.political.stability}\u066A`,
+    ``,
+    `\u{1FA96} \u0642\u062F\u0631\u062A \u0646\u0638\u0627\u0645\u06CC`,
+    `\u0642\u062F\u0631\u062A \u0646\u0638\u0627\u0645\u06CC: ${s.military.power}\u066A`,
+    `\u0622\u0645\u0627\u062F\u06AF\u06CC \u0627\u0631\u062A\u0634: ${s.military.readiness}\u066A`,
+    `\u062A\u0648\u0627\u0646 \u062F\u0641\u0627\u0639\u06CC: ${s.military.defense}\u066A`
+  ].join("\n");
+}
+function escape(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// apps/worker/src/bot/manage.ts
+var M2 = (label, data) => ({ text: label, callback_data: data });
+var MGR_BACK_ROW = [
+  [M2("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0634\u0648\u0631", "mgr:home")],
+  [M2("\u{1F3E0} \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC", "m")]
+];
+function manageMenuRows() {
+  return [
+    [M2("\u{1F4B0} \u0627\u0642\u062A\u0635\u0627\u062F \u06A9\u0634\u0648\u0631", "mgr:economy"), M2("\u{1F6E2}\uFE0F \u0645\u0646\u0627\u0628\u0639 \u06A9\u0634\u0648\u0631", "mgr:resources")],
+    [M2("\u{1F3ED} \u0635\u0646\u0627\u06CC\u0639 \u0648 \u062A\u0648\u0644\u06CC\u062F", "mgr:industries"), M2("\u{1F3D7}\uFE0F \u0633\u0627\u062E\u062A\u200C\u0648\u0633\u0627\u0632", "mgr:build")],
+    [M2("\u{1FA96} \u0645\u062F\u06CC\u0631\u06CC\u062A \u0627\u0631\u062A\u0634", "mgr:army"), M2("\u{1F4E6} \u0627\u0646\u0628\u0627\u0631 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A", "mgr:arsenal")],
+    [M2("\u{1F465} \u0645\u062F\u06CC\u0631\u06CC\u062A \u062C\u0645\u0639\u06CC\u062A", "mgr:population"), M2("\u{1F6E1}\uFE0F \u0627\u0645\u0646\u06CC\u062A \u06A9\u0634\u0648\u0631", "mgr:security")],
+    [M2("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC", "m")]
+  ];
+}
+async function sendManageMenu(ctx, chatId, opts = {}) {
+  const text = ["\u{1F6E1}\uFE0F <b>\u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0634\u0648\u0631</b>", "", "\u0647\u0631 \u0628\u062E\u0634 \u0645\u0633\u062A\u0642\u06CC\u0645\u0627\u064B \u062F\u0631 \u0647\u0645\u06CC\u0646 \u0686\u062A \u0628\u0627\u0632 \u0645\u06CC\u200C\u0634\u0648\u062F\u061B \u0647\u0645\u0647\u0654 \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0627\u0632 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633 \u0628\u0627\u0632\u06CC \u0645\u06CC\u200C\u0622\u06CC\u0646\u062F."].join("\n");
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, manageMenuRows());
+  else await ctx.tg.sendMessage(chatId, text, { inline: manageMenuRows() });
+}
+function assetsCardRows() {
+  return [
+    [M2("\u{1F465} \u062C\u0645\u0639\u06CC\u062A \u06A9\u0634\u0648\u0631", "mgr:population"), M2("\u2764\uFE0F \u0631\u0636\u0627\u06CC\u062A \u0645\u0631\u062F\u0645", "mgr:social")],
+    [M2("\u{1F3E5} \u0628\u0647\u062F\u0627\u0634\u062A \u0648 \u062F\u0631\u0645\u0627\u0646", "mgr:social"), M2("\u{1F393} \u0622\u0645\u0648\u0632\u0634 \u0648 \u067E\u0631\u0648\u0631\u0634", "mgr:social")],
+    [M2("\u{1F4BC} \u0627\u0634\u062A\u063A\u0627\u0644 \u0648 \u0628\u06CC\u06A9\u0627\u0631\u06CC", "mgr:social"), M2("\u{1F6E1}\uFE0F \u0627\u0645\u0646\u06CC\u062A \u062F\u0627\u062E\u0644\u06CC", "mgr:security")],
+    [M2("\u{1FA96} \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0646\u0638\u0627\u0645\u06CC", "mgr:arsenal"), M2("\u{1F3ED} \u0635\u0646\u0627\u06CC\u0639 \u0648 \u0632\u06CC\u0631\u0633\u0627\u062E\u062A\u200C\u0647\u0627", "mgr:industries")],
+    [M2("\u{1F6E2}\uFE0F \u0645\u0646\u0627\u0628\u0639 \u0648 \u0630\u062E\u0627\u06CC\u0631", "mgr:resources"), M2("\u{1F4DC} \u062A\u0627\u0631\u06CC\u062E\u0686\u0647 \u062A\u063A\u06CC\u06CC\u0631\u0627\u062A \u06A9\u0634\u0648\u0631", "mgr:history")],
+    [M2("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", "m")]
+  ];
+}
+async function sendAssetsCardFor(ctx, chatId, userId, opts = {}) {
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  if (!nation) {
+    await ctx.tg.sendMessage(chatId, "\u0634\u0645\u0627 \u0647\u0646\u0648\u0632 \u06A9\u0634\u0648\u0631\u06CC \u0646\u0633\u0627\u062E\u062A\u0647\u200C\u0627\u06CC\u062F.", { inline: [[M2("\u{1F3F3}\uFE0F \u0633\u0627\u062E\u062A \u06A9\u0634\u0648\u0631", "new")]] });
+    return;
+  }
+  const status = await nationalStatus(ctx.db, nation, ctx.settings);
+  const text = formatNationalReport(nation, status);
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, assetsCardRows());
+  else await ctx.tg.sendMessage(chatId, text, { inline: assetsCardRows() });
+}
+function socialCard(nation, status) {
+  const s = status.social;
+  return [
+    `\u2764\uFE0F <b>\u0648\u0636\u0639\u06CC\u062A \u0627\u062C\u062A\u0645\u0627\u0639\u06CC ${nation.flag} ${escapeHtml(nation.name)}</b>`,
+    "",
+    statLine("\u0631\u0636\u0627\u06CC\u062A \u0645\u0631\u062F\u0645", `${s.satisfaction}\u066A`),
+    statLine("\u{1F3E5} \u0648\u0636\u0639\u06CC\u062A \u0628\u0647\u062F\u0627\u0634\u062A", `${s.health}\u066A`),
+    statLine("\u{1F393} \u0633\u0637\u062D \u0622\u0645\u0648\u0632\u0634", `${s.education}\u066A`),
+    statLine("\u{1F3E0} \u0648\u0636\u0639\u06CC\u062A \u0631\u0641\u0627\u0647", `${s.welfare}\u066A`),
+    statLine("\u{1F4BC} \u0646\u0631\u062E \u0627\u0634\u062A\u063A\u0627\u0644", `${s.employment}\u066A`),
+    statLine("\u{1F4C9} \u0646\u0631\u062E \u0628\u06CC\u06A9\u0627\u0631\u06CC", `${s.unemployment}\u066A`),
+    "",
+    "\u0627\u0641\u0632\u0627\u06CC\u0634 \u062F\u0631\u0622\u0645\u062F \u0645\u0631\u062F\u0645\u060C \u0627\u0646\u0631\u0698\u06CC \u0648 \u0633\u0644\u0627\u0645\u062A \u0645\u0631\u062F\u0645\u060C \u0622\u0645\u0648\u0632\u0634 \u0648 \u062B\u0628\u0627\u062A \u0633\u06CC\u0627\u0633\u06CC \u0631\u0636\u0627\u06CC\u062A \u0631\u0627 \u0628\u0627\u0644\u0627 \u0645\u06CC\u200C\u0628\u0631\u0646\u062F\u061B",
+    "\u062C\u0646\u06AF \u0637\u0648\u0644\u0627\u0646\u06CC\u060C \u0634\u06A9\u0633\u062A\u060C \u0628\u0644\u0627\u06CC\u0627\u06CC \u0637\u0628\u06CC\u0639\u06CC \u0648 \u0628\u06CC\u06A9\u0627\u0631\u06CC \u0631\u0636\u0627\u06CC\u062A \u0631\u0627 \u06A9\u0645 \u0645\u06CC\u200C\u06A9\u0646\u0646\u062F."
+  ].join("\n");
+}
+async function historyCard(ctx, nation) {
+  const tx = await ctx.db.all(
+    sql`SELECT type, amount, created_at FROM transactions WHERE nation_id = ${nation.id} ORDER BY id DESC LIMIT 6`
+  );
+  const label = (t) => ({ purchase: "\u{1F6D2} \u062E\u0631\u06CC\u062F", revenue: "\u{1F4B5} \u062F\u0631\u0622\u0645\u062F", starter_grant: "\u{1F381} \u0628\u0633\u062A\u0647 \u0627\u0648\u0644\u06CC\u0647", war_cost: "\u2694\uFE0F \u0647\u0632\u06CC\u0646\u0647 \u062C\u0646\u06AF", war_indemnity: "\u{1F91D} \u063A\u0631\u0627\u0645\u062A", maintenance: "\u{1F527} \u0646\u06AF\u0647\u062F\u0627\u0631\u06CC", tax: "\u{1F9FE} \u0645\u0627\u0644\u06CC\u0627\u062A", loan_disbursement: "\u{1F3E6} \u0648\u0627\u0645", loan_repayment: "\u{1F3E6} \u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A \u0648\u0627\u0645", resource_sale: "\u{1F6E2} \u0641\u0631\u0648\u0634 \u0645\u0646\u0628\u0639", admin_credit: "\u{1F381} \u062C\u0627\u06CC\u0632\u0647", admin_debit: "\u{1F4B8} \u06A9\u0633\u0631 \u0645\u062F\u06CC\u0631", prize: "\u{1F381} \u062C\u0627\u06CC\u0632\u0647 \u0631\u0648\u0632\u0627\u0646\u0647" })[t] ?? t;
+  return [
+    `\u{1F4DC} <b>\u062A\u0627\u0631\u06CC\u062E\u0686\u0647 \u062A\u063A\u06CC\u06CC\u0631\u0627\u062A \u06A9\u0634\u0648\u0631</b>`,
+    "",
+    ...tx.length === 0 ? ["\u0647\u0646\u0648\u0632 \u062A\u0631\u0627\u06A9\u0646\u0634\u06CC \u062B\u0628\u062A \u0646\u0634\u062F\u0647 \u0627\u0633\u062A."] : tx.map((t) => `\u2022 ${label(t.type)} \u2014 ${Number(t.amount) > 0 ? "+" : ""}${formatNumber2(Number(t.amount))} \u0633\u06A9\u0647`)
+  ].join("\n");
+}
+async function renderManageSection(ctx, chatId, messageId, userId, section) {
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  if (!nation) {
+    await ctx.tg.sendMessage(chatId, "\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.", { inline: [[M2("\u{1F3F3}\uFE0F \u0633\u0627\u062E\u062A \u06A9\u0634\u0648\u0631", "new")]] });
+    return "no_nation";
+  }
+  let text;
+  let inline = MGR_BACK_ROW;
+  switch (section) {
+    case "economy": {
+      const { buildNationView: buildNationView2 } = await Promise.resolve().then(() => (init_nationService(), nationService_exports));
+      const view = await buildNationView2(ctx.db, nation, ctx.settings);
+      text = [
+        "\u{1F4B0} <b>\u0627\u0642\u062A\u0635\u0627\u062F \u06A9\u0634\u0648\u0631</b>",
+        "",
+        statLine("\u062E\u0632\u0627\u0646\u0647", `${formatNumber2(nation.treasury)} \u0633\u06A9\u0647`),
+        statLine("\u062F\u0631\u0622\u0645\u062F \u06A9\u0627\u0631\u062E\u0627\u0646\u0647\u200C\u0647\u0627", `${formatNumber2(view.economy.factoryIncome)} \u0633\u06A9\u0647`),
+        statLine("\u062F\u0631\u0622\u0645\u062F \u0645\u0639\u0627\u062F\u0646", `${formatNumber2(view.economy.mineIncome)} \u0633\u06A9\u0647`),
+        statLine("\u062F\u0631\u0622\u0645\u062F \u0646\u0627\u062E\u0627\u0644\u0635", `${formatNumber2(view.economy.grossIncome)} \u0633\u06A9\u0647`),
+        statLine("\u0645\u0627\u0644\u06CC\u0627\u062A", `${formatNumber2(view.economy.taxCost)} \u0633\u06A9\u0647`),
+        statLine("\u0647\u0632\u06CC\u0646\u0647 \u0646\u06AF\u0647\u062F\u0627\u0631\u06CC", `${formatNumber2(view.economy.maintenanceCost)} \u0633\u06A9\u0647`),
+        statLine("\u062F\u0631\u0622\u0645\u062F \u062E\u0627\u0644\u0635 \u0647\u0631 \u062F\u0648\u0631\u0647", `${formatNumber2(view.economy.netIncome)} \u0633\u06A9\u0647`),
+        statLine("\u062F\u0631\u0622\u0645\u062F \u0622\u0645\u0627\u062F\u0647 \u062F\u0631\u06CC\u0627\u0641\u062A", `${formatNumber2(view.economy.pendingIncome ?? 0)} \u0633\u06A9\u0647`)
+      ].join("\n");
+      break;
+    }
+    case "resources": {
+      const state = await resourceState(ctx.db, nation);
+      const rows = state.resources.filter((r) => r.reserves > 0 || r.stock > 0).slice(0, 12).map((r) => `${r.emoji} ${r.nameFa}: \u0645\u0648\u062C\u0648\u062F\u06CC <b>${formatNumber2(Math.round(r.stock))}</b> ${r.unitFa} (\u0630\u062E\u06CC\u0631\u0647: ${formatNumber2(Math.round(r.reserves))})`);
+      text = ["\u{1F6E2}\uFE0F <b>\u0645\u0646\u0627\u0628\u0639 \u06A9\u0634\u0648\u0631</b>", "", ...rows.length ? rows : ["\u0647\u0646\u0648\u0632 \u0645\u0646\u0628\u0639\u06CC \u0628\u0631\u0627\u06CC \u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u062B\u0628\u062A \u0646\u0634\u062F\u0647 \u0627\u0633\u062A."]].join("\n");
+      break;
+    }
+    case "industries": {
+      const state = await industryState(ctx.db, nation);
+      text = [
+        "\u{1F3ED} <b>\u0635\u0646\u0627\u06CC\u0639 \u0648 \u062A\u0648\u0644\u06CC\u062F</b>",
+        "",
+        statLine("\u062A\u0639\u062F\u0627\u062F \u06A9\u0627\u0631\u062E\u0627\u0646\u0647\u200C\u0647\u0627", formatNumber2(state.factoryCount)),
+        statLine("\u0638\u0631\u0641\u06CC\u062A \u062A\u0648\u0644\u06CC\u062F", `${formatNumber2(state.productionCapacity)} \u0648\u0627\u062D\u062F`),
+        statLine("\u062D\u062F\u0627\u06A9\u062B\u0631 \u0633\u0637\u062D \u06A9\u0627\u0631\u062E\u0627\u0646\u0647", String(state.maxFactoryLevel)),
+        statLine("\u0633\u0641\u0627\u0631\u0634\u200C\u0647\u0627\u06CC \u062F\u0631 \u062D\u0627\u0644 \u062A\u0648\u0644\u06CC\u062F", String(state.inProgress.length)),
+        statLine("\u0622\u0645\u0627\u062F\u0647\u0654 \u062A\u062D\u0648\u06CC\u0644", String(state.readyToClaim.length)),
+        "",
+        ...state.factories.slice(0, 6).map((f) => `\u2022 ${f.nameFa} \xD7${f.quantity} (\u0633\u0637\u062D ${f.level}) \u2014 \u062F\u0631\u0622\u0645\u062F/\u062F\u0648\u0631\u0647 ${formatNumber2(f.incomePerCycle)}`)
+      ].join("\n");
+      break;
+    }
+    case "army": {
+      const a = await armyState(ctx.db, nation);
+      const sections = a.sections.map((s) => `${s.emoji} ${s.labelFa}: <b>${formatNumber2(s.units)}</b> (${s.sharePercent ?? 0}\u066A \u0642\u062F\u0631\u062A)`);
+      text = [
+        "\u{1FA96} <b>\u0645\u062F\u06CC\u0631\u06CC\u062A \u0627\u0631\u062A\u0634</b>",
+        "",
+        statLine("\u0646\u06CC\u0631\u0648\u06CC \u0627\u0646\u0633\u0627\u0646\u06CC", formatNumber2(a.troops)),
+        statLine("\u0622\u0645\u0627\u062F\u06AF\u06CC \u0627\u0631\u062A\u0634", `${a.readiness}\u066A`),
+        statLine("\u0633\u0644\u0627\u0645\u062A \u062A\u062C\u0647\u06CC\u0632\u0627\u062A", `${Math.round(a.equipmentHealth)}\u066A`),
+        statLine("\u0633\u0637\u062D \u0633\u0648\u062E\u062A", `${Math.round(a.fuelLevel)}\u066A`),
+        statLine("\u0633\u0637\u062D \u0645\u0647\u0645\u0627\u062A", `${Math.round(a.ammoLevel)}\u066A`),
+        "",
+        ...sections
+      ].join("\n");
+      break;
+    }
+    case "arsenal": {
+      const groups = await inventoryView(ctx.db, nation.id, ctx.settings);
+      const lines = ["\u{1F4E6} <b>\u0627\u0646\u0628\u0627\u0631 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u06A9\u0634\u0648\u0631</b>", ""];
+      if (groups.length === 0) {
+        lines.push("\u0627\u0646\u0628\u0627\u0631 \u062E\u0627\u0644\u06CC \u0627\u0633\u062A\u061B \u0627\u0632 \xAB\u{1F6D2} \u062E\u0631\u06CC\u062F \u062A\u062C\u0647\u06CC\u0632\u0627\u062A\xBB \u0628\u0631\u0648\u06CC\u062F.");
+      } else {
+        for (const g of groups) {
+          lines.push(`${g.emoji} <b>${g.labelFa}</b> (${formatNumber2(g.total)} \u0648\u0627\u062D\u062F)`);
+          for (const item of g.items) {
+            lines.push(`   \u2022 ${escapeHtml(item.nameFa)}: <b>${formatNumber2(item.quantity)}</b> ${escapeHtml(item.unitFa)}`);
+          }
+          lines.push("");
+        }
+      }
+      text = lines.join("\n").trimEnd();
+      break;
+    }
+    case "population": {
+      const p = await populationState(ctx.db, nation);
+      text = [
+        "\u{1F465} <b>\u0645\u062F\u06CC\u0631\u06CC\u062A \u062C\u0645\u0639\u06CC\u062A</b>",
+        "",
+        statLine("\u062C\u0645\u0639\u06CC\u062A \u06A9\u0644", `${formatNumber2(p.total)} \u0646\u0641\u0631`),
+        statLine("\u0638\u0631\u0641\u06CC\u062A \u0645\u0633\u06A9\u0646/\u062E\u062F\u0645\u0627\u062A", `${formatNumber2(p.capacity)} \u0646\u0641\u0631`),
+        statLine("\u0634\u0627\u063A\u0644\u0627\u0646", `${formatNumber2(p.employed)} \u0646\u0641\u0631 (${Math.round(p.employmentRate * 100)}\u066A)`),
+        statLine("\u0628\u06CC\u06A9\u0627\u0631\u0627\u0646", `${formatNumber2(p.unemployed)} \u0646\u0641\u0631 (${Math.round(p.unemploymentRate * 100)}\u066A)`),
+        statLine("\u0631\u0634\u062F \u062C\u0645\u0639\u06CC\u062A", `${p.growthRate}\u066A`),
+        statLine("\u0631\u0636\u0627\u06CC\u062A \u0645\u0631\u062F\u0645", `${p.happiness}\u066A`),
+        statLine("\u0628\u06CC\u0645\u0627\u0631\u0633\u062A\u0627\u0646 / \u0645\u062F\u0631\u0633\u0647 / \u0645\u0633\u06A9\u0646", `${p.hospitalLevel} / ${p.schoolLevel} / ${p.housingLevel}`)
+      ].join("\n");
+      break;
+    }
+    case "security": {
+      const s = await securityState(ctx.db, nation);
+      const alerts = s.alerts.length ? s.alerts.map((a) => `${a.severity === "critical" ? "\u{1F534}" : "\u{1F7E1}"} <b>${escapeHtml(a.title)}</b> \u2014 ${escapeHtml(a.hint)}`) : ["\u0647\u0634\u062F\u0627\u0631 \u0641\u0639\u0627\u0644\u06CC \u062B\u0628\u062A \u0646\u0634\u062F\u0647 \u0627\u0633\u062A."];
+      text = [
+        "\u{1F6E1}\uFE0F <b>\u0627\u0645\u0646\u06CC\u062A \u06A9\u0634\u0648\u0631</b>",
+        "",
+        statLine("\u0648\u0636\u0639\u06CC\u062A", s.alerts.some((a) => a.severity === "critical") ? "\u0628\u062D\u0631\u0627\u0646\u06CC" : s.alerts.length ? "\u0647\u0634\u062F\u0627\u0631" : "\u0627\u0645\u0646"),
+        statLine("\u067E\u0644\u06CC\u0633", String(Math.round(Number(s.police ?? 0)))),
+        statLine("\u0645\u0631\u0632\u0628\u0627\u0646\u06CC", String(Math.round(Number(s.borderLevel ?? 1)))),
+        statLine("\u0632\u06CC\u0631\u0633\u0627\u062E\u062A", String(Math.round(Number(s.infraLevel ?? 1)))),
+        "",
+        "\u{1F6A8} \u0647\u0634\u062F\u0627\u0631\u0647\u0627\u06CC \u0641\u0639\u0627\u0644:",
+        ...alerts
+      ].join("\n");
+      break;
+    }
+    case "social": {
+      const status = await nationalStatus(ctx.db, nation, ctx.settings);
+      text = socialCard(nation, status);
+      break;
+    }
+    case "history": {
+      text = await historyCard(ctx, nation);
+      break;
+    }
+    default:
+      return "unknown_section";
+  }
+  if (messageId) await ctx.tg.editMessageText(chatId, messageId, text, inline);
+  else await ctx.tg.sendMessage(chatId, text, { inline });
+  return `section:${section}`;
+}
+
+// apps/worker/src/bot/fx.ts
+init_queries();
+init_currencyService();
+init_telegram();
+init_telegram();
+var M3 = (label, data) => ({ text: label, callback_data: data });
+function pairRows2(buttons) {
+  const rows = [];
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  return rows;
+}
+function currencyHomeRows() {
+  return [
+    [M3("\u{1F4B5} \u062E\u0631\u06CC\u062F \u0627\u0631\u0632", "fx:pick:buy"), M3("\u{1F4B0} \u0641\u0631\u0648\u0634 \u0627\u0631\u0632", "fx:pick:sell")],
+    [M3("\u{1F4CA} \u0646\u0631\u062E \u0627\u0631\u0632\u0647\u0627", "fx:rates")],
+    [M3("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC", "m")]
+  ];
+}
+function currencyPickRows(side, rates) {
+  return [
+    ...pairRows2(rates.map((r) => M3(`${r.emoji} ${side === "buy" ? "\u062E\u0631\u06CC\u062F" : "\u0641\u0631\u0648\u0634"} ${r.name_fa}`, `fx:${side}:${r.currency_key}`))),
+    [M3("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0628\u0627\u0632\u0627\u0631 \u0627\u0631\u0632", "fx:home")]
+  ];
+}
+async function ratesText(ctx) {
+  const rates = await listCurrencyRates(ctx.db);
+  const lines = [
+    "\u{1F4CA} <b>\u0646\u0631\u062E \u0627\u0631\u0632\u0647\u0627 (\u0633\u06A9\u0647 \u0628\u0647 \u0627\u0632\u0627\u06CC \u0647\u0631 \u0648\u0627\u062D\u062F)</b>",
+    "",
+    ...rates.map((r) => `${r.emoji} <b>${r.name_fa}</b>
+   \u0646\u0631\u062E \u062E\u0631\u06CC\u062F: <b>${formatNumber2(r.buy_rate)}</b> | \u0646\u0631\u062E \u0641\u0631\u0648\u0634: <b>${formatNumber2(r.sell_rate)}</b>`),
+    "",
+    "\u0646\u0631\u062E\u200C\u0647\u0627 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631\u06CC\u062A \u0628\u0627\u0632\u06CC \u062A\u0646\u0638\u06CC\u0645 \u0645\u06CC\u200C\u0634\u0648\u0646\u062F \u0648 \u062B\u0627\u0628\u062A \u0646\u06CC\u0633\u062A\u0646\u062F."
+  ];
+  return { rates, text: lines.join("\n") };
+}
+async function sendCurrencyHome(ctx, chatId, opts = {}) {
+  const text = ["\u{1F4B1} <b>\u0628\u0627\u0632\u0627\u0631 \u0627\u0631\u0632 \u062C\u0647\u0627\u0646\u06CC</b>", "", "\u0627\u0631\u0632\u0647\u0627\u06CC \u0642\u0627\u0628\u0644 \u0645\u0639\u0627\u0645\u0644\u0647: \u062F\u0644\u0627\u0631\u060C \u06CC\u0648\u0631\u0648\u060C \u067E\u0648\u0646\u062F\u060C \u06CC\u0648\u0627\u0646\u060C \u06CC\u0646 \u0648 \u0631\u0648\u0628\u0644.", "\u0639\u0645\u0644\u06CC\u0627\u062A \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:"].join("\n");
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, currencyHomeRows());
+  else await ctx.tg.sendMessage(chatId, text, { inline: currencyHomeRows() });
+}
+async function sendCurrencyRates(ctx, chatId, opts = {}) {
+  const { text } = await ratesText(ctx);
+  const rows = [[M3("\u{1F6D2} \u062E\u0631\u06CC\u062F \u0627\u0631\u0632", "fx:pick:buy"), M3("\u{1F4B8} \u0641\u0631\u0648\u0634 \u0627\u0631\u0632", "fx:pick:sell")], [M3("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0628\u0627\u0632\u0627\u0631 \u0627\u0631\u0632", "fx:home")]];
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+}
+async function sendCurrencyPick(ctx, chatId, side, opts = {}) {
+  const rates = await listCurrencyRates(ctx.db);
+  const text = side === "buy" ? "\u{1F6D2} <b>\u062E\u0631\u06CC\u062F \u06A9\u062F\u0627\u0645 \u0627\u0631\u0632\u061F</b>" : "\u{1F4B8} <b>\u0641\u0631\u0648\u0634 \u06A9\u062F\u0627\u0645 \u0627\u0631\u0632\u061F</b>";
+  const rows = currencyPickRows(side, rates);
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+}
+async function sendCurrencyPageFor(ctx, chatId, userId, currencyKey, opts = {}) {
+  const rate = await getCurrencyRate(ctx.db, currencyKey);
+  if (!rate) {
+    await ctx.tg.sendMessage(chatId, "\u0627\u06CC\u0646 \u0627\u0631\u0632 \u062F\u0631 \u0628\u0627\u0632\u0627\u0631 \u0645\u0648\u062C\u0648\u062F \u0646\u06CC\u0633\u062A.");
+    return;
+  }
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  const holdings = nation ? await getHoldings(ctx.db, nation.id) : /* @__PURE__ */ new Map();
+  const owned = holdings.get(currencyKey) ?? 0;
+  const text = [
+    `${rate.emoji} <b>\u0628\u0627\u0632\u0627\u0631 ${escapeHtml(rate.name_fa)}</b>`,
+    "",
+    statLineC("\u0646\u0631\u062E \u062E\u0631\u06CC\u062F \u0647\u0631 \u0648\u0627\u062D\u062F", `${formatNumber2(rate.buy_rate)} \u0633\u06A9\u0647`),
+    statLineC("\u0646\u0631\u062E \u0641\u0631\u0648\u0634 \u0647\u0631 \u0648\u0627\u062D\u062F", `${formatNumber2(rate.sell_rate)} \u0633\u06A9\u0647`),
+    nation ? statLineC("\u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647 \u06A9\u0634\u0648\u0631", coins(nation.treasury)) : "",
+    statLineC("\u062F\u0627\u0631\u0627\u06CC\u06CC \u0627\u0631\u0632\u06CC \u0634\u0645\u0627", `${formatNumber2(owned)} \u0648\u0627\u062D\u062F`),
+    "",
+    "\u0639\u0645\u0644\u06CC\u0627\u062A \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:"
+  ].filter(Boolean).join("\n");
+  const rows = [
+    [M3(`\u{1F6D2} \u062E\u0631\u06CC\u062F ${rate.name_fa}`, `fx:qty:buy:${currencyKey}`), M3(`\u{1F4B8} \u0641\u0631\u0648\u0634 ${rate.name_fa}`, `fx:qty:sell:${currencyKey}`)],
+    [M3("\u{1F4CA} \u0645\u0634\u0627\u0647\u062F\u0647 \u0646\u0631\u062E \u0627\u0631\u0632", "fx:rates")],
+    [M3("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0628\u0627\u0632\u0627\u0631 \u0627\u0631\u0632", "fx:home")]
+  ];
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+}
+function statLineC(label, value) {
+  return `${escapeHtml(label)}: <b>${escapeHtml(value)}</b>`;
+}
+function fxConfirmRows() {
+  return yesNoRows("fxc", "\u2705 \u062A\u0623\u06CC\u06CC\u062F", "\u274C \u0627\u0646\u0635\u0631\u0627\u0641");
+}
+async function fxPerform(ctx, chatId, userId, side, currencyKey, qty) {
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  if (!nation) {
+    await ctx.tg.sendMessage(chatId, "\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.", { inline: [[M3("\u{1F3F3}\uFE0F \u0633\u0627\u062E\u062A \u06A9\u0634\u0648\u0631", "new")]] });
+    return;
+  }
+  try {
+    const res = side === "buy" ? await buyCurrency(ctx.db, nation, currencyKey, qty, { userId, telegramId: 0 }) : await sellCurrency(ctx.db, nation, currencyKey, qty, { userId, telegramId: 0 });
+    const verb = side === "buy" ? "\u062E\u0631\u06CC\u062F\u0627\u0631\u06CC \u0634\u062F" : "\u0628\u0647 \u0641\u0631\u0648\u0634 \u0631\u0641\u062A";
+    await ctx.tg.sendMessage(
+      chatId,
+      [
+        `\u2705 <b>\u0645\u0639\u0627\u0645\u0644\u0647 \u0627\u0646\u062C\u0627\u0645 \u0634\u062F</b>`,
+        "",
+        `${res.rate.emoji} <b>${formatNumber2(res.qty)} \u0648\u0627\u062D\u062F ${escapeHtml(res.rate.name_fa)}</b> ${verb}.`,
+        statLineC("\u0645\u0628\u0644\u063A \u06A9\u0644", `${formatNumber2(res.total)} \u0633\u06A9\u0647`),
+        statLineC("\u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647", coins(res.treasuryAfter))
+      ].join("\n"),
+      { inline: [[M3("\u{1F4B1} \u0628\u0627\u0632\u0627\u0631 \u0627\u0631\u0632", "fx:home"), M3("\u{1F3E0} \u0645\u0646\u0648", "m")]] }
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u0645\u0639\u0627\u0645\u0644\u0647 \u0627\u0631\u0632.";
+    await ctx.tg.sendMessage(chatId, `\u26A0\uFE0F ${escapeHtml(message)}`, { inline: [[M3("\u{1F4B1} \u0628\u0627\u0632\u0627\u0631 \u0627\u0631\u0632", "fx:home")]] });
+  }
+}
+
+// apps/worker/src/bot/warOps.ts
+init_sql();
+init_queries();
+init_format();
+init_telegram();
+
+// apps/worker/src/services/declarationService.ts
+init_sql();
+init_format();
+init_errors2();
+init_channelService();
+init_notificationService();
+init_auditService();
+init_telegram();
+async function declareWar(db, env, attacker, targetNationId, description, actor) {
+  const text = description.trim().slice(0, 500);
+  if (text.length < 3) throw ApiError.validation("\u0634\u0631\u062D \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u0631\u0627 \u0628\u0646\u0648\u06CC\u0633\u06CC\u062F (\u062D\u062F\u0627\u0642\u0644 \u06F3 \u062D\u0631\u0641).");
+  if (attacker.id === targetNationId) throw ApiError.forbidden("\u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u0628\u0647 \u06A9\u0634\u0648\u0631 \u062E\u0648\u062F \u0627\u0645\u06A9\u0627\u0646\u200C\u067E\u0630\u06CC\u0631 \u0646\u06CC\u0633\u062A.");
+  if (attacker.status !== "active") throw ApiError.forbidden("\u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u062F\u0631 \u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0627\u0644 \u0646\u06CC\u0633\u062A.");
+  const target = await db.first(sql`SELECT * FROM nations WHERE id = ${targetNationId}`);
+  if (!target || target.status === "dissolved") throw ApiError.notFound("\u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+  if (target.status !== "active") throw ApiError.forbidden("\u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u062F\u0631 \u062D\u0627\u0644 \u062D\u0627\u0636\u0631 \u0642\u0627\u0628\u0644 \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u0646\u06CC\u0633\u062A.");
+  const existing = await db.first(
+    sql`SELECT id FROM diplomatic_relations WHERE nation_id = ${attacker.id} AND other_nation_id = ${target.id} AND status = 'enemy'`
+  );
+  if (existing) throw ApiError.conflict("\u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u0647\u0645\u06CC\u0646 \u062D\u0627\u0644\u0627 \u0647\u0645 \u062F\u0631 \u0648\u0636\u0639\u06CC\u062A \u062C\u0646\u06AF \u0628\u0627 \u0634\u0645\u0627\u0633\u062A.");
+  const at = nowSeconds();
+  const row = await db.first(
+    sql`INSERT INTO war_declarations (attacker_nation_id, target_nation_id, attacker_name, attacker_flag, target_name, target_flag, description, created_at)
+         VALUES (${attacker.id}, ${target.id}, ${attacker.name}, ${attacker.flag}, ${target.name}, ${target.flag}, ${text}, ${at})
+         RETURNING id`
+  );
+  const declarationId = Number(row?.id ?? 0);
+  await db.batch([
+    sql`INSERT INTO diplomatic_relations (nation_id, other_nation_id, status, note, created_at, updated_at)
+         VALUES (${attacker.id}, ${target.id}, 'enemy', ${`\u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF: ${text.slice(0, 120)}`}, ${at}, ${at})
+         ON CONFLICT (nation_id, other_nation_id) DO UPDATE SET status = 'enemy', note = excluded.note, updated_at = excluded.updated_at`,
+    sql`INSERT INTO diplomatic_relations (nation_id, other_nation_id, status, note, created_at, updated_at)
+         VALUES (${target.id}, ${attacker.id}, 'enemy', ${`\u0627\u0639\u0644\u0627\u0646 \u062C\u0646\u06AF \u0627\u0632 \u0633\u0648\u06CC ${attacker.name}`}, ${at}, ${at})
+         ON CONFLICT (nation_id, other_nation_id) DO UPDATE SET status = 'enemy', note = excluded.note, updated_at = excluded.updated_at`,
+    sql`UPDATE nations SET at_war_since = COALESCE(at_war_since, ${at}), updated_at = ${at} WHERE id IN (${attacker.id}, ${target.id})`,
+    sql`UPDATE nations SET wars_count = wars_count + 1, updated_at = ${at} WHERE id IN (${attacker.id}, ${target.id})`
+  ]);
+  await notify(db, {
+    nationId: target.id,
+    kind: "war",
+    title: "\u2694\uFE0F \u0627\u0639\u0644\u0627\u0646 \u062C\u0646\u06AF",
+    body: `${attacker.name} \u0631\u0633\u0645\u0627\u064B \u0628\u0647 \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u06A9\u0631\u062F.`,
+    data: { declarationId }
+  });
+  await publishToChannel(db, env, {
+    kind: "war",
+    title: "\u2694\uFE0F \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u0627\u0646\u062C\u0627\u0645 \u0634\u062F!",
+    body: [
+      `\u06A9\u0634\u0648\u0631 ${attacker.flag} <b>${escapeHtml(attacker.name)}</b> \u0628\u0647\u200C\u0637\u0648\u0631 \u0631\u0633\u0645\u06CC \u0628\u0647 \u06A9\u0634\u0648\u0631 ${target.flag} <b>${escapeHtml(target.name)}</b> \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u06A9\u0631\u062F \u{1F4A3}`,
+      "",
+      `\u{1F4F0} \u0634\u0631\u062D:`,
+      escapeHtml(text),
+      "",
+      `\u2694\uFE0F ${attacker.flag} ${attacker.name} \u0645\u0642\u0627\u0628\u0644 ${target.flag} ${target.name} \u2694\uFE0F`
+    ].join("\n"),
+    nationId: attacker.id,
+    targetNationId: target.id
+  });
+  await audit(db, { actor, action: "war.declare", targetType: "war_declaration", targetId: declarationId, after: { attackerId: attacker.id, targetId: target.id, description: text } });
+  return { declarationId, target };
+}
+async function listAtWarNations(db, nationId) {
+  const rows = await db.all(
+    sql`SELECT n.id, n.name, n.flag, n.leader_name AS leaderName, COALESCE(n.at_war_since, r.updated_at) AS since
+          FROM diplomatic_relations r JOIN nations n ON n.id = r.other_nation_id
+         WHERE r.nation_id = ${nationId} AND r.status = 'enemy' AND n.status <> 'dissolved'
+         ORDER BY since DESC`
+  );
+  return rows.map((r) => ({ ...r, since: Number(r.since) }));
+}
+async function declarePeace(db, env, nation, otherNationId, actor) {
+  const rel = await db.first(
+    sql`SELECT status FROM diplomatic_relations WHERE nation_id = ${nation.id} AND other_nation_id = ${otherNationId}`
+  );
+  if (!rel || rel.status !== "enemy") throw ApiError.validation("\u0628\u0627 \u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u062F\u0631 \u0648\u0636\u0639\u06CC\u062A \u062C\u0646\u06AF \u0646\u06CC\u0633\u062A\u06CC\u062F.");
+  const other = await db.first(sql`SELECT * FROM nations WHERE id = ${otherNationId}`);
+  if (!other) throw ApiError.notFound("\u06A9\u0634\u0648\u0631 \u0645\u0642\u0627\u0628\u0644 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+  const at = nowSeconds();
+  await db.batch([
+    sql`UPDATE diplomatic_relations SET status = 'peace_treaty', note = 'صلح اعلام شد', updated_at = ${at}
+         WHERE (nation_id = ${nation.id} AND other_nation_id = ${other.id}) OR (nation_id = ${other.id} AND other_nation_id = ${nation.id})`,
+    sql`UPDATE nations SET at_war_since = NULL, updated_at = ${at} WHERE id IN (${nation.id}, ${other.id})
+         AND NOT EXISTS (SELECT 1 FROM diplomatic_relations r WHERE r.nation_id = nations.id AND r.status = 'enemy')`
+  ]);
+  await notify(db, {
+    nationId: other.id,
+    kind: "alliance",
+    title: "\u{1F54A}\uFE0F \u0635\u0644\u062D \u0628\u0631\u0642\u0631\u0627\u0631 \u0634\u062F",
+    body: `${nation.name} \u0627\u0639\u0644\u0627\u0645 \u0635\u0644\u062D \u06A9\u0631\u062F\u061B \u062C\u0646\u06AF \u0645\u06CC\u0627\u0646 \u062F\u0648 \u06A9\u0634\u0648\u0631 \u067E\u0627\u06CC\u0627\u0646 \u06CC\u0627\u0641\u062A.`
+  });
+  await publishToChannel(db, env, {
+    kind: "alliance",
+    title: "\u{1F54A}\uFE0F \u0627\u0639\u0644\u0627\u0645 \u0635\u0644\u062D!",
+    body: [
+      `\u06A9\u0634\u0648\u0631 ${nation.flag} <b>${escapeHtml(nation.name)}</b> \u0648 \u06A9\u0634\u0648\u0631 ${other.flag} <b>${escapeHtml(other.name)}</b> \u0628\u0647\u200C\u0637\u0648\u0631 \u0631\u0633\u0645\u06CC \u0635\u0644\u062D \u0627\u0639\u0644\u0627\u0645 \u06A9\u0631\u062F\u0646\u062F.`,
+      "",
+      `\u{1F54A}\uFE0F \u062C\u0646\u06AF \u0645\u06CC\u0627\u0646 \u0627\u06CC\u0646 \u062F\u0648 \u06A9\u0634\u0648\u0631 \u067E\u0627\u06CC\u0627\u0646 \u06CC\u0627\u0641\u062A.`
+    ].join("\n"),
+    nationId: nation.id,
+    targetNationId: other.id
+  });
+  await audit(db, { actor, action: "war.peace", targetType: "nation", targetId: other.id, after: { nationId: nation.id, otherNationId: other.id } });
+  return { other };
+}
+
+// apps/worker/src/bot/warOps.ts
+init_channelService();
+init_newsService();
+var M4 = (label, data) => ({ text: label, callback_data: data });
+var fmt = formatNumber2;
+async function sendAttackIntro(ctx, chatId, nationId, opts = {}) {
+  await sendTargetGrid(ctx, "attack", chatId, nationId, opts);
+}
+function diplomacyMenuRows() {
+  return [
+    [M4("\u{1F54C} \u062A\u0646\u0638\u06CC\u0645 \u062F\u06CC\u0646", "rel:home"), M4("\u{1F3DB}\uFE0F \u062A\u0646\u0638\u06CC\u0645 \u062D\u06A9\u0648\u0645\u062A", "gov:home")],
+    [M4("\u{1F54A}\uFE0F \u0627\u0639\u0644\u0627\u0645 \u0635\u0644\u062D", "peace:list"), M4("\u2694\uFE0F \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF", "wdecl:list:0")],
+    [M4("\u{1F91D} \u0631\u0648\u0627\u0628\u0637 \u0648 \u062F\u0631\u062E\u0648\u0627\u0633\u062A\u200C\u0647\u0627", "d:in")],
+    [M4("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC", "m")]
+  ];
+}
+var GOVERNMENTS = [
+  { key: "\u067E\u0627\u062F\u0634\u0627\u0647\u06CC", label: "\u{1F451} \u067E\u0627\u062F\u0634\u0627\u0647\u06CC" },
+  { key: "\u062C\u0645\u0647\u0648\u0631\u06CC", label: "\u{1F3DB}\uFE0F \u062C\u0645\u0647\u0648\u0631\u06CC" },
+  { key: "\u0646\u0638\u0627\u0645\u06CC", label: "\u{1F396}\uFE0F \u0646\u0638\u0627\u0645\u06CC" },
+  { key: "\u06A9\u0645\u0648\u0646\u06CC\u0633\u062A\u06CC", label: "\u262D \u06A9\u0645\u0648\u0646\u06CC\u0633\u062A\u06CC" },
+  { key: "\u062C\u0645\u0647\u0648\u0631\u06CC \u0627\u0633\u0644\u0627\u0645\u06CC", label: "\u{1F54C} \u062C\u0645\u0647\u0648\u0631\u06CC \u0627\u0633\u0644\u0627\u0645\u06CC" },
+  { key: "\u062F\u0645\u0648\u06A9\u0631\u0627\u0633\u06CC \u067E\u0627\u0631\u0644\u0645\u0627\u0646\u06CC", label: "\u{1F5F3}\uFE0F \u062F\u0645\u0648\u06A9\u0631\u0627\u0633\u06CC \u067E\u0627\u0631\u0644\u0645\u0627\u0646\u06CC" }
+];
+var RELIGIONS = [
+  { key: "\u0627\u0633\u0644\u0627\u0645", label: "\u262A\uFE0F \u0627\u0633\u0644\u0627\u0645" },
+  { key: "\u0645\u0633\u06CC\u062D\u06CC\u062A", label: "\u271D\uFE0F \u0645\u0633\u06CC\u062D\u06CC\u062A" },
+  { key: "\u06CC\u0647\u0648\u062F\u06CC\u062A", label: "\u2721\uFE0F \u06CC\u0647\u0648\u062F\u06CC\u062A" },
+  { key: "\u0647\u0646\u062F\u0648\u0626\u06CC\u0633\u0645", label: "\u{1F549}\uFE0F \u0647\u0646\u062F\u0648\u0626\u06CC\u0633\u0645" },
+  { key: "\u0632\u0631\u062A\u0634\u062A\u06CC", label: "\u{1F525} \u0632\u0631\u062A\u0634\u062A\u06CC" },
+  { key: "\u0628\u0648\u062F\u06CC\u0633\u0645", label: "\u2638\uFE0F \u0628\u0648\u062F\u06CC\u0633\u0645" }
+];
+function pairRows3(buttons) {
+  const rows = [];
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  return rows;
+}
+async function sendDiplomacyMenuFor(ctx, chatId, userId, opts = {}) {
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  let warLine = "";
+  if (nation) {
+    const atWar = await listAtWarNations(ctx.db, nation.id);
+    if (atWar.length > 0) {
+      warLine = `\u0648\u0636\u0639\u06CC\u062A: <b>\u062F\u0631 \u062C\u0646\u06AF</b> \u0628\u0627 ${atWar.map((w) => `${w.flag} ${escapeHtml(w.name)}`).join("\u060C ")}`;
+    } else {
+      warLine = "\u0648\u0636\u0639\u06CC\u062A: <b>\u062F\u0631 \u0635\u0644\u062D</b>";
+    }
+  }
+  const text = [
+    "\u{1F310} <b>\u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC \u06A9\u0634\u0648\u0631</b>",
+    "",
+    nation ? `\u062D\u06A9\u0648\u0645\u062A \u0641\u0639\u0644\u06CC: <b>${escapeHtml(nation.government ?? "\u062C\u0645\u0647\u0648\u0631\u06CC")}</b> | \u062F\u06CC\u0646 \u0631\u0633\u0645\u06CC: <b>${escapeHtml(nation.religion ?? "\u0627\u0633\u0644\u0627\u0645")}</b>` : "",
+    warLine,
+    "",
+    "\u0639\u0645\u0644\u06CC\u0627\u062A \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:"
+  ].filter(Boolean).join("\n");
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, diplomacyMenuRows());
+  else await ctx.tg.sendMessage(chatId, text, { inline: diplomacyMenuRows() });
+}
+async function sendReligionMenu(ctx, chatId, userId, opts = {}) {
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  if (!nation) return void noNation(ctx, chatId);
+  const current = nation.religion ?? "\u0627\u0633\u0644\u0627\u0645";
+  const rows = [
+    ...pairRows3(RELIGIONS.map((r) => M4(`${r.label}${current === r.key ? " \u2705" : ""}`, `rel:set:${encodeURIComponent(r.key)}`))),
+    [M4("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC", "diplo:home")]
+  ];
+  const text = ["\u{1F54C} <b>\u062A\u0646\u0638\u06CC\u0645 \u062F\u06CC\u0646 \u0631\u0633\u0645\u06CC \u06A9\u0634\u0648\u0631</b>", "", `\u062F\u06CC\u0646 \u0631\u0633\u0645\u06CC \u0641\u0639\u0644\u06CC: <b>${escapeHtml(current)}</b>`, "", "\u062F\u06CC\u0646 \u062C\u062F\u06CC\u062F \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:"].join("\n");
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+}
+async function sendGovernmentMenu(ctx, chatId, userId, opts = {}) {
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  if (!nation) return void noNation(ctx, chatId);
+  const current = nation.government ?? "\u062C\u0645\u0647\u0648\u0631\u06CC";
+  const rows = [
+    ...pairRows3(GOVERNMENTS.map((g) => M4(`${g.label}${current === g.key ? " \u2705" : ""}`, `gov:set:${encodeURIComponent(g.key)}`))),
+    [M4("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC", "diplo:home")]
+  ];
+  const text = ["\u{1F3DB}\uFE0F <b>\u062A\u0646\u0638\u06CC\u0645 \u0646\u0648\u0639 \u062D\u06A9\u0648\u0645\u062A</b>", "", `\u062D\u06A9\u0648\u0645\u062A \u0641\u0639\u0644\u06CC: <b>${escapeHtml(current)}</b>`, "", "\u0646\u0648\u0639 \u062D\u06A9\u0648\u0645\u062A \u062C\u062F\u06CC\u062F \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:"].join("\n");
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
+  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+}
+async function setReligion(ctx, chatId, userId, religionKey) {
+  const def = RELIGIONS.find((r) => r.key === religionKey);
+  if (!def) {
+    await ctx.tg.sendMessage(chatId, "\u06AF\u0632\u06CC\u0646\u0647\u0654 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
+    return;
+  }
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  if (!nation) return void noNation(ctx, chatId);
+  await ctx.db.run(sql`UPDATE nations SET religion = ${religionKey}, updated_at = ${nowSeconds()} WHERE id = ${nation.id}`);
+  await ctx.tg.sendMessage(
+    chatId,
+    `\u2705 \u062F\u06CC\u0646 \u0631\u0633\u0645\u06CC \u06A9\u0634\u0648\u0631 ${nation.flag} <b>${escapeHtml(nation.name)}</b> \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0628\u0647 <b>${def.label}</b> \u062A\u063A\u06CC\u06CC\u0631 \u06A9\u0631\u062F.`,
+    { inline: [[M4("\u{1F310} \u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC", "diplo:home"), M4("\u{1F3E0} \u0645\u0646\u0648", "m")]] }
+  );
+}
+async function setGovernment(ctx, chatId, userId, governmentKey) {
+  const def = GOVERNMENTS.find((g) => g.key === governmentKey);
+  if (!def) {
+    await ctx.tg.sendMessage(chatId, "\u06AF\u0632\u06CC\u0646\u0647\u0654 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
+    return;
+  }
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  if (!nation) return void noNation(ctx, chatId);
+  await ctx.db.run(sql`UPDATE nations SET government = ${governmentKey}, updated_at = ${nowSeconds()} WHERE id = ${nation.id}`);
+  await ctx.tg.sendMessage(
+    chatId,
+    `\u2705 \u0646\u0648\u0639 \u062D\u06A9\u0648\u0645\u062A \u06A9\u0634\u0648\u0631 ${nation.flag} <b>${escapeHtml(nation.name)}</b> \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0628\u0647 <b>${def.label}</b> \u062A\u063A\u06CC\u06CC\u0631 \u06A9\u0631\u062F.`,
+    { inline: [[M4("\u{1F310} \u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC", "diplo:home"), M4("\u{1F3E0} \u0645\u0646\u0648", "m")]] }
+  );
+}
+async function sendPeaceList(ctx, chatId, userId, opts = {}) {
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  if (!nation) return void noNation(ctx, chatId);
+  await sendTargetGrid(ctx, "peace", chatId, nation.id, opts);
+}
+async function doPeace(ctx, chatId, userId, otherNationId, actor) {
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  if (!nation) return void noNation(ctx, chatId);
+  try {
+    const { other } = await declarePeace(ctx.db, ctx.env, nation, otherNationId, actor);
+    await ctx.tg.sendMessage(
+      chatId,
+      `\u{1F54A}\uFE0F \u0635\u0644\u062D \u0645\u06CC\u0627\u0646 <b>${escapeHtml(nation.name)}</b> \u0648 <b>${escapeHtml(other.name)}</b> \u0628\u0631\u0642\u0631\u0627\u0631 \u0634\u062F \u0648 \u062E\u0628\u0631 \u0622\u0646 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC \u0645\u0646\u062A\u0634\u0631 \u0634\u062F.`,
+      { inline: [[M4("\u{1F310} \u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC", "diplo:home"), M4("\u{1F3E0} \u0645\u0646\u0648", "m")]] }
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062B\u0628\u062A \u0635\u0644\u062D.";
+    await ctx.tg.sendMessage(chatId, `\u26A0\uFE0F ${escapeHtml(message)}`);
+  }
+}
+async function sendDeclareTargets(ctx, chatId, userId, _offset, opts = {}) {
+  const nation = await loadNationOwnedBy(ctx.db, userId);
+  if (!nation) return void noNation(ctx, chatId);
+  await sendTargetGrid(ctx, "war", chatId, nation.id, opts);
+}
+async function pendingStrikesCard(ctx, nation) {
+  const pending = await listPendingStrikesForOwner(ctx.db, nation.id);
+  if (pending.length === 0) return null;
+  const strike = pending[0];
+  const deadlineMin = Math.max(0, Math.round((strike.reaction_deadline - nowSeconds()) / 60));
+  const text = [
+    "\u{1F6A8} <b>\u062D\u0645\u0644\u0647 \u0645\u0648\u0634\u06A9\u06CC \u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0648\u0627\u06A9\u0646\u0634 \u0634\u0645\u0627!</b>",
+    "",
+    `\u2694\uFE0F \u0645\u0647\u0627\u062C\u0645: ${strike.attacker_flag} <b>${escapeHtml(strike.attacker_name)}</b>`,
+    `\u{1F680} \u062A\u0639\u062F\u0627\u062F \u0645\u0648\u0634\u06A9\u200C\u0647\u0627\u06CC \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${fmt(strike.missiles_fired)} \u0641\u0631\u0648\u0646\u062F</b>`,
+    `\u23F3 \u0645\u0647\u0644\u062A \u0628\u0627\u0642\u06CC\u200C\u0645\u0627\u0646\u062F\u0647: <b>${deadlineMin} \u062F\u0642\u06CC\u0642\u0647</b>`
+  ].join("\n");
+  const inline = [
+    [M4(REACTION_LABEL.air_defense, `strike:react:${strike.id}:air_defense`)],
+    [M4(REACTION_LABEL.intercept, `strike:react:${strike.id}:intercept`), M4(REACTION_LABEL.jets, `strike:react:${strike.id}:jets`)],
+    [M4(REACTION_LABEL.radar, `strike:react:${strike.id}:radar`), M4(REACTION_LABEL.counter, `strike:react:${strike.id}:counter`)]
+  ];
+  return { text, inline };
+}
+function noNation(ctx, chatId) {
+  return ctx.tg.sendMessage(chatId, "\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.", { inline: [[M4("\u{1F3F3}\uFE0F \u0633\u0627\u062E\u062A \u06A9\u0634\u0648\u0631", "new")]] });
+}
+async function publishRankingsToChannel(ctx, limit = 10) {
+  const rows = await listRankings(ctx.db, ctx.settings, { metric: void 0, limit });
+  const medals = ["\u{1F947}", "\u{1F948}", "\u{1F949}"];
+  const lines = [
+    "\u{1F3C6} <b>\u0631\u062A\u0628\u0647\u200C\u0628\u0646\u062F\u06CC \u0642\u062F\u0631\u062A \u06A9\u0634\u0648\u0631\u0647\u0627\u06CC \u062C\u0647\u0627\u0646</b>",
+    "",
+    ...rows.map((r, i) => `${medals[i] ?? `#${i + 1}`} ${r.flag} <b>${escapeHtml(r.name)}</b> \u2014 \u0627\u0645\u062A\u06CC\u0627\u0632 ${fmt(r.score)} (\u0631\u062A\u0628\u0647 ${r.rank})`),
+    "",
+    "\u0642\u062F\u0631\u062A \u0628\u0631\u0627\u0633\u0627\u0633 \u0646\u0638\u0627\u0645\u06CC\u060C \u062A\u062C\u0647\u06CC\u0632\u0627\u062A\u060C \u0627\u0642\u062A\u0635\u0627\u062F\u060C \u0645\u0646\u0627\u0628\u0639 \u0648 \u0632\u06CC\u0631\u0633\u0627\u062E\u062A \u0645\u062D\u0627\u0633\u0628\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F."
+  ];
+  return publishToChannel(ctx.db, ctx.env, { kind: "news", title: "\u{1F3C6} \u0631\u062A\u0628\u0647\u200C\u0628\u0646\u062F\u06CC \u0642\u062F\u0631\u062A\u200C\u0647\u0627\u06CC \u062C\u0647\u0627\u0646", body: lines.join("\n") });
+}
+
+// apps/worker/src/bot/adminOps.ts
+init_sql();
+init_format();
+init_telegram();
+init_coinSpend();
+init_queries();
+init_channelService();
+init_warService();
+init_auditService();
+init_notificationService();
+var M5 = (label, data) => ({ text: label, callback_data: data });
+var fmt2 = formatNumber2;
+function isAdmin(role) {
+  return role === "admin" || role === "super_admin";
+}
+async function isPrimaryAdmin(ctx, db, telegramId) {
+  const order2 = (ctx.env.ADMIN_TELEGRAM_IDS ?? "").split(",").map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n > 0);
+  if (order2.length > 0) return order2[0] === telegramId;
+  const row = await db.first(sql`SELECT is_primary_admin FROM users WHERE telegram_user_id = ${telegramId}`);
+  return Number(row?.is_primary_admin ?? 0) === 1;
+}
+function adminPanelRows() {
+  const btn = (label, data) => M5(label, data);
+  return [
+    [btn("\u{1F464} \u0645\u062F\u06CC\u0631\u06CC\u062A \u0628\u0627\u0632\u06CC\u06A9\u0646\u0627\u0646", "adm:players"), btn("\u{1F30D} \u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0634\u0648\u0631\u0647\u0627", "adm:nations")],
+    [btn("\u{1F4B0} \u0627\u0641\u0632\u0627\u06CC\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC", "adm:flow:credit_nation"), btn("\u{1F4B8} \u06A9\u0627\u0647\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC", "adm:flow:debit_nation")],
+    [btn("\u{1F4E6} \u0627\u0641\u0632\u0648\u062F\u0646 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A", "adm:flow:give_nation"), btn("\u{1F5D1}\uFE0F \u062D\u0630\u0641 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A", "adm:flow:take_nation")],
+    [btn("\u{1F3ED} \u0627\u0641\u0632\u0648\u062F\u0646 \u06A9\u0627\u0631\u062E\u0627\u0646\u0647", "adm:factory"), btn("\u26CF\uFE0F \u0627\u0641\u0632\u0648\u062F\u0646 \u0645\u0639\u062F\u0646", "adm:mine")],
+    [btn("\u{1F513} \u0631\u0641\u0639 \u0645\u0633\u062F\u0648\u062F\u06CC\u062A \u0628\u0627\u0632\u06CC\u06A9\u0646", "adm:unblock"), btn("\u{1F6AB} \u0645\u0633\u062F\u0648\u062F \u06A9\u0631\u062F\u0646 \u0628\u0627\u0632\u06CC\u06A9\u0646", "adm:block")],
+    [btn("\u{1F3F4} \u062A\u0639\u06CC\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u0628\u0627\u0632\u06CC\u06A9\u0646", "adm:flow:assign_telegram"), btn("\u270F\uFE0F \u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631", "adm:flow:rename_nation")],
+    [btn("\u{1F381} \u0627\u0631\u0633\u0627\u0644 \u062C\u0627\u06CC\u0632\u0647", "adm:flow:reward_nation"), btn("\u{1F3F3}\uFE0F \u062A\u063A\u06CC\u06CC\u0631 \u067E\u0631\u0686\u0645 \u06A9\u0634\u0648\u0631", "adm:flow:flag_nation")],
+    [btn("\u{1F4F0} \u0627\u062E\u0628\u0627\u0631 \u062C\u0647\u0627\u0646", "adm:flow:news_text"), btn("\u{1F4E2} \u0627\u0631\u0633\u0627\u0644 \u067E\u06CC\u0627\u0645 \u0647\u0645\u06AF\u0627\u0646\u06CC", "adm:flow:broadcast_text")],
+    [btn("\u2694\uFE0F \u0645\u062F\u06CC\u0631\u06CC\u062A \u062C\u0646\u06AF\u200C\u0647\u0627", "adm:wars"), btn("\u{1F3C6} \u0645\u062F\u06CC\u0631\u06CC\u062A \u0631\u062A\u0628\u0647\u200C\u0628\u0646\u062F\u06CC", "adm:rankings")],
+    [btn("\u{1F32A}\uFE0F \u0645\u062F\u06CC\u0631\u06CC\u062A \u062E\u0633\u0627\u0631\u0627\u062A", "adm:disasters"), btn("\u2699\uFE0F \u062A\u0646\u0638\u06CC\u0645\u0627\u062A \u0628\u0627\u0632\u06CC", "adm:settings")],
+    [M5("\u{1F3E0} \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC", "m")]
+  ];
+}
+var ADMIN_WELCOME = [
+  "\u{1F451} <b>\u0628\u0647 \u067E\u0646\u0644 \u0645\u062F\u06CC\u0631\u06CC\u062A \u0627\u062E\u062A\u0635\u0627\u0635\u06CC \u062E\u0648\u0634 \u0622\u0645\u062F\u06CC\u062F!</b>",
+  "",
+  "\u062F\u0631 \u0627\u06CC\u0646 \u0628\u062E\u0634\u060C \u0634\u0645\u0627 \u0628\u0647 \u0627\u0628\u0632\u0627\u0631\u0647\u0627\u06CC \u0645\u062F\u06CC\u0631\u06CC\u062A\u06CC \u0631\u0628\u0627\u062A \u062F\u0633\u062A\u0631\u0633\u06CC \u062F\u0627\u0631\u06CC\u062F \u0648 \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u062A\u0645\u0627\u0645 \u0628\u062E\u0634\u200C\u0647\u0627\u06CC \u0628\u0627\u0632\u06CC \u0631\u0627 \u06A9\u0646\u062A\u0631\u0644 \u0648 \u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0646\u06CC\u062F.",
+  "",
+  "\u2699\uFE0F <b>\u0627\u0645\u06A9\u0627\u0646\u0627\u062A \u0645\u062F\u06CC\u0631\u06CC\u062A\u06CC \u067E\u0646\u0644:</b>",
+  "\u0645\u062F\u06CC\u0631\u06CC\u062A \u0628\u0627\u0632\u06CC\u06A9\u0646\u0627\u0646 \u0648 \u06A9\u0634\u0648\u0631\u0647\u0627\u060C \u0627\u0641\u0632\u0627\u06CC\u0634/\u06A9\u0627\u0647\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC\u060C \u0627\u0641\u0632\u0648\u062F\u0646/\u062D\u0630\u0641 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A\u060C \u0627\u0641\u0632\u0648\u062F\u0646 \u06A9\u0627\u0631\u062E\u0627\u0646\u0647 \u0648 \u0645\u0639\u062F\u0646\u060C \u0645\u0633\u062F\u0648\u062F\u0633\u0627\u0632\u06CC\u060C \u062A\u0639\u06CC\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u0628\u0627\u0632\u06CC\u06A9\u0646\u060C \u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u0648 \u067E\u0631\u0686\u0645\u060C \u0627\u0631\u0633\u0627\u0644 \u062C\u0627\u06CC\u0632\u0647\u060C \u0627\u062E\u0628\u0627\u0631 \u062C\u0647\u0627\u0646\u060C \u067E\u06CC\u0627\u0645 \u0647\u0645\u06AF\u0627\u0646\u06CC\u060C \u0645\u062F\u06CC\u0631\u06CC\u062A \u062C\u0646\u06AF\u200C\u0647\u0627\u060C \u0631\u062A\u0628\u0647\u200C\u0628\u0646\u062F\u06CC\u060C \u062E\u0633\u0627\u0631\u0627\u062A \u0648 \u062A\u0646\u0638\u06CC\u0645\u0627\u062A \u2014 \u0647\u0645\u0647 \u062F\u0631 \u0647\u0645\u06CC\u0646 \u0686\u062A.",
+  "",
+  "\u26A0\uFE0F \u062A\u0645\u0627\u0645 \u0639\u0645\u0644\u06CC\u0627\u062A \u062D\u0633\u0627\u0633 \u0642\u0628\u0644 \u0627\u0632 \u0627\u0639\u0645\u0627\u0644\u060C \u0627\u0632 \u0634\u0645\u0627 \u062A\u0623\u06CC\u06CC\u062F \u0645\u06CC\u200C\u06AF\u06CC\u0631\u0646\u062F."
+].join("\n");
+async function sendAdminPanel(ctx, chatId, opts = {}) {
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, ADMIN_WELCOME, adminPanelRows());
+  else await ctx.tg.sendMessage(chatId, ADMIN_WELCOME, { inline: adminPanelRows() });
+}
+async function renderAdminPlayers(ctx, chatId, messageId, opts = {}) {
+  const rows = await ctx.db.all(
+    opts.blockedOnly ? sql`SELECT id, telegram_user_id, username, first_name, status, role FROM users WHERE status <> 'active' ORDER BY id DESC LIMIT 8` : sql`SELECT id, telegram_user_id, username, first_name, status, role FROM users ORDER BY id DESC LIMIT 8`
+  );
+  const text = [
+    opts.blockedOnly ? "\u{1F513} <b>\u0628\u0627\u0632\u06CC\u06A9\u0646\u0627\u0646 \u0645\u0633\u062F\u0648\u062F/\u063A\u06CC\u0631\u0641\u0639\u0627\u0644</b>" : "\u{1F464} <b>\u0645\u062F\u06CC\u0631\u06CC\u062A \u0628\u0627\u0632\u06CC\u06A9\u0646\u0627\u0646</b>",
+    "",
+    ...rows.length === 0 ? ["\u0628\u0627\u0632\u06CC\u06A9\u0646\u06CC \u06CC\u0627\u0641\u062A \u0646\u0634\u062F."] : [],
+    ...rows.map((u) => `#${u.id} | <code>${u.telegram_user_id}</code> | ${u.username ? `@${escapeHtml(u.username)}` : escapeHtml(u.first_name ?? "\u2014")} | ${u.status === "active" ? "\u2705 \u0641\u0639\u0627\u0644" : `\u{1F6AB} ${u.status}`} | ${u.role}`)
+  ].join("\n");
+  const inline = rows.map((u) => [
+    u.status === "active" ? M5(`\u{1F6AB} \u0645\u0633\u062F\u0648\u062F \u06A9\u0631\u062F\u0646 #${u.id}`, `adm:block:${u.id}`) : M5(`\u{1F513} \u0631\u0641\u0639 \u0645\u0633\u062F\u0648\u062F\u06CC\u062A #${u.id}`, `adm:unblock:${u.id}`)
+  ]);
+  inline.push([M5(opts.blockedOnly ? "\u{1F465} \u0647\u0645\u0647\u0654 \u0628\u0627\u0632\u06CC\u06A9\u0646\u0627\u0646" : "\u{1F6AB} \u0641\u0642\u0637 \u0645\u0633\u062F\u0648\u062F\u0647\u0627", opts.blockedOnly ? "adm:players" : "adm:players:blocked")]);
+  inline.push([M5("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644", "adm:home")]);
+  await deliver(ctx, chatId, messageId, text, inline);
+}
+async function setUserBlocked(ctx, chatId, targetUserId, blocked, actor) {
+  await setUserStatus(ctx.db, targetUserId, blocked ? "blocked" : "active", "\u0639\u0645\u0644\u06CC\u0627\u062A \u0627\u0632 \u067E\u0646\u0644 \u0645\u062F\u06CC\u0631\u06CC\u062A \u0631\u0628\u0627\u062A", actor);
+  await ctx.tg.sendMessage(chatId, blocked ? `\u{1F6AB} \u0628\u0627\u0632\u06CC\u06A9\u0646 #${targetUserId} \u0645\u0633\u062F\u0648\u062F \u0634\u062F.` : `\u2705 \u0645\u0633\u062F\u0648\u062F\u06CC\u062A \u0628\u0627\u0632\u06CC\u06A9\u0646 #${targetUserId} \u0628\u0631\u062F\u0627\u0634\u062A\u0647 \u0634\u062F.`, { inline: [[M5("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644", "adm:home")]] });
+}
+async function renderAdminNations(ctx, chatId, messageId) {
+  const rows = await ctx.db.all(
+    sql`SELECT id, name, flag, treasury, status FROM nations ORDER BY id DESC LIMIT 8`
+  );
+  const text = [
+    "\u{1F30D} <b>\u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0634\u0648\u0631\u0647\u0627</b>",
+    "",
+    ...rows.map((n) => `#${n.id} ${n.flag} <b>${escapeHtml(n.name)}</b> \u2014 ${fmt2(n.treasury)} \u0633\u06A9\u0647 \u2014 ${n.status}`)
+  ].join("\n");
+  const inline = [[M5("\u{1F3F4} \u062A\u0639\u06CC\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u0628\u0627\u0632\u06CC\u06A9\u0646", "adm:flow:assign_telegram")], [M5("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644", "adm:home")]];
+  await deliver(ctx, chatId, messageId, text, inline);
+}
+function encodeFlow(data) {
+  return JSON.stringify(data);
+}
+function decodeFlow(raw2) {
+  if (!raw2) return null;
+  try {
+    const parsed = JSON.parse(raw2);
+    return parsed && typeof parsed.step === "string" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+async function handleAdminFlowText(ctx, userId, chatId, flow, text) {
+  const money = (s) => {
+    const n = Number(s.replace(/[٬,\s]/g, ""));
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+  };
+  const nationId = (s) => {
+    const n = Number(s.trim());
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+  };
+  const nationExists = async (id) => {
+    const row = await ctx.db.first(sql`SELECT id, name FROM nations WHERE id = ${id}`);
+    return row;
+  };
+  switch (flow.step) {
+    case "credit_nation": {
+      const id = nationId(text);
+      if (!id || !await nationExists(id)) return { state: "error", message: "\u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      return { state: "continue", data: { step: "credit_amount", nationId: id } };
+    }
+    case "debit_nation": {
+      const id = nationId(text);
+      if (!id || !await nationExists(id)) return { state: "error", message: "\u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      return { state: "continue", data: { step: "debit_amount", nationId: id } };
+    }
+    case "credit_amount": {
+      const amount = money(text);
+      if (amount === null) return { state: "error", message: "\u0645\u0628\u0644\u063A \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A (\u0639\u062F\u062F \u0628\u0632\u0631\u06AF\u200C\u062A\u0631 \u0627\u0632 \u0635\u0641\u0631)." };
+      return { state: "confirm", data: { action: "credit", nationId: flow.nationId, amount }, summary: `\u{1F4B0} \u0627\u0641\u0632\u0648\u062F\u0646 <b>${fmt2(amount)}</b> \u0633\u06A9\u0647 \u0628\u0647 \u062E\u0632\u0627\u0646\u0647\u0654 \u06A9\u0634\u0648\u0631 #${flow.nationId}` };
+    }
+    case "debit_amount": {
+      const amount = money(text);
+      if (amount === null) return { state: "error", message: "\u0645\u0628\u0644\u063A \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." };
+      return { state: "confirm", data: { action: "debit", nationId: flow.nationId, amount }, summary: `\u{1F4B8} \u06A9\u0633\u0631 <b>${fmt2(amount)}</b> \u0633\u06A9\u0647 \u0627\u0632 \u062E\u0632\u0627\u0646\u0647\u0654 \u06A9\u0634\u0648\u0631 #${flow.nationId}` };
+    }
+    case "give_nation": {
+      const id = nationId(text);
+      if (!id || !await nationExists(id)) return { state: "error", message: "\u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      return { state: "continue", data: { step: "give_template", nationId: id } };
+    }
+    case "take_nation": {
+      const id = nationId(text);
+      if (!id || !await nationExists(id)) return { state: "error", message: "\u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      return { state: "continue", data: { step: "take_template", nationId: id } };
+    }
+    case "give_template":
+    case "take_template": {
+      const isGive = flow.step === "give_template";
+      const id = Number(text.trim());
+      if (!Number.isFinite(id) || id <= 0) return { state: "error", message: "\u0634\u0646\u0627\u0633\u0647\u0654 \u062A\u062C\u0647\u06CC\u0632 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      const tpl = await ctx.db.first(sql`SELECT id, name_fa FROM equipment_templates WHERE id = ${id}`);
+      if (!tpl) return { state: "error", message: "\u062A\u062C\u0647\u06CC\u0632\u06CC \u0628\u0627 \u0627\u06CC\u0646 \u0634\u0646\u0627\u0633\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F." };
+      return { state: "continue", data: { step: isGive ? "give_qty" : "take_qty", nationId: flow.nationId, templateId: id } };
+    }
+    case "give_qty":
+    case "take_qty": {
+      const isGive = flow.step === "give_qty";
+      const qty = Number(text.trim());
+      if (!Number.isFinite(qty) || qty <= 0) return { state: "error", message: "\u062A\u0639\u062F\u0627\u062F \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." };
+      const n = Math.floor(qty);
+      return {
+        state: "confirm",
+        data: { action: isGive ? "give" : "take", nationId: flow.nationId, templateId: flow.templateId, qty: n },
+        summary: `${isGive ? "\u{1F4E6} \u0627\u0641\u0632\u0648\u062F\u0646" : "\u{1F5D1}\uFE0F \u062D\u0630\u0641"} <b>${fmt2(n)}</b> \u0648\u0627\u062D\u062F \u0627\u0632 \u062A\u062C\u0647\u06CC\u0632 #${flow.templateId} ${isGive ? "\u0628\u0647" : "\u0627\u0632"} \u0627\u0646\u0628\u0627\u0631 \u06A9\u0634\u0648\u0631 #${flow.nationId}`
+      };
+    }
+    case "factory_nation":
+    case "mine_nation": {
+      const isFactory = flow.step === "factory_nation";
+      const id = nationId(text);
+      if (!id || !await nationExists(id)) return { state: "error", message: "\u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      return { state: "continue", data: { step: isFactory ? "factory_qty" : "mine_qty", nationId: id, templateId: flow.templateId } };
+    }
+    case "factory_qty":
+    case "mine_qty": {
+      const isFactory = flow.step === "factory_qty";
+      const qty = Number(text.trim());
+      if (!Number.isFinite(qty) || qty <= 0 || !Number.isInteger(qty)) return { state: "error", message: "\u062A\u0639\u062F\u0627\u062F (\u0639\u062F\u062F \u0635\u062D\u06CC\u062D) \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." };
+      return {
+        state: "confirm",
+        data: { action: isFactory ? "factory" : "mine", nationId: flow.nationId, templateId: flow.templateId, qty },
+        summary: `${isFactory ? "\u{1F3ED} \u0627\u0641\u0632\u0648\u062F\u0646" : "\u26CF\uFE0F \u0627\u0641\u0632\u0648\u062F\u0646"} <b>${fmt2(qty)}</b> \u0648\u0627\u062D\u062F \u0627\u0632 \u0642\u0627\u0644\u0628 #${flow.templateId} \u0628\u0647 \u06A9\u0634\u0648\u0631 #${flow.nationId}`
+      };
+    }
+    case "reward_nation": {
+      const id = nationId(text);
+      if (!id || !await nationExists(id)) return { state: "error", message: "\u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      return { state: "continue", data: { step: "reward_amount", nationId: id } };
+    }
+    case "reward_amount": {
+      const amount = money(text);
+      if (amount === null) return { state: "error", message: "\u0645\u0628\u0644\u063A \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A." };
+      return { state: "confirm", data: { action: "reward", nationId: flow.nationId, amount }, summary: `\u{1F381} \u0627\u0631\u0633\u0627\u0644 \u062C\u0627\u06CC\u0632\u0647\u0654 <b>${fmt2(amount)}</b> \u0633\u06A9\u0647 \u0628\u0647 \u06A9\u0634\u0648\u0631 #${flow.nationId}` };
+    }
+    case "rename_nation": {
+      const id = nationId(text);
+      if (!id || !await nationExists(id)) return { state: "error", message: "\u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      return { state: "continue", data: { step: "rename_name", nationId: id } };
+    }
+    case "rename_name": {
+      const name = text.trim().slice(0, 30);
+      if (name.length < 3) return { state: "error", message: "\u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u062D\u062F\u0627\u0642\u0644 \u06F3 \u0646\u0648\u06CC\u0633\u0647 \u0628\u0627\u0634\u062F." };
+      return { state: "confirm", data: { action: "rename", nationId: flow.nationId, name }, summary: `\u270F\uFE0F \u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 #${flow.nationId} \u0628\u0647 \xAB<b>${escapeHtml(name)}</b>\xBB` };
+    }
+    case "flag_nation": {
+      const id = nationId(text);
+      if (!id || !await nationExists(id)) return { state: "error", message: "\u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      return { state: "continue", data: { step: "flag_value", nationId: id } };
+    }
+    case "flag_value": {
+      const flag = text.trim().slice(0, 16);
+      if (!flag) return { state: "error", message: "\u067E\u0631\u0686\u0645 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F (\u0645\u062B\u0644\u0627\u064B \u{1F1EE}\u{1F1F7})." };
+      return { state: "confirm", data: { action: "flag", nationId: flow.nationId, flag }, summary: `\u{1F3F3}\uFE0F \u062A\u063A\u06CC\u06CC\u0631 \u067E\u0631\u0686\u0645 \u06A9\u0634\u0648\u0631 #${flow.nationId} \u0628\u0647 ${escapeHtml(flag)}` };
+    }
+    case "assign_telegram": {
+      const id = Number(text.trim());
+      if (!Number.isFinite(id) || id <= 0) return { state: "error", message: "\u0622\u06CC\u062F\u06CC \u0639\u062F\u062F\u06CC \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      return { state: "continue", data: { step: "assign_name", telegramId: Math.floor(id) } };
+    }
+    case "assign_name": {
+      const name = text.trim().slice(0, 30);
+      if (name.length < 3) return { state: "error", message: "\u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u062D\u062F\u0627\u0642\u0644 \u06F3 \u0646\u0648\u06CC\u0633\u0647 \u0628\u0627\u0634\u062F." };
+      return { state: "confirm", data: { action: "assign", telegramId: flow.telegramId, name }, summary: `\u{1F3F4} \u062A\u0639\u06CC\u06CC\u0646/\u0633\u0627\u062E\u062A \u06A9\u0634\u0648\u0631 \xAB<b>${escapeHtml(name)}</b>\xBB \u0628\u0631\u0627\u06CC \u062A\u0644\u06AF\u0631\u0627\u0645 <code>${flow.telegramId}</code>` };
+    }
+    case "disaster_nation": {
+      const id = nationId(text);
+      if (!id || !await nationExists(id)) return { state: "error", message: "\u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A." };
+      return { state: "continue", data: { step: "disaster_severity", nationId: id, disasterType: flow.disasterType } };
+    }
+    case "disaster_severity": {
+      const sev = Number(text.trim());
+      if (!Number.isFinite(sev) || sev <= 0 || sev > 100) return { state: "error", message: "\u0634\u062F\u062A \u0628\u06CC\u0646 \u06F1 \u062A\u0627 \u06F1\u06F0\u06F0 \u0628\u0627\u0634\u062F." };
+      const def = flow.disasterType ? DISASTER_BY_TYPE.get(flow.disasterType) : void 0;
+      return {
+        state: "confirm",
+        data: { action: "disaster", nationId: flow.nationId, type: flow.disasterType, severity: Math.round(sev) },
+        summary: `\u{1F32A}\uFE0F \u0627\u0639\u0645\u0627\u0644 \xAB${def?.nameFa ?? flow.disasterType}\xBB \u0628\u0627 \u0634\u062F\u062A <b>${Math.round(sev)}\u066A</b> (${severityEmoji(sev)} ${severityLabel(sev)}) \u0631\u0648\u06CC \u06A9\u0634\u0648\u0631 #${flow.nationId} \u2014 \u062E\u0633\u0627\u0631\u062A \u062E\u0648\u062F\u06A9\u0627\u0631 \u0627\u0632 \u062F\u0627\u0631\u0627\u06CC\u06CC\u200C\u0647\u0627\u06CC \u0648\u0627\u0642\u0639\u06CC \u0645\u062D\u0627\u0633\u0628\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F`
+      };
+    }
+    case "news_text": {
+      const body = text.trim();
+      if (body.length < 5) return { state: "error", message: "\u0645\u062A\u0646 \u062E\u0628\u0631 \u062E\u06CC\u0644\u06CC \u06A9\u0648\u062A\u0627\u0647 \u0627\u0633\u062A." };
+      return { state: "confirm", data: { action: "news", text: body }, summary: `\u{1F4F0} \u0627\u0646\u062A\u0634\u0627\u0631 \u062E\u0628\u0631 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC:
+
+${escapeHtml(body.slice(0, 600))}` };
+    }
+    case "broadcast_text": {
+      const body = text.trim();
+      if (body.length < 5) return { state: "error", message: "\u0645\u062A\u0646 \u067E\u06CC\u0627\u0645 \u062E\u06CC\u0644\u06CC \u06A9\u0648\u062A\u0627\u0647 \u0627\u0633\u062A." };
+      return { state: "confirm", data: { action: "broadcast", text: body }, summary: `\u{1F4E2} \u0627\u0631\u0633\u0627\u0644 \u067E\u06CC\u0627\u0645 \u0647\u0645\u06AF\u0627\u0646\u06CC \u0628\u0647 \u0647\u0645\u0647\u0654 \u0628\u0627\u0632\u06CC\u06A9\u0646\u0627\u0646 \u0648 \u06A9\u0627\u0646\u0627\u0644:
+
+${escapeHtml(body.slice(0, 600))}` };
+    }
+    default:
+      return { state: "error", message: "\u0645\u0631\u062D\u0644\u0647\u0654 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647." };
+  }
+}
+function adminConfirmSummary(summary) {
+  return ["\u{1F451} <b>\u062A\u0623\u06CC\u06CC\u062F \u0639\u0645\u0644\u06CC\u0627\u062A</b>", "", summary, "", "\u0627\u06CC\u0646 \u0639\u0645\u0644\u06CC\u0627\u062A \u062B\u0628\u062A \u0648 \u062F\u0631 \u0644\u0627\u06AF \u0645\u062F\u06CC\u0631\u0627\u0646 \u0630\u062E\u06CC\u0631\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F. \u062A\u0623\u06CC\u06CC\u062F \u0645\u06CC\u200C\u06A9\u0646\u06CC\u062F\u061F"].join("\n");
+}
+var ADMIN_CONFIRM_ROWS = () => yesNoRows("admconfirm", "\u2705 \u062A\u0623\u06CC\u06CC\u062F \u0648 \u0627\u0639\u0645\u0627\u0644", "\u274C \u0627\u0646\u0635\u0631\u0627\u0641");
+async function dispatchAdminConfirm(ctx, data, actor) {
+  const action = String(data.action ?? "");
+  const nationId = Number(data.nationId ?? 0);
+  const nation = async () => {
+    const n = await ctx.db.first(sql`SELECT * FROM nations WHERE id = ${nationId}`);
+    if (!n) throw new Error("\u06A9\u0634\u0648\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+    return n;
+  };
+  switch (action) {
+    case "credit": {
+      const n = await nation();
+      const amount = Number(data.amount);
+      await creditTreasury(ctx.db, n, { amount, referenceType: "admin_credit", reason: "\u0627\u0641\u0632\u0627\u06CC\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631", idempotencyPrefix: "admin" });
+      await audit(ctx.db, { actor, action: "nation.admin_credit", targetType: "nation", targetId: n.id, after: { amount } });
+      await notify(ctx.db, { nationId: n.id, kind: "admin", title: "\u{1F4B0} \u0627\u0641\u0632\u0627\u06CC\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC", body: `${fmt2(amount)} \u0633\u06A9\u0647 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631\u06CC\u062A \u0628\u0647 \u062E\u0632\u0627\u0646\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0627\u0636\u0627\u0641\u0647 \u0634\u062F.` });
+      return `\u2705 ${fmt2(amount)} \u0633\u06A9\u0647 \u0628\u0647 \u062E\u0632\u0627\u0646\u0647\u0654 \xAB${escapeHtml(n.name)}\xBB \u0648\u0627\u0631\u06CC\u0632 \u0634\u062F.`;
+    }
+    case "debit": {
+      const n = await nation();
+      const amount = Number(data.amount);
+      await spendTreasury(ctx.db, n, { amount, referenceType: "admin_debit", reason: "\u06A9\u0627\u0647\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631", idempotencyPrefix: "admin" });
+      await audit(ctx.db, { actor, action: "nation.admin_debit", targetType: "nation", targetId: n.id, after: { amount } });
+      await notify(ctx.db, { nationId: n.id, kind: "admin", title: "\u{1F4B8} \u06A9\u0627\u0647\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC", body: `${fmt2(amount)} \u0633\u06A9\u0647 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631\u06CC\u062A \u0627\u0632 \u062E\u0632\u0627\u0646\u0647\u0654 \u06A9\u0634\u0648\u0631 \u06A9\u0633\u0631 \u0634\u062F.` });
+      return `\u2705 ${fmt2(amount)} \u0633\u06A9\u0647 \u0627\u0632 \u062E\u0632\u0627\u0646\u0647\u0654 \xAB${escapeHtml(n.name)}\xBB \u06A9\u0633\u0631 \u0634\u062F.`;
+    }
+    case "give":
+    case "take": {
+      const delta = action === "give" ? Number(data.qty) : -Number(data.qty);
+      const res = await adminAdjustInventory(ctx.db, nationId, Number(data.templateId), delta, "\u062A\u0646\u0638\u06CC\u0645 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631", ctx.settings, actor);
+      await notify(ctx.db, { nationId, kind: "admin", title: action === "give" ? "\u{1F4E6} \u0627\u0641\u0632\u0648\u062F\u0646 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A" : "\u{1F5D1}\uFE0F \u062D\u0630\u0641 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A", body: `${fmt2(Math.abs(delta))} \u0648\u0627\u062D\u062F \u062A\u062C\u0647\u06CC\u0632 #${data.templateId} ${action === "give" ? "\u0628\u0647" : "\u0627\u0632"} \u0627\u0646\u0628\u0627\u0631 \u06A9\u0634\u0648\u0631 \u0627\u0636\u0627\u0641\u0647/\u06A9\u0645 \u0634\u062F.` });
+      return `\u2705 \u0645\u0648\u062C\u0648\u062F\u06CC \u062A\u062C\u0647\u06CC\u0632 #${data.templateId} \u062F\u0631 \u06A9\u0634\u0648\u0631 #${nationId} \u0628\u0647 <b>${fmt2(res.quantity)}</b> \u0631\u0633\u06CC\u062F.`;
+    }
+    case "factory":
+    case "mine": {
+      const res = await adminAdjustInventory(ctx.db, nationId, Number(data.templateId), Number(data.qty), action === "factory" ? "\u0627\u0641\u0632\u0648\u062F\u0646 \u06A9\u0627\u0631\u062E\u0627\u0646\u0647 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631" : "\u0627\u0641\u0632\u0648\u062F\u0646 \u0645\u0639\u062F\u0646 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631", ctx.settings, actor);
+      await notify(ctx.db, { nationId, kind: "admin", title: action === "factory" ? "\u{1F3ED} \u0627\u0641\u0632\u0648\u062F\u0646 \u06A9\u0627\u0631\u062E\u0627\u0646\u0647" : "\u26CF\uFE0F \u0627\u0641\u0632\u0648\u062F\u0646 \u0645\u0639\u062F\u0646", body: `${fmt2(Number(data.qty))} \u0648\u0627\u062D\u062F \u0628\u0647 \u06A9\u0634\u0648\u0631 \u0627\u0636\u0627\u0641\u0647 \u0634\u062F.` });
+      return `\u2705 \u0645\u0648\u062C\u0648\u062F\u06CC \u0642\u0627\u0644\u0628 #${data.templateId} \u062F\u0631 \u06A9\u0634\u0648\u0631 #${nationId} \u0628\u0647 <b>${fmt2(res.quantity)}</b> \u0631\u0633\u06CC\u062F.`;
+    }
+    case "reward": {
+      const n = await nation();
+      const amount = Number(data.amount);
+      await creditTreasury(ctx.db, n, { amount, referenceType: "admin_credit", reason: "\u062C\u0627\u06CC\u0632\u0647\u0654 \u0627\u0631\u0633\u0627\u0644\u06CC \u0645\u062F\u06CC\u0631", idempotencyPrefix: "admin" });
+      await audit(ctx.db, { actor, action: "nation.admin_prize", targetType: "nation", targetId: n.id, after: { amount } });
+      await notify(ctx.db, { nationId: n.id, kind: "admin", title: "\u{1F381} \u062C\u0627\u06CC\u0632\u0647\u0654 \u0645\u062F\u06CC\u0631\u06CC\u062A\u06CC", body: `${fmt2(amount)} \u0633\u06A9\u0647 \u062C\u0627\u06CC\u0632\u0647 \u0627\u0632 \u0637\u0631\u0641 \u0645\u062F\u06CC\u0631\u06CC\u062A \u0628\u0647 \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u062A\u0639\u0644\u0642 \u06AF\u0631\u0641\u062A. \u{1F389}` });
+      return `\u2705 \u062C\u0627\u06CC\u0632\u0647\u0654 ${fmt2(amount)} \u0633\u06A9\u0647\u200C\u0627\u06CC \u0628\u0647 \xAB${escapeHtml(n.name)}\xBB \u062F\u0627\u062F\u0647 \u0634\u062F.`;
+    }
+    case "rename": {
+      const res = await adminUpdateNation(ctx.db, nationId, { name: String(data.name) }, "\u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631", actor, ctx.settings);
+      return `\u2705 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 #${nationId} \u062A\u063A\u06CC\u06CC\u0631 \u06A9\u0631\u062F (${res.updated.join("\u060C ")}).`;
+    }
+    case "flag": {
+      const res = await adminUpdateNation(ctx.db, nationId, { flag: String(data.flag) }, "\u062A\u063A\u06CC\u06CC\u0631 \u067E\u0631\u0686\u0645 \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631", actor, ctx.settings);
+      return `\u2705 \u067E\u0631\u0686\u0645 \u06A9\u0634\u0648\u0631 #${nationId} \u062A\u063A\u06CC\u06CC\u0631 \u06A9\u0631\u062F (${res.updated.join("\u060C ")}).`;
+    }
+    case "assign": {
+      const res = await determineCountry(ctx.db, { userId: actor.userId, telegramId: actor.telegramId, role: "admin" }, { telegramId: Number(data.telegramId), countryName: String(data.name) }, ctx.settings);
+      return res.created ? `\u2705 \u06A9\u0634\u0648\u0631 \xAB${escapeHtml(res.nationName)}\xBB \u0628\u0631\u0627\u06CC \u062A\u0644\u06AF\u0631\u0627\u0645 <code>${data.telegramId}</code> \u0633\u0627\u062E\u062A\u0647 \u0648 \u062B\u0628\u062A \u0634\u062F (#${res.nationId}).` : `\u2705 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0628\u0627\u0632\u06CC\u06A9\u0646 (\u062A\u0644\u06AF\u0631\u0627\u0645 <code>${data.telegramId}</code>) \u0628\u0647 \xAB${escapeHtml(res.nationName)}\xBB \u062A\u063A\u06CC\u06CC\u0631 \u06A9\u0631\u062F (#${res.nationId}).`;
+    }
+    case "disaster": {
+      const n = await nation();
+      const res = await applyDisaster(ctx.db, ctx.env, n, {
+        type: String(data.type),
+        severityPercent: Number(data.severity),
+        isManual: true,
+        createdByUserId: actor.userId
+      });
+      return `\u2705 \xAB${res.nameFa}\xBB \u0628\u0627 \u0634\u062F\u062A ${Math.round(res.severityPercent)}\u066A \u0631\u0648\u06CC \u06A9\u0634\u0648\u0631 #${n.id} \u0627\u0639\u0645\u0627\u0644 \u0634\u062F (\u062E\u0633\u0627\u0631\u062A: ${fmt2(res.cashLost)} \u0633\u06A9\u0647 + \u0645\u0646\u0627\u0628\u0639).`;
+    }
+    case "news": {
+      await publishToChannel(ctx.db, ctx.env, { kind: "news", title: "\u{1F4F0} \u0627\u062E\u0628\u0627\u0631 \u062C\u0647\u0627\u0646", body: escapeHtml(String(data.text)) });
+      return "\u2705 \u062E\u0628\u0631 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC \u0628\u0627\u0632\u06CC \u0645\u0646\u062A\u0634\u0631 \u0634\u062F.";
+    }
+    case "broadcast": {
+      const body = String(data.text);
+      const nations = await ctx.db.all(sql`SELECT id FROM nations WHERE status <> 'dissolved'`);
+      for (const n of nations) {
+        await notify(ctx.db, { nationId: n.id, kind: "admin", title: "\u{1F4E2} \u067E\u06CC\u0627\u0645 \u0647\u0645\u06AF\u0627\u0646\u06CC \u0627\u0632 \u0645\u062F\u06CC\u0631\u06CC\u062A", body });
+      }
+      await publishToChannel(ctx.db, ctx.env, { kind: "admin", title: "\u{1F4E2} \u067E\u06CC\u0627\u0645 \u0647\u0645\u06AF\u0627\u0646\u06CC", body: escapeHtml(body) });
+      return `\u2705 \u067E\u06CC\u0627\u0645 \u0647\u0645\u06AF\u0627\u0646\u06CC \u0628\u0647 ${nations.length} \u06A9\u0634\u0648\u0631 \u0648 \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC \u0627\u0631\u0633\u0627\u0644 \u0634\u062F.`;
+    }
+    case "war_end": {
+      await finalizeWar(ctx.db, Number(data.warId), ctx.settings, nowSeconds(), ctx.env);
+      await audit(ctx.db, { actor, action: "war.admin_finalize", targetType: "war", targetId: Number(data.warId) });
+      return `\u2705 \u062C\u0646\u06AF #${data.warId} \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u0627\u062F\u0645\u06CC\u0646 \u062E\u0627\u062A\u0645\u0647 \u06CC\u0627\u0641\u062A.`;
+    }
+    default:
+      return "\u0639\u0645\u0644\u06CC\u0627\u062A \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647.";
+  }
+}
+function disasterAdminRows() {
+  const rows = [];
+  for (let i = 0; i < DISASTER_TYPES.length; i += 2) {
+    rows.push(DISASTER_TYPES.slice(i, i + 2).map((d) => M5(`${d.emoji} ${d.nameFa}`, `adm:disaster:type:${d.type}`)));
+  }
+  rows.push([M5("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644", "adm:home")]);
+  return rows;
+}
+async function sendDisasterPicker(ctx, chatId, messageId) {
+  const text = [
+    "\u{1F32A}\uFE0F <b>\u0645\u062F\u06CC\u0631\u06CC\u062A \u062E\u0633\u0627\u0631\u0627\u062A (\u067E\u0646\u0644 \u0627\u062F\u0645\u06CC\u0646)</b>",
+    "",
+    "\u0646\u0648\u0639 \u062E\u0633\u0627\u0631\u062A \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F\u061B \u0633\u067E\u0633 \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0648 \u0634\u062F\u062A (\u06F1 \u062A\u0627 \u06F1\u06F0\u06F0\u066A) \u067E\u0631\u0633\u06CC\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.",
+    "\u062E\u0633\u0627\u0631\u0627\u062A \u0645\u0627\u0644\u06CC \u0648 \u0645\u0646\u0627\u0628\u0639 \u0627\u0632 \u062F\u0627\u0631\u0627\u06CC\u06CC \u0648\u0627\u0642\u0639\u06CC \u06A9\u0634\u0648\u0631 \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u062E\u0648\u062F\u06A9\u0627\u0631 \u06A9\u0633\u0631 \u0645\u06CC\u200C\u0634\u0648\u0646\u062F (\u0628\u0647\u200C\u0635\u0648\u0631\u062A \u062F\u0633\u062A\u06CC \u0648\u0627\u0631\u062F \u0646\u0645\u06CC\u200C\u0634\u0648\u0646\u062F).",
+    "\u0627\u06CC\u0646 \u0628\u062E\u0634 \u0627\u0632 \u0633\u06CC\u0633\u062A\u0645 \u0628\u0644\u0627\u06CC\u0627\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u062C\u062F\u0627\u0633\u062A."
+  ].join("\n");
+  await deliver(ctx, chatId, messageId, text, disasterAdminRows());
+}
+async function sendFactoryPicker(ctx, chatId, messageId, kind) {
+  const templates = await adminListEquipment(ctx.db, { categoryKey: kind === "factory" ? "factories" : "mines", limit: 8 });
+  const rows = templates.map((t) => [M5(`#${t.id} ${escapeHtml(t.nameFa)}`, `adm:${kind}:tpl:${t.id}`)]);
+  rows.push([M5("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644", "adm:home")]);
+  const text = kind === "factory" ? "\u{1F3ED} <b>\u0627\u0641\u0632\u0648\u062F\u0646 \u06A9\u0627\u0631\u062E\u0627\u0646\u0647</b>\n\n\u0642\u0627\u0644\u0628 \u06A9\u0627\u0631\u062E\u0627\u0646\u0647 \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F\u061B \u0633\u067E\u0633 \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0648 \u062A\u0639\u062F\u0627\u062F \u067E\u0631\u0633\u06CC\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F:" : "\u26CF\uFE0F <b>\u0627\u0641\u0632\u0648\u062F\u0646 \u0645\u0639\u062F\u0646</b>\n\n\u0642\u0627\u0644\u0628 \u0645\u0639\u062F\u0646 \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F\u061B \u0633\u067E\u0633 \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0648 \u062A\u0639\u062F\u0627\u062F \u067E\u0631\u0633\u06CC\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F:";
+  await deliver(ctx, chatId, messageId, text, rows);
+}
+async function renderAdminWars(ctx, chatId, messageId) {
+  const wars = await ctx.db.all(
+    sql`SELECT w.id, w.status, a.name AS a, d.name AS b, a.flag AS aflag, d.flag AS bflag, w.started_at
+          FROM wars w JOIN nations a ON a.id = w.attacker_nation_id JOIN nations d ON d.id = w.defender_nation_id
+         WHERE w.status IN ('proposed','accepted','active','peace_requested')
+         ORDER BY w.id DESC LIMIT 8`
+  );
+  const text = [
+    "\u2694\uFE0F <b>\u0645\u062F\u06CC\u0631\u06CC\u062A \u062C\u0646\u06AF\u200C\u0647\u0627</b>",
+    "",
+    wars.length === 0 ? "\u062C\u0646\u06AF \u0641\u0639\u0627\u0644\u06CC \u062B\u0628\u062A \u0646\u0634\u062F\u0647 \u0627\u0633\u062A." : "",
+    ...wars.map((w) => `#${w.id} | ${w.aflag} ${escapeHtml(w.a)} \u2694\uFE0F ${w.bflag} ${escapeHtml(w.b)} | ${w.status}`)
+  ].filter(Boolean).join("\n");
+  const inline = wars.map((w) => [M5(`\u{1F6D1} \u062E\u0627\u062A\u0645\u0647\u0654 \u062C\u0646\u06AF #${w.id}`, `adm:war:end:${w.id}`)]);
+  inline.push([M5("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644", "adm:home")]);
+  await deliver(ctx, chatId, messageId, text, inline);
+}
+async function recomputeAndPublishRankings(ctx) {
+  const total = await recomputeRankings(ctx.db, ctx.settings);
+  const res = await publishRankingsToChannel(ctx, 10);
+  return { total, delivered: res.delivered };
+}
+async function deliver(ctx, chatId, messageId, text, inline) {
+  if (messageId) await ctx.tg.editMessageText(chatId, messageId, text, inline);
+  else await ctx.tg.sendMessage(chatId, text, { inline });
+}
+
 // apps/worker/src/bot/handlers.ts
+init_currencyService();
 function createBotCtx(env, db, fetchImpl) {
   configureTelegramApiBase(env.TELEGRAM_API_BASE);
   return {
@@ -18986,11 +21488,10 @@ async function handleUserMessage(ctx, message, updateId) {
     await ctx.tg.sendMessage(message.chat.id, "\u062F\u0631 \u0627\u06CC\u0646 \u0645\u0631\u062D\u0644\u0647 \u0641\u0642\u0637 <b>\u0645\u062A\u0646</b> \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F.");
     return { handled: "empty" };
   }
-  if (flow?.state === "onb:name") {
-    return continueOnboarding(ctx, identity.userId, from.id, "name", text);
-  }
-  if (flow?.state === "onb:leader") {
-    return continueOnboarding(ctx, identity.userId, from.id, "leader", text);
+  if (flow?.state === "onb:name" || flow?.state === "onb:leader" || flow?.state === "onb:flag") {
+    await clearFlow(ctx.db, identity.userId);
+    await sendTierPicker(ctx, message.chat.id);
+    return { handled: "tier_picker_stale" };
   }
   if (flow?.state === "stmt:text") {
     const nation = await currentNation(ctx, identity.userId);
@@ -19015,6 +21516,45 @@ async function handleUserMessage(ctx, message, updateId) {
     await ctx.tg.sendMessage(message.chat.id, preview, { inline: yesNoRows("sp") });
     return { handled: "statement_preview" };
   }
+  if (flow?.state === "fxflow") {
+    return handleFxFlowMessage(ctx, identity.userId, message.chat.id, flow, text);
+  }
+  if (flow?.state === "wdeclflow") {
+    return handleWDeclFlowMessage(ctx, identity.userId, message.chat.id, flow, text);
+  }
+  if (flow?.state === "admflow") {
+    return handleAdminFlowMessage(ctx, identity.userId, identity.role, from.id, message.chat.id, flow, text);
+  }
+  if (text === "\u{1F4B0} \u062F\u0627\u0631\u0627\u06CC\u06CC") {
+    await sendAssetsCardFor(ctx, message.chat.id, identity.userId);
+    return { handled: "reply:assets" };
+  }
+  if (text === "\u{1F6E1}\uFE0F \u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0634\u0648\u0631") {
+    const nation = await currentNation(ctx, identity.userId);
+    if (!nation) {
+      await ctx.tg.sendMessage(message.chat.id, "\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.", { inline: [[{ text: "\u{1F3F3}\uFE0F \u0633\u0627\u062E\u062A \u06A9\u0634\u0648\u0631", callback_data: "new" }]] });
+      return { handled: "reply:manage:no_nation" };
+    }
+    await sendManageMenu(ctx, message.chat.id);
+    return { handled: "reply:manage" };
+  }
+  if (text === "\u2694\uFE0F \u062D\u0645\u0644\u0647") {
+    const nation = await currentNation(ctx, identity.userId);
+    if (!nation) {
+      await ctx.tg.sendMessage(message.chat.id, "\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.", { inline: [[{ text: "\u{1F3F3}\uFE0F \u0633\u0627\u062E\u062A \u06A9\u0634\u0648\u0631", callback_data: "new" }]] });
+      return { handled: "reply:attack:no_nation" };
+    }
+    await sendAttackIntro(ctx, message.chat.id, nation.id);
+    return { handled: "reply:attack" };
+  }
+  if (text === "\u{1F4B1} \u0628\u0627\u0632\u0627\u0631 \u0627\u0631\u0632") {
+    await sendCurrencyHome(ctx, message.chat.id);
+    return { handled: "reply:fx" };
+  }
+  if (text === "\u{1F310} \u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC") {
+    await sendDiplomacyMenuFor(ctx, message.chat.id, identity.userId);
+    return { handled: "reply:diplomacy" };
+  }
   if (text === "\u{1F381} \u062C\u0648\u0627\u06CC\u0632 \u0631\u0648\u0632\u0627\u0646\u0647") {
     await sendPrizesCard(ctx, message.chat.id, identity.userId);
     return { handled: "reply:prizes" };
@@ -19025,6 +21565,8 @@ async function handleUserMessage(ctx, message, updateId) {
       await ctx.tg.sendMessage(message.chat.id, "\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.", { inline: [[{ text: "\u{1F3F3}\uFE0F \u0633\u0627\u062E\u062A \u06A9\u0634\u0648\u0631", callback_data: "new" }]] });
       return { handled: "reply:defense:no_nation" };
     }
+    const pending = await pendingStrikesCard(ctx, nation);
+    if (pending) await ctx.tg.sendMessage(message.chat.id, pending.text, { inline: pending.inline });
     await renderDefenseArranger(ctx, message.chat.id, null, identity.userId, nation);
     return { handled: "reply:defense" };
   }
@@ -19063,13 +21605,150 @@ async function handleUserMessage(ctx, message, updateId) {
   const mapped = REPLY_TO_LABEL[text];
   if (mapped) {
     await renderPage(ctx, message.chat.id, identity.userId, mapped === "menu" ? "dashboard" : mapped, message.message_id);
-    if (mapped === "country") {
+    if (mapped === "marketplace") {
       await ctx.tg.sendMessage(message.chat.id, CATEGORY_ENTRY_TEXT, { reply: CATEGORY_KEYPAD });
     }
     return { handled: `reply:${mapped}` };
   }
   await ctx.tg.sendMessage(message.chat.id, "\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647. \u0627\u0632 \u0645\u0646\u0648\u06CC \u067E\u0627\u06CC\u06CC\u0646 \u06CC\u0627 /menu \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u06A9\u0646\u06CC\u062F.");
   return { handled: "unknown" };
+}
+var ADMIN_STEP_PROMPTS = {
+  credit_nation: "\u{1F4B0} <b>\u0627\u0641\u0632\u0627\u06CC\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC</b>\n\n\u{1F194} \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  credit_amount: "\u{1F4B0} \u0645\u0628\u0644\u063A \u0627\u0641\u0632\u0627\u06CC\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC \u0631\u0627 \u0628\u0647 \u0633\u06A9\u0647 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:",
+  debit_nation: "\u{1F4B8} <b>\u06A9\u0627\u0647\u0634 \u0645\u0648\u062C\u0648\u062F\u06CC</b>\n\n\u{1F194} \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  debit_amount: "\u{1F4B8} \u0645\u0628\u0644\u063A \u06A9\u0633\u0631 \u0627\u0632 \u062E\u0632\u0627\u0646\u0647 \u0631\u0627 \u0628\u0647 \u0633\u06A9\u0647 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:",
+  give_nation: "\u{1F4E6} <b>\u0627\u0641\u0632\u0648\u062F\u0646 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A</b>\n\n\u{1F194} \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  give_template: "\u{1F4E6} \u0634\u0646\u0627\u0633\u0647\u0654 \u062A\u062C\u0647\u06CC\u0632 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  give_qty: "\u{1F4E6} \u062A\u0639\u062F\u0627\u062F \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:",
+  take_nation: "\u{1F5D1}\uFE0F <b>\u062D\u0630\u0641 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A</b>\n\n\u{1F194} \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  take_template: "\u{1F5D1}\uFE0F \u0634\u0646\u0627\u0633\u0647\u0654 \u062A\u062C\u0647\u06CC\u0632 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  take_qty: "\u{1F5D1}\uFE0F \u062A\u0639\u062F\u0627\u062F \u062D\u0630\u0641 \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:",
+  factory_qty: "\u{1F3ED} \u062A\u0639\u062F\u0627\u062F \u0648\u0627\u062D\u062F \u0627\u0636\u0627\u0641\u0647\u200C\u0634\u062F\u0647 \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:",
+  mine_qty: "\u26CF\uFE0F \u062A\u0639\u062F\u0627\u062F \u0648\u0627\u062D\u062F \u0627\u0636\u0627\u0641\u0647\u200C\u0634\u062F\u0647 \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:",
+  disaster_nation: "\u{1F194} \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  disaster_severity: "\u26A0\uFE0F \u0634\u062F\u062A \u062E\u0633\u0627\u0631\u062A \u0631\u0627 \u0628\u06CC\u0646 \u06F1 \u062A\u0627 \u06F1\u06F0\u06F0 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:",
+  reward_nation: "\u{1F381} <b>\u0627\u0631\u0633\u0627\u0644 \u062C\u0627\u06CC\u0632\u0647</b>\n\n\u{1F194} \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  reward_amount: "\u{1F381} \u0645\u0628\u0644\u063A \u062C\u0627\u06CC\u0632\u0647 \u0631\u0627 \u0628\u0647 \u0633\u06A9\u0647 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:",
+  rename_nation: "\u270F\uFE0F <b>\u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631</b>\n\n\u{1F194} \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  rename_name: "\u270F\uFE0F \u0646\u0627\u0645 \u062C\u062F\u06CC\u062F \u06A9\u0634\u0648\u0631 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F (\u06F3 \u062A\u0627 \u06F3\u06F0 \u0646\u0648\u06CC\u0633\u0647):",
+  flag_nation: "\u{1F3F3}\uFE0F <b>\u062A\u063A\u06CC\u06CC\u0631 \u067E\u0631\u0686\u0645 \u06A9\u0634\u0648\u0631</b>\n\n\u{1F194} \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  flag_value: "\u{1F3F3}\uFE0F \u067E\u0631\u0686\u0645 \u062C\u062F\u06CC\u062F \u0631\u0627 \u0627\u06CC\u0645\u0648\u062C\u06CC\u200C\u0648\u0627\u0631 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F (\u0645\u062B\u0644\u0627\u064B \u{1F1EE}\u{1F1F7}):",
+  assign_telegram: "\u{1F3F4} <b>\u062A\u0639\u06CC\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u0628\u0627\u0632\u06CC\u06A9\u0646</b>\n\n\u{1F194} \u0622\u06CC\u062F\u06CC \u0639\u062F\u062F\u06CC \u062A\u0644\u06AF\u0631\u0627\u0645 \u0628\u0627\u0632\u06CC\u06A9\u0646 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:",
+  assign_name: "\u{1F3F4} \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F (\u06F3 \u062A\u0627 \u06F3\u06F0 \u0646\u0648\u06CC\u0633\u0647):",
+  news_text: "\u{1F4F0} <b>\u0627\u062E\u0628\u0627\u0631 \u062C\u0647\u0627\u0646</b>\n\n\u0645\u062A\u0646 \u062E\u0628\u0631 \u0631\u0627 \u0628\u0646\u0648\u06CC\u0633\u06CC\u062F\u061B \u067E\u0633 \u0627\u0632 \u062A\u0623\u06CC\u06CC\u062F \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC \u0628\u0627\u0632\u06CC \u0645\u0646\u062A\u0634\u0631 \u0645\u06CC\u200C\u0634\u0648\u062F:",
+  broadcast_text: "\u{1F4E2} <b>\u067E\u06CC\u0627\u0645 \u0647\u0645\u06AF\u0627\u0646\u06CC</b>\n\n\u0645\u062A\u0646 \u067E\u06CC\u0627\u0645 \u0647\u0645\u06AF\u0627\u0646\u06CC \u0631\u0627 \u0628\u0646\u0648\u06CC\u0633\u06CC\u062F\u061B \u0628\u0631\u0627\u06CC \u0647\u0645\u0647\u0654 \u06A9\u0634\u0648\u0631\u0647\u0627 \u0648 \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC \u0627\u0631\u0633\u0627\u0644 \u0645\u06CC\u200C\u0634\u0648\u062F:"
+};
+async function handleFxFlowMessage(ctx, userId, chatId, flow, text) {
+  const data = safeJson3(flow.data);
+  if (data.step !== "qty") {
+    await clearFlow(ctx.db, userId);
+    return { handled: "fx:reset" };
+  }
+  const qty = Math.floor(Number(String(text).replace(/[٬,\s]/g, "")));
+  if (!Number.isFinite(qty) || qty <= 0 || qty > 1e9) {
+    await ctx.tg.sendMessage(chatId, "\u26A0\uFE0F \u062A\u0639\u062F\u0627\u062F \u0645\u0639\u062A\u0628\u0631 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F (\u0639\u062F\u062F \u0635\u062D\u06CC\u062D \u0628\u0632\u0631\u06AF\u200C\u062A\u0631 \u0627\u0632 \u0635\u0641\u0631).");
+    return { handled: "fx:qty:bad" };
+  }
+  const currency = String(data.currency ?? "usd");
+  const side = data.side === "sell" ? "sell" : "buy";
+  const rate = await getCurrencyRate(ctx.db, currency);
+  if (!rate) {
+    await clearFlow(ctx.db, userId);
+    await ctx.tg.sendMessage(chatId, "\u0627\u06CC\u0646 \u0627\u0631\u0632 \u062F\u0631 \u0628\u0627\u0632\u0627\u0631 \u0645\u0648\u062C\u0648\u062F \u0646\u06CC\u0633\u062A.");
+    return { handled: "fx:bad_currency" };
+  }
+  const unit = side === "buy" ? rate.buy_rate : rate.sell_rate;
+  const total = Math.round(qty * unit);
+  const nation = await currentNation(ctx, userId);
+  await ctx.db.run(
+    sql`UPDATE bot_flow_states SET state = 'fxflow', data = ${JSON.stringify({ step: "confirm", side, currency, qty })}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId}`
+  );
+  await ctx.tg.sendMessage(
+    chatId,
+    [
+      `${side === "buy" ? "\u{1F6D2} \u062E\u0631\u06CC\u062F" : "\u{1F4B8} \u0641\u0631\u0648\u0634"} ${rate.emoji} <b>${escapeHtml(rate.name_fa)}</b>`,
+      "",
+      statLine("\u062A\u0639\u062F\u0627\u062F", formatNumber2(qty)),
+      statLine("\u0646\u0631\u062E \u0647\u0631 \u0648\u0627\u062D\u062F", coins(unit)),
+      statLine("\u0645\u0628\u0644\u063A \u06A9\u0644", coins(total)),
+      ...nation ? [statLine("\u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647", coins(nation.treasury))] : [],
+      "",
+      "\u062A\u0623\u06CC\u06CC\u062F \u0645\u06CC\u200C\u06A9\u0646\u06CC\u062F\u061F"
+    ].join("\n"),
+    { inline: fxConfirmRows() }
+  );
+  return { handled: "fx:confirm" };
+}
+async function handleWDeclFlowMessage(ctx, userId, chatId, flow, text) {
+  const nation = await currentNation(ctx, userId);
+  if (!nation) {
+    await clearFlow(ctx.db, userId);
+    return { handled: "wdecl:no_nation" };
+  }
+  const data = safeJson3(flow.data);
+  if (data.step !== "description") {
+    await clearFlow(ctx.db, userId);
+    return { handled: "wdecl:reset" };
+  }
+  const description = text.trim().slice(0, 500);
+  if (description.length < 3) {
+    await ctx.tg.sendMessage(chatId, "\u0634\u0631\u062D \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u062E\u06CC\u0644\u06CC \u06A9\u0648\u062A\u0627\u0647 \u0627\u0633\u062A (\u062D\u062F\u0627\u0642\u0644 \u06F3 \u0646\u0648\u06CC\u0633\u0647):");
+    return { handled: "wdecl:retry" };
+  }
+  const target = await ctx.db.first(sql`SELECT name, flag FROM nations WHERE id = ${Number(data.targetId)}`);
+  await ctx.db.run(
+    sql`UPDATE bot_flow_states SET state = 'wdeclflow', data = ${JSON.stringify({ step: "confirm", targetId: Number(data.targetId), description })}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId}`
+  );
+  await ctx.tg.sendMessage(
+    chatId,
+    [
+      "\u2694\uFE0F <b>\u067E\u06CC\u0634\u200C\u0646\u0645\u0627\u06CC\u0634 \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF</b>",
+      "",
+      `${nation.flag} ${escapeHtml(nation.name)} \u0628\u0647 ${target?.flag ?? ""} <b>${escapeHtml(target?.name ?? "?")}</b>`,
+      "",
+      "\u{1F4F0} \u0634\u0631\u062D:",
+      escapeHtml(description),
+      "",
+      "\u062A\u0623\u06CC\u06CC\u062F \u0645\u06CC\u200C\u06A9\u0646\u06CC\u062F\u061F \u067E\u0633 \u0627\u0632 \u062A\u0623\u06CC\u06CC\u062F\u060C \u062E\u0628\u0631 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC \u0645\u0646\u062A\u0634\u0631 \u0645\u06CC\u200C\u0634\u0648\u062F."
+    ].join("\n"),
+    { inline: yesNoRows("wdeclc") }
+  );
+  return { handled: "wdecl:preview" };
+}
+async function handleAdminFlowMessage(ctx, userId, role, telegramId, chatId, flowRow, text) {
+  if (!isAdmin(role) || !await isPrimaryAdmin(ctx, ctx.db, telegramId)) {
+    await clearFlow(ctx.db, userId);
+    await ctx.tg.sendMessage(chatId, "\u0627\u06CC\u0646 \u0628\u062E\u0634 \u0641\u0642\u0637 \u0628\u0631\u0627\u06CC \u0645\u062F\u06CC\u0631 \u0627\u0635\u0644\u06CC \u0631\u0628\u0627\u062A \u0627\u0633\u062A.");
+    return { handled: "adm:forbidden" };
+  }
+  const flow = decodeFlow(flowRow.data);
+  if (!flow) {
+    await clearFlow(ctx.db, userId);
+    return { handled: "adm:bad_flow" };
+  }
+  const outcome = await handleAdminFlowText(ctx, userId, chatId, flow, text);
+  if (outcome.state === "continue") {
+    await ctx.db.run(
+      sql`UPDATE bot_flow_states SET data = ${encodeFlow(outcome.data)}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId}`
+    );
+    await ctx.tg.sendMessage(chatId, ADMIN_STEP_PROMPTS[outcome.data.step] ?? "\u0645\u0631\u062D\u0644\u0647\u0654 \u0628\u0639\u062F\u06CC \u0631\u0627 \u062A\u06A9\u0645\u06CC\u0644 \u06A9\u0646\u06CC\u062F:");
+    return { handled: `adm:${outcome.data.step}` };
+  }
+  if (outcome.state === "confirm") {
+    await ctx.db.run(
+      sql`UPDATE bot_flow_states SET state = 'admconfirm', data = ${JSON.stringify(outcome.data)}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId}`
+    );
+    await ctx.tg.sendMessage(chatId, adminConfirmSummary(outcome.summary), { inline: ADMIN_CONFIRM_ROWS() });
+    return { handled: "adm:confirm" };
+  }
+  if (outcome.state === "done") {
+    await clearFlow(ctx.db, userId);
+    await ctx.tg.sendMessage(chatId, outcome.message);
+    return { handled: "adm:done" };
+  }
+  await ctx.tg.sendMessage(chatId, `\u26A0\uFE0F ${outcome.message}`);
+  return { handled: "adm:error" };
 }
 async function handleCommand(ctx, message, updateId) {
   const from = message.from;
@@ -19086,13 +21765,17 @@ async function handleCommand(ctx, message, updateId) {
     case "/start": {
       const startParam = parts[1] ?? "";
       if (startParam.startsWith("admin")) {
-        await ctx.tg.sendMessage(message.chat.id, `\u{1F6E0}\uFE0F \u067E\u0646\u0644 \u0645\u062F\u06CC\u0631\u06CC\u062A: <a href="${ctx.webAppUrl.replace("/app/player", "/app/admin")}">\u0628\u0627\u0632 \u06A9\u0631\u062F\u0646</a>`);
-        if (identity.role === "player") {
-          await ctx.tg.sendMessage(message.chat.id, "\u0634\u0645\u0627 \u0646\u0642\u0634 \u0645\u062F\u06CC\u0631\u06CC\u062A\u06CC \u0646\u062F\u0627\u0631\u06CC\u062F\u061B \u062F\u0633\u062A\u0631\u0633\u06CC \u0627\u0632 \u067E\u0646\u0644 \u0627\u062F\u0645\u06CC\u0646 \u062A\u0648\u0633\u0637 Super Admin \u062F\u0627\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.");
+        if (await isPrimaryAdmin(ctx, ctx.db, from.id)) {
+          await sendAdminPanel(ctx, message.chat.id);
+        } else {
+          await ctx.tg.sendMessage(message.chat.id, "\u0627\u06CC\u0646 \u0628\u062E\u0634 \u0641\u0642\u0637 \u0628\u0631\u0627\u06CC \u0645\u062F\u06CC\u0631 \u0627\u0635\u0644\u06CC \u0631\u0628\u0627\u062A \u0627\u0633\u062A.");
         }
         return { handled: "start:admin" };
       }
-      if (nations.length === 0) return startOnboarding(ctx, message, identity.userId);
+      if (nations.length === 0) {
+        await sendTierPicker(ctx, message.chat.id);
+        return { handled: "start:tier" };
+      }
       await ctx.tg.sendMessage(message.chat.id, await welcomeText(ctx, identity.userId), { inline: mainMenu(ctx.webAppUrl) });
       return { handled: "start" };
     }
@@ -19120,7 +21803,10 @@ async function handleCommand(ctx, message, updateId) {
       await ctx.tg.sendMessage(message.chat.id, helpText(), { inline: backButton("\u{1F3E0} \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC") });
       return { handled: "help" };
     case "/menu":
-      if (nations.length === 0) return startOnboarding(ctx, message, identity.userId);
+      if (nations.length === 0) {
+        await sendTierPicker(ctx, message.chat.id);
+        return { handled: "menu:tier" };
+      }
       await ctx.tg.sendMessage(message.chat.id, await welcomeText(ctx, identity.userId), { inline: mainMenu(ctx.webAppUrl) });
       await sendMainMenu(ctx, message.chat.id);
       return { handled: "menu" };
@@ -19209,79 +21895,17 @@ async function welcomeText(ctx, userId) {
     ``,
     statLine("\u062E\u0632\u0627\u0646\u0647", coins(view.economy.treasury)),
     statLine("\u062F\u0631\u0622\u0645\u062F \u0647\u0631 \u062F\u0648\u0631\u0647", coins(view.economy.netIncome)),
-    statLine("\u0642\u062F\u0631\u062A \u0646\u0638\u0627\u0645\u06CC", formatNumber(view.military.militaryPower)),
+    statLine("\u0642\u062F\u0631\u062A \u0646\u0638\u0627\u0645\u06CC", formatNumber2(view.military.militaryPower)),
     statLine("\u0631\u062A\u0628\u0647 \u062C\u0647\u0627\u0646\u06CC", `#${view.nation.worldRank}`),
     statLine("\u0645\u062A\u062D\u062F\u0627\u0646", String(rel.allies)),
     statLine("\u062F\u0634\u0645\u0646\u0627\u0646", String(rel.enemies)),
     statLine("\u0648\u0636\u0639\u06CC\u062A \u06A9\u0634\u0648\u0631", statusLabel(nation.status)),
     ``,
-    `\u{1F4B0} \u062F\u0631\u0622\u0645\u062F \u0622\u0645\u0627\u062F\u0647 \u062F\u0631\u06CC\u0627\u0641\u062A: ${formatNumber(view.economy.pendingIncome ?? 0)} \u0633\u06A9\u0647 \u2014 \u0627\u0632 \xAB\u{1F3E6} \u0628\u0627\u0646\u06A9 \u0645\u0631\u06A9\u0632\u06CC\xBB`
+    `\u{1F4B0} \u062F\u0631\u0622\u0645\u062F \u0622\u0645\u0627\u062F\u0647 \u062F\u0631\u06CC\u0627\u0641\u062A: ${formatNumber2(view.economy.pendingIncome ?? 0)} \u0633\u06A9\u0647 \u2014 \u0627\u0632 \xAB\u{1F3E6} \u0628\u0627\u0646\u06A9 \u0645\u0631\u06A9\u0632\u06CC\xBB`
   ].join("\n");
 }
 function statusLabel(status) {
   return { active: "\u0641\u0639\u0627\u0644", frozen: "\u0645\u0646\u062C\u0645\u062F", banned: "\u0645\u0633\u062F\u0648\u062F", at_war: "\u062F\u0631 \u062D\u0627\u0644 \u062C\u0646\u06AF", dissolved: "\u0645\u0646\u062D\u0644\u200C\u0634\u062F\u0647" }[status] ?? status;
-}
-async function startOnboarding(ctx, message, userId) {
-  await ctx.db.run(
-    sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
-         VALUES (${userId}, 'onb:name', NULL, ${nowSeconds()}, ${nowSeconds() + 86400})
-         ON CONFLICT (user_id) DO UPDATE SET state = 'onb:name', data = NULL, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
-  );
-  await ctx.tg.sendMessage(message.chat.id, `${ctx.settings.branding.welcomeText}
-
-${ctx.settings.branding.nationNamePrompt}`, {
-    inline: [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "flow:cancel" }]]
-  });
-  return { handled: "onboarding" };
-}
-async function continueOnboarding(ctx, userId, telegramId, step, text) {
-  if (step === "name") {
-    const name2 = text.slice(0, 30);
-    if (name2.trim().length < 3) {
-      await ctx.tg.sendMessage(telegramId, ctx.settings.branding.nationNamePrompt);
-      return { handled: "onb:retry" };
-    }
-    const dup = await ctx.db.first(sql`SELECT id FROM nations WHERE name = ${name2.trim()} COLLATE NOCASE`);
-    if (dup) {
-      await ctx.tg.sendMessage(telegramId, "\u26A0\uFE0F \u0627\u06CC\u0646 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0642\u0628\u0644\u0627\u064B \u062B\u0628\u062A \u0634\u062F\u0647 \u0627\u0633\u062A.\n" + ctx.settings.branding.nationNamePrompt);
-      return { handled: "onb:duplicate" };
-    }
-    await ctx.db.run(
-      sql`UPDATE bot_flow_states SET state = 'onb:leader', data = ${JSON.stringify({ name: name2.trim() })}, updated_at = ${nowSeconds()} WHERE user_id = ${userId}`
-    );
-    await ctx.tg.sendMessage(telegramId, ctx.settings.branding.leaderNamePrompt, { inline: [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "flow:cancel" }]] });
-    return { handled: "onb:leader" };
-  }
-  const flow = await ctx.db.first(sql`SELECT data FROM bot_flow_states WHERE user_id = ${userId}`);
-  const name = safeJson3(flow?.data)?.name ?? text.slice(0, 30);
-  const leaderName = text.slice(0, 40).trim();
-  if (leaderName.length < 2) {
-    await ctx.tg.sendMessage(telegramId, ctx.settings.branding.leaderNamePrompt);
-    return { handled: "onb:retry" };
-  }
-  await ctx.db.run(sql`UPDATE bot_flow_states SET state = 'onb:flag', data = ${JSON.stringify({ name, leaderName })} WHERE user_id = ${userId}`);
-  await ctx.tg.sendMessage(telegramId, ctx.settings.branding.flagPrompt, { inline: flagKeyboard() });
-  return { handled: "onb:flag" };
-}
-async function finishOnboarding(ctx, userId, telegramId, flag) {
-  const flow = await ctx.db.first(sql`SELECT data FROM bot_flow_states WHERE user_id = ${userId}`);
-  const data = safeJson3(flow?.data);
-  const name = String(data.name ?? "");
-  const leaderName = String(data.leaderName ?? "");
-  if (!name || !leaderName) {
-    await clearFlow(ctx.db, userId);
-    await ctx.tg.sendMessage(telegramId, "\u0645\u062A\u0623\u0633\u0641\u0627\u0646\u0647 \u0645\u0631\u0627\u062D\u0644 \u062B\u0628\u062A\u200C\u0646\u0627\u0645 \u0646\u0627\u062A\u0645\u0627\u0645 \u0645\u0627\u0646\u062F. \u062F\u0648\u0628\u0627\u0631\u0647 /start \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F.");
-    return;
-  }
-  try {
-    const result = await createNation(ctx.db, { userId, telegramId }, { name, leaderName, flag }, ctx.settings);
-    await clearFlow(ctx.db, userId);
-    await ctx.tg.sendMessage(telegramId, `\u2705 ${result.summary}`, { inline: mainMenu(ctx.webAppUrl) });
-    await sendMainMenu(ctx, telegramId);
-  } catch (err) {
-    const message = err instanceof ApiError ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u062B\u0628\u062A \u06A9\u0634\u0648\u0631. \u062F\u0648\u0628\u0627\u0631\u0647 \u062A\u0644\u0627\u0634 \u06A9\u0646\u06CC\u062F.";
-    await ctx.tg.sendMessage(telegramId, `\u26A0\uFE0F ${escapeHtml(message)}`, { inline: [[{ text: "\u{1F501} \u062A\u0644\u0627\u0634 \u062F\u0648\u0628\u0627\u0631\u0647", callback_data: "new" }]] });
-  }
 }
 function safeJson3(v) {
   try {
@@ -19330,22 +21954,64 @@ async function handleCallback(ctx, cb, updateId) {
         await answer();
         return { handled: "flow_cancel" };
       case "new": {
-        if (!ctx.tg.enabled) throw ApiError.internal("\u0631\u0628\u0627\u062A \u067E\u06CC\u06A9\u0631\u0628\u0646\u062F\u06CC \u0646\u0634\u062F\u0647 \u0627\u0633\u062A.");
-        await startOnboardingCallback(ctx, chatId, messageId, identity.userId);
+        await sendTierPicker(ctx, chatId, { editMessageId: messageId });
         await answer();
-        return { handled: "onboarding" };
+        return { handled: "tier_picker" };
       }
-      case "flag": {
-        const flag = FLAG_CHOICES[Number(rest[0])] ?? "\u{1F3F3}\uFE0F";
-        await finishOnboarding(ctx, identity.userId, chatId, flag);
+      case "tier": {
+        const tier = String(rest[0] ?? "");
+        if (!["vip", "medium", "regular", "group"].includes(tier)) {
+          await answer("\u062F\u0633\u062A\u0647\u0654 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.", true);
+          return { handled: "tier:invalid" };
+        }
+        await sendTierList(ctx, chatId, tier, { editMessageId: messageId });
         await answer();
-        return { handled: "flag" };
+        return { handled: `tier:${tier}` };
       }
-      case "nav":
-        await renderPageCallback(ctx, chatId, messageId, identity.userId, rest[0]);
-        if (rest[0] === "country") await ctx.tg.sendMessage(chatId, CATEGORY_ENTRY_TEXT, { reply: CATEGORY_KEYPAD });
+      case "pick": {
+        await sendPickInfo(ctx, chatId, String(rest[0] ?? ""), { editMessageId: messageId });
         await answer();
-        return { handled: `nav:${rest[0]}` };
+        return { handled: "pick" };
+      }
+      case "vipbuy": {
+        await sendVipPurchase(ctx, chatId, String(rest[0] ?? ""), { editMessageId: messageId });
+        await answer();
+        return { handled: "vipbuy" };
+      }
+      case "claim": {
+        const existing = await currentNation(ctx, identity.userId);
+        if (existing) {
+          await answer("\u0634\u0645\u0627 \u0642\u0628\u0644\u0627\u064B \u06A9\u0634\u0648\u0631/\u06AF\u0631\u0648\u0647\u06A9 \u062F\u0627\u0631\u06CC\u062F.", true);
+          return { handled: "claim:already_owned" };
+        }
+        await claimAndReply(
+          ctx,
+          chatId,
+          { userId: identity.userId, telegramId: from.id, firstName: from.first_name ?? null },
+          String(rest[0] ?? ""),
+          { editMessageId: messageId }
+        );
+        await answer();
+        return { handled: "claim" };
+      }
+      case "nav": {
+        const page = rest[0];
+        if (page === "country") {
+          await sendManageMenu(ctx, chatId, { editMessageId: messageId });
+          await answer();
+          return { handled: "nav:manage" };
+        }
+        if (page === "war") {
+          const nation = await currentNation(ctx, identity.userId);
+          if (!nation) throw ApiError.forbidden("\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.");
+          await sendTargetGrid(ctx, "attack", chatId, nation.id, { editMessageId: messageId });
+          await answer();
+          return { handled: "nav:war" };
+        }
+        await renderPageCallback(ctx, chatId, messageId, identity.userId, page);
+        await answer();
+        return { handled: `nav:${page}` };
+      }
       case "cat":
         await renderShopCategory(ctx, chatId, messageId, identity.userId, rest[0], Number(rest[1] ?? 0));
         await answer();
@@ -19377,7 +22043,7 @@ async function handleCallback(ctx, cb, updateId) {
             `${result.quantity.toLocaleString("en-US")} \u0639\u062F\u062F ${escapeHtml(result.nameFa)}`,
             statLine("\u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F", coins(result.unitPrice)),
             statLine("\u0645\u0628\u0644\u063A \u06A9\u0644", coins(result.totalCost)),
-            statLine("\u0645\u0648\u062C\u0648\u062F\u06CC \u062C\u062F\u06CC\u062F", formatNumber(result.newQuantity)),
+            statLine("\u0645\u0648\u062C\u0648\u062F\u06CC \u062C\u062F\u06CC\u062F", formatNumber2(result.newQuantity)),
             statLine("\u062E\u0632\u0627\u0646\u0647", coins(result.treasuryAfter))
           ].join("\n"),
           backButton()
@@ -19392,7 +22058,9 @@ async function handleCallback(ctx, cb, updateId) {
           return { handled: "war:list" };
         }
         if (rest[0] === "targets") {
-          await renderWarTargets(ctx, chatId, messageId, identity.userId, Number(rest[1] ?? 0));
+          const nation2 = await currentNation(ctx, identity.userId);
+          if (!nation2) throw ApiError.forbidden("\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.");
+          await sendTargetGrid(ctx, "attack", chatId, nation2.id, { editMessageId: messageId });
           await answer();
           return { handled: "war:targets" };
         }
@@ -19412,19 +22080,18 @@ async function handleCallback(ctx, cb, updateId) {
             await renderAttackPlanPicker(ctx, chatId, messageId, identity.userId, nation, targetIdNum);
             return { handled: "war:go:plan_required" };
           }
-          const res = await proposeWar(ctx.db, nation, targetIdNum, 0, ctx.settings, { userId: identity.userId, telegramId: from.id }, ctx.env.BOT_TOKEN, planArr);
+          const res = await createStrike(ctx.db, ctx.env, nation, targetIdNum, planArr, { userId: identity.userId, telegramId: from.id });
           await clearFlow(ctx.db, identity.userId);
           const committed = planArr.reduce((sum, e) => sum + e.quantity, 0);
           await ctx.tg.editMessageText(
             chatId,
             messageId,
-            `\u2694\uFE0F \u062D\u0645\u0644\u0647 \u0622\u063A\u0627\u0632 \u0634\u062F!
-\u0634\u0646\u0627\u0633\u0647 \u062C\u0646\u06AF: <b>${res.warId}</b>
-\u0646\u06CC\u0631\u0648\u0647\u0627\u06CC \u0645\u062A\u0639\u0647\u062F: <b>${committed.toLocaleString("en-US")} \u0648\u0627\u062D\u062F</b>
-\u0627\u062D\u062A\u0645\u0627\u0644 \u067E\u06CC\u0631\u0648\u0632\u06CC \u0645\u0647\u0627\u062C\u0645: ${percent(res.preview.attackerWinChance)}
+            `\u{1F680} \u062D\u0645\u0644\u0647 \u0645\u0648\u0634\u06A9\u06CC \u0627\u0646\u062C\u0627\u0645 \u0634\u062F!
+\u0634\u0646\u0627\u0633\u0647\u0654 \u0639\u0645\u0644\u06CC\u0627\u062A: <b>${res.strikeId}</b>
+\u0645\u0647\u0645\u0627\u062A \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${committed.toLocaleString("en-US")} \u0648\u0627\u062D\u062F</b>
 
-\u062E\u0628\u0631 \u0641\u0648\u0631\u06CC \u0628\u0631\u0627\u06CC \u062F\u0641\u0627\u0639 \u0627\u0631\u0633\u0627\u0644 \u0634\u062F. \u062C\u0646\u06AF \u0628\u0644\u0627\u0641\u0627\u0635\u0644\u0647 \u0634\u0631\u0648\u0639 \u0645\u06CC\u200C\u0634\u0648\u062F.`,
-            [[{ text: "\u{1F4DC} \u062C\u0646\u06AF\u200C\u0647\u0627\u06CC \u0645\u0646", callback_data: "war:list" }, { text: "\u{1F3E0} \u0645\u0646\u0648", callback_data: "m" }]]
+\u{1F6A8} \u0647\u0634\u062F\u0627\u0631 \u0628\u0647 \u0645\u062F\u0627\u0641\u0639 \u0627\u0631\u0633\u0627\u0644 \u0634\u062F\u061B \u0646\u062A\u06CC\u062C\u0647 \u067E\u0633 \u0627\u0632 \u0648\u0627\u06A9\u0646\u0634 \u0627\u0648 (\u06CC\u0627 \u067E\u0627\u06CC\u0627\u0646 \u0645\u0647\u0644\u062A) \u0645\u062D\u0627\u0633\u0628\u0647 \u0648 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC \u0645\u0646\u062A\u0634\u0631 \u0645\u06CC\u200C\u0634\u0648\u062F.`,
+            [[{ text: "\u{1F3E0} \u0645\u0646\u0648", callback_data: "m" }]]
           );
           await answer();
           return { handled: "war:go" };
@@ -19548,9 +22215,9 @@ async function handleCallback(ctx, cb, updateId) {
             [
               "\u{1F4B4} <b>\u062F\u0631\u0622\u0645\u062F \u06A9\u0634\u0648\u0631</b>",
               "",
-              `\u2705 <b>${formatNumber(result.total)} \u0633\u06A9\u0647</b> \u0627\u0632 \u062F\u0631\u0622\u0645\u062F \u062F\u0648\u0631\u0647\u200C\u0627\u06CC \u0628\u0647 \u062E\u0632\u0627\u0646\u0647 \u0648\u0627\u0631\u06CC\u0632 \u0634\u062F (${result.cycles} \u062F\u0648\u0631\u0647).`,
+              `\u2705 <b>${formatNumber2(result.total)} \u0633\u06A9\u0647</b> \u0627\u0632 \u062F\u0631\u0622\u0645\u062F \u062F\u0648\u0631\u0647\u200C\u0627\u06CC \u0628\u0647 \u062E\u0632\u0627\u0646\u0647 \u0648\u0627\u0631\u06CC\u0632 \u0634\u062F (${result.cycles} \u062F\u0648\u0631\u0647).`,
               "",
-              `\u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647: <b>${formatNumber(result.treasury)} \u0633\u06A9\u0647</b>`
+              `\u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647: <b>${formatNumber2(result.treasury)} \u0633\u06A9\u0647</b>`
             ].join("\n"),
             [[{ text: "\u0628\u0627\u0632\u06AF\u0634\u062A \u2B05 BACK", callback_data: "bank:home" }]]
           );
@@ -19573,9 +22240,9 @@ async function handleCallback(ctx, cb, updateId) {
               [
                 "\u{1F3E6} <b>\u0628\u0627\u0646\u06A9 \u0645\u0631\u06A9\u0632\u06CC \u06A9\u0634\u0648\u0631</b>",
                 "",
-                `\u2705 \u0648\u0627\u0645 <b>${formatNumber(res.principal)} \u0633\u06A9\u0647\u200C\u0627\u06CC</b> \u0628\u0647 \u062E\u0632\u0627\u0646\u0647 \u0648\u0627\u0631\u06CC\u0632 \u0634\u062F.`,
+                `\u2705 \u0648\u0627\u0645 <b>${formatNumber2(res.principal)} \u0633\u06A9\u0647\u200C\u0627\u06CC</b> \u0628\u0647 \u062E\u0632\u0627\u0646\u0647 \u0648\u0627\u0631\u06CC\u0632 \u0634\u062F.`,
                 "",
-                statLine("\u0645\u0628\u0644\u063A \u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A (\u0633\u0648\u062F \u06F1\u06F0\u066A)", `${formatNumber(res.repayAmount)} \u0633\u06A9\u0647`),
+                statLine("\u0645\u0628\u0644\u063A \u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A (\u0633\u0648\u062F \u06F1\u06F0\u066A)", `${formatNumber2(res.repayAmount)} \u0633\u06A9\u0647`),
                 statLine("\u0633\u0631\u0631\u0633\u06CC\u062F", dueDate),
                 "",
                 "\u062A\u0627 \u062A\u0633\u0648\u06CC\u0647 \u0627\u06CC\u0646 \u0648\u0627\u0645\u060C \u0627\u0645\u06A9\u0627\u0646 \u062F\u0631\u06CC\u0627\u0641\u062A \u0648\u0627\u0645 \u062C\u062F\u06CC\u062F \u0648\u062C\u0648\u062F \u0646\u062F\u0627\u0631\u062F."
@@ -19600,9 +22267,9 @@ async function handleCallback(ctx, cb, updateId) {
               [
                 "\u{1F3E6} <b>\u0628\u0627\u0646\u06A9 \u0645\u0631\u06A9\u0632\u06CC \u06A9\u0634\u0648\u0631</b>",
                 "",
-                `\u2705 \u0648\u0627\u0645 \u0634\u0645\u0627 \u062A\u0633\u0648\u06CC\u0647 \u0634\u062F. <b>${formatNumber(res.repayAmount)} \u0633\u06A9\u0647</b> \u0627\u0632 \u062E\u0632\u0627\u0646\u0647 \u06A9\u0633\u0631 \u0634\u062F.`,
+                `\u2705 \u0648\u0627\u0645 \u0634\u0645\u0627 \u062A\u0633\u0648\u06CC\u0647 \u0634\u062F. <b>${formatNumber2(res.repayAmount)} \u0633\u06A9\u0647</b> \u0627\u0632 \u062E\u0632\u0627\u0646\u0647 \u06A9\u0633\u0631 \u0634\u062F.`,
                 "",
-                `\u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647: <b>${formatNumber(res.treasury)} \u0633\u06A9\u0647</b>`
+                `\u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647: <b>${formatNumber2(res.treasury)} \u0633\u06A9\u0647</b>`
               ].join("\n"),
               [[{ text: "\u0628\u0627\u0632\u06AF\u0634\u062A \u2B05 BACK", callback_data: "bank:home" }]]
             );
@@ -19636,11 +22303,11 @@ async function handleCallback(ctx, cb, updateId) {
             await answer("\u0633\u0627\u0632\u0647 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.", true);
             return { handled: "build:ask:bad" };
           }
-          const state = await buildState(ctx.db, nation);
+          const state = await buildState(ctx.db, nation, nowSeconds(), ctx.env);
           const built = Boolean(state.buildings.find((x) => x.key === b.key)?.built);
           const text = built ? `${b.emoji} <b>${b.nameFa}</b>
 
-\u2705 \u0627\u06CC\u0646 \u0633\u0627\u0632\u0647 \u0642\u0628\u0644\u0627\u064B \u0633\u0627\u062E\u062A\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A.` : [`${b.emoji} <b>${b.nameFa}</b>`, "", escapeHtml(b.descFa), "", `\u0647\u0632\u06CC\u0646\u0647: <b>${formatNumber(b.cost)} \u0633\u06A9\u0647</b>`, "", "\u0633\u0627\u062E\u062A\u0647 \u0634\u0648\u062F\u061F"].join("\n");
+\u2705 \u0627\u06CC\u0646 \u0633\u0627\u0632\u0647 \u0642\u0628\u0644\u0627\u064B \u0633\u0627\u062E\u062A\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A.` : [`${b.emoji} <b>${b.nameFa}</b>`, "", escapeHtml(b.descFa), "", `\u0647\u0632\u06CC\u0646\u0647: <b>${formatNumber2(b.cost)} \u0633\u06A9\u0647</b>`, "", "\u0633\u0627\u062E\u062A\u0647 \u0634\u0648\u062F\u061F"].join("\n");
           const rows = built ? [[{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", callback_data: "build:home" }]] : [
             [
               { text: "\u2705 \u062A\u0623\u06CC\u06CC\u062F \u0648 \u0633\u0627\u062E\u062A", callback_data: `build:go:${b.key}` },
@@ -19654,7 +22321,7 @@ async function handleCallback(ctx, cb, updateId) {
         if (sub === "go") {
           const key = String(rest[1] ?? "");
           try {
-            const res = await construct(ctx.db, nation, key, nowSeconds(), buildSpeed(ctx.env));
+            const res = await construct(ctx.db, nation, key, nowSeconds(), buildSpeed(ctx.env), ctx.env);
             const doneLine = res.completed ? res.kind === "build" ? `\u{1F3D7}\uFE0F <b>${escapeHtml(res.building.nameFa)}</b> \u0633\u0627\u062E\u062A\u0647 \u0634\u062F!` : `\u23EB <b>${escapeHtml(res.building.nameFa)}</b> \u0628\u0647 \u0633\u0637\u062D ${res.level} \u0627\u0631\u062A\u0642\u0627 \u06CC\u0627\u0641\u062A!` : res.kind === "build" ? `\u{1F6A7} \u067E\u0631\u0648\u0698\u0647\u0654 \u0633\u0627\u062E\u062A <b>${escapeHtml(res.building.nameFa)}</b> \u0622\u063A\u0627\u0632 \u0634\u062F` : `\u{1F6A7} \u067E\u0631\u0648\u0698\u0647\u0654 \u0627\u0631\u062A\u0642\u0627\u06CC <b>${escapeHtml(res.building.nameFa)}</b> \u0628\u0647 \u0633\u0637\u062D ${res.level} \u0622\u063A\u0627\u0632 \u0634\u062F`;
             await ctx.tg.editMessageText(
               chatId,
@@ -19662,8 +22329,8 @@ async function handleCallback(ctx, cb, updateId) {
               [
                 doneLine,
                 "",
-                `\u0647\u0632\u06CC\u0646\u0647: <b>${formatNumber(res.cost)} \u0633\u06A9\u0647</b>`,
-                `\u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647: <b>${formatNumber(res.treasury)} \u0633\u06A9\u0647</b>`
+                `\u0647\u0632\u06CC\u0646\u0647: <b>${formatNumber2(res.cost)} \u0633\u06A9\u0647</b>`,
+                `\u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647: <b>${formatNumber2(res.treasury)} \u0633\u06A9\u0647</b>`
               ].join("\n"),
               [[{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0633\u0627\u062E\u062A\u200C\u0648\u0633\u0627\u0632", callback_data: "build:home" }]]
             );
@@ -19765,7 +22432,7 @@ async function handleCallback(ctx, cb, updateId) {
         const action = rest[1] ?? "view";
         if (action === "view") {
           const detail = await getWarDetail(ctx.db, warId, [nation.id], false);
-          await ctx.tg.editMessageText(chatId, messageId, renderWarDetail(detail), [[{ text: "\u{1F519} \u062C\u0646\u06AF\u200C\u0647\u0627", callback_data: "war:list" }, { text: "\u{1F3E0} \u0645\u0646\u0648", callback_data: "m" }]]);
+          await ctx.tg.editMessageText(chatId, messageId, renderWarDetail(detail), [[{ text: "\u{1F519} \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u062D\u0645\u0644\u0647", callback_data: "nav:war" }, { text: "\u{1F3E0} \u0645\u0646\u0648", callback_data: "m" }]]);
           await answer();
           return { handled: "war:view" };
         }
@@ -19776,7 +22443,7 @@ async function handleCallback(ctx, cb, updateId) {
           return { handled: "war:respond" };
         }
         if (action === "round") {
-          const res = await resolveRound(ctx.db, warId, ctx.settings, { force: false });
+          const res = await resolveRound(ctx.db, warId, ctx.settings, { force: false, env: ctx.env });
           await renderWarList(ctx, chatId, messageId, identity.userId);
           await answer(`\u0646\u0648\u0628\u062A ${res.round} \u0627\u062C\u0631\u0627 \u0634\u062F${res.finished ? " \u2014 \u062C\u0646\u06AF \u067E\u0627\u06CC\u0627\u0646 \u06CC\u0627\u0641\u062A" : ""}`);
           return { handled: "war:round" };
@@ -19843,7 +22510,7 @@ async function handleCallback(ctx, cb, updateId) {
         if (!nation) throw ApiError.forbidden("\u06A9\u0634\u0648\u0631\u06CC \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
         if (rest[0] === "yes") {
           const text = String(safeJson3(flow?.data).text ?? "");
-          const result = await createStatement(ctx.db, nation, { text, via: "bot" }, ctx.settings, { userId: identity.userId, telegramId: from.id });
+          const result = await createStatement(ctx.db, nation, { text, via: "bot" }, ctx.settings, { userId: identity.userId, telegramId: from.id }, ctx.env);
           await clearFlow(ctx.db, identity.userId);
           await ctx.tg.editMessageText(
             chatId,
@@ -19891,6 +22558,364 @@ ${result.status === "published" ? "\u0628\u06CC\u0627\u0646\u06CC\u0647 \u0634\u
         await answer("\u06A9\u0634\u0648\u0631 \u0641\u0639\u0627\u0644 \u062A\u063A\u06CC\u06CC\u0631 \u06A9\u0631\u062F");
         return { handled: "nat" };
       }
+      case "mgr": {
+        const sub = rest[0] ?? "home";
+        if (sub === "home") {
+          await sendManageMenu(ctx, chatId, { editMessageId: messageId });
+          await answer();
+          return { handled: "mgr:home" };
+        }
+        if (sub === "build") {
+          const nation = await currentNation(ctx, identity.userId);
+          if (nation) await sendBuildingsHome(ctx, chatId, nation);
+          await answer();
+          return { handled: "mgr:build" };
+        }
+        const key = { economy: "economy", resources: "resources", industries: "industries", army: "army", arsenal: "arsenal", population: "population", security: "security", social: "social", history: "history" }[sub];
+        if (key) {
+          await renderManageSection(ctx, chatId, messageId, identity.userId, key);
+          await answer();
+          return { handled: `mgr:${key}` };
+        }
+        await answer("\u0628\u062E\u0634 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+        return { handled: "mgr:unknown" };
+      }
+      case "fx": {
+        const sub = rest[0];
+        if (sub === "home") {
+          await sendCurrencyHome(ctx, chatId, { editMessageId: messageId });
+          await answer();
+          return { handled: "fx:home" };
+        }
+        if (sub === "rates") {
+          await sendCurrencyRates(ctx, chatId, { editMessageId: messageId });
+          await answer();
+          return { handled: "fx:rates" };
+        }
+        if (sub === "pick") {
+          await sendCurrencyPick(ctx, chatId, rest[1] === "sell" ? "sell" : "buy", { editMessageId: messageId });
+          await answer();
+          return { handled: "fx:pick" };
+        }
+        if (sub === "buy" || sub === "sell") {
+          await sendCurrencyPageFor(ctx, chatId, identity.userId, String(rest[1] ?? "usd"), { editMessageId: messageId });
+          await answer();
+          return { handled: "fx:page" };
+        }
+        if (sub === "qty") {
+          const side = rest[1] === "sell" ? "sell" : "buy";
+          const currency = String(rest[2] ?? "usd");
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'fxflow', ${JSON.stringify({ step: "qty", side, currency })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'fxflow', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
+          );
+          await ctx.tg.editMessageText(
+            chatId,
+            messageId,
+            side === "buy" ? "\u{1F4B5} \u062A\u0639\u062F\u0627\u062F \u0648\u0627\u062D\u062F\u0647\u0627\u06CC\u06CC \u06A9\u0647 \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u06CC\u062F \u0628\u062E\u0631\u06CC\u062F \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:" : "\u{1F4B0} \u062A\u0639\u062F\u0627\u062F \u0648\u0627\u062D\u062F\u0647\u0627\u06CC\u06CC \u06A9\u0647 \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u06CC\u062F \u0628\u0641\u0631\u0648\u0634\u06CC\u062F \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:",
+            [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "flow:cancel" }]]
+          );
+          await answer();
+          return { handled: "fx:qty" };
+        }
+        await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+        return { handled: "fx:unknown" };
+      }
+      case "fxc": {
+        const flow = await ctx.db.first(
+          sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${identity.userId}`
+        );
+        const data2 = flow?.state === "fxflow" ? safeJson3(flow?.data) : null;
+        if (rest[0] === "yes" && data2 && data2.step === "confirm") {
+          await clearFlow(ctx.db, identity.userId);
+          await fxPerform(ctx, chatId, identity.userId, data2.side === "sell" ? "sell" : "buy", String(data2.currency), Number(data2.qty));
+          await answer("\u0645\u0639\u0627\u0645\u0644\u0647 \u0627\u0646\u062C\u0627\u0645 \u0634\u062F \u2705");
+          return { handled: "fx:done" };
+        }
+        await clearFlow(ctx.db, identity.userId);
+        await ctx.tg.editMessageText(chatId, messageId, "\u274C \u0645\u0639\u0627\u0645\u0644\u0647 \u0644\u063A\u0648 \u0634\u062F.", backButton("\u{1F3E0} \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC"));
+        await answer();
+        return { handled: "fxc:cancel" };
+      }
+      case "diplo": {
+        if (rest[0] === "home") {
+          await sendDiplomacyMenuFor(ctx, chatId, identity.userId, { editMessageId: messageId });
+          await answer();
+          return { handled: "diplo:home" };
+        }
+        await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+        return { handled: "diplo:unknown" };
+      }
+      case "rel": {
+        if (rest[0] === "home") {
+          await sendReligionMenu(ctx, chatId, identity.userId, { editMessageId: messageId });
+          await answer();
+          return { handled: "rel:home" };
+        }
+        if (rest[0] === "set") {
+          await setReligion(ctx, chatId, identity.userId, decodeURIComponent(String(rest[1] ?? "")));
+          await answer("\u062F\u06CC\u0646 \u0631\u0633\u0645\u06CC \u062A\u063A\u06CC\u06CC\u0631 \u06A9\u0631\u062F \u2705");
+          return { handled: "rel:set" };
+        }
+        await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+        return { handled: "rel:unknown" };
+      }
+      case "gov": {
+        if (rest[0] === "home") {
+          await sendGovernmentMenu(ctx, chatId, identity.userId, { editMessageId: messageId });
+          await answer();
+          return { handled: "gov:home" };
+        }
+        if (rest[0] === "set") {
+          await setGovernment(ctx, chatId, identity.userId, decodeURIComponent(String(rest[1] ?? "")));
+          await answer("\u0646\u0648\u0639 \u062D\u06A9\u0648\u0645\u062A \u062A\u063A\u06CC\u06CC\u0631 \u06A9\u0631\u062F \u2705");
+          return { handled: "gov:set" };
+        }
+        await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+        return { handled: "gov:unknown" };
+      }
+      case "peace": {
+        if (rest[0] === "list") {
+          await sendPeaceList(ctx, chatId, identity.userId, { editMessageId: messageId });
+          await answer();
+          return { handled: "peace:list" };
+        }
+        if (rest[0] === "do") {
+          await doPeace(ctx, chatId, identity.userId, Number(rest[1]), { userId: identity.userId, telegramId: from.id });
+          await answer("\u0635\u0644\u062D \u062B\u0628\u062A \u0634\u062F \u{1F54A}\uFE0F");
+          return { handled: "peace:do" };
+        }
+        await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+        return { handled: "peace:unknown" };
+      }
+      case "wdecl": {
+        if (rest[0] === "list") {
+          await sendDeclareTargets(ctx, chatId, identity.userId, Number(rest[1] ?? 0), { editMessageId: messageId });
+          await answer();
+          return { handled: "wdecl:list" };
+        }
+        if (rest[0] === "ask") {
+          const targetId = Number(rest[1]);
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'wdeclflow', ${targetId}, ${JSON.stringify({ step: "description", targetId })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'wdeclflow', nation_id = excluded.nation_id, data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
+          );
+          await ctx.tg.editMessageText(
+            chatId,
+            messageId,
+            "\u2694\uFE0F \u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u0627\u0646\u062A\u062E\u0627\u0628 \u0634\u062F!\n\n\u{1F4DD} \u0644\u0637\u0641\u0627\u064B \u0634\u0631\u062D \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u062E\u0648\u062F \u0631\u0627 \u0628\u0646\u0648\u06CC\u0633\u06CC\u062F:",
+            [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "flow:cancel" }]]
+          );
+          await answer();
+          return { handled: "wdecl:ask" };
+        }
+        await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+        return { handled: "wdecl:unknown" };
+      }
+      case "wdeclc": {
+        const flow = await ctx.db.first(
+          sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${identity.userId}`
+        );
+        const nation = await currentNation(ctx, identity.userId);
+        if (!nation) throw ApiError.forbidden("\u06A9\u0634\u0648\u0631\u06CC \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+        const data2 = flow?.state === "wdeclflow" ? safeJson3(flow?.data) : null;
+        if (rest[0] === "yes" && data2 && data2.step === "confirm") {
+          const result = await declareWar(ctx.db, ctx.env, nation, Number(data2.targetId), String(data2.description ?? ""), { userId: identity.userId, telegramId: from.id });
+          await clearFlow(ctx.db, identity.userId);
+          await ctx.tg.editMessageText(
+            chatId,
+            messageId,
+            `\u2694\uFE0F \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u0639\u0644\u06CC\u0647 \xAB${result.target.name}\xBB \u062B\u0628\u062A \u0634\u062F \u0648 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC \u0645\u0646\u062A\u0634\u0631 \u0634\u062F.`,
+            [[{ text: "\u{1F310} \u062F\u06CC\u067E\u0644\u0645\u0627\u0633\u06CC", callback_data: "diplo:home" }, { text: "\u{1F3E0} \u0645\u0646\u0648", callback_data: "m" }]]
+          );
+          await answer("\u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u062B\u0628\u062A \u0634\u062F \u2694\uFE0F");
+          return { handled: "wdecl:confirm" };
+        }
+        await clearFlow(ctx.db, identity.userId);
+        await ctx.tg.editMessageText(chatId, messageId, "\u274C \u0627\u0639\u0644\u0627\u0645 \u062C\u0646\u06AF \u0644\u063A\u0648 \u0634\u062F.", mainMenu(ctx.webAppUrl));
+        await answer();
+        return { handled: "wdecl:cancel" };
+      }
+      case "strike": {
+        const nation = await currentNation(ctx, identity.userId);
+        if (!nation) throw ApiError.forbidden("\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.");
+        if (rest[0] === "react") {
+          const strikeId = Number(rest[1]);
+          const reaction = String(rest[2] ?? "none");
+          const result = await reactToStrike(ctx.db, ctx.env, strikeId, nation.id, reaction);
+          await answer(result.alreadyResolved ? "\u0627\u06CC\u0646 \u062D\u0645\u0644\u0647 \u0642\u0628\u0644\u0627\u064B \u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A." : "\u0648\u0627\u06A9\u0646\u0634 \u0634\u0645\u0627 \u062B\u0628\u062A \u0634\u062F\u061B \u0646\u062A\u06CC\u062C\u0647 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0645\u0646\u062A\u0634\u0631 \u0634\u062F \u2705", true);
+          return { handled: "strike:react" };
+        }
+        await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+        return { handled: "strike:unknown" };
+      }
+      case "adm": {
+        if (!await isPrimaryAdmin(ctx, ctx.db, from.id)) {
+          await answer("\u0627\u06CC\u0646 \u0628\u062E\u0634 \u0641\u0642\u0637 \u0628\u0631\u0627\u06CC \u0645\u062F\u06CC\u0631 \u0627\u0635\u0644\u06CC \u0631\u0628\u0627\u062A \u0627\u0633\u062A.", true);
+          return { handled: "adm:forbidden" };
+        }
+        const sub = rest[0];
+        const actor = { userId: identity.userId, telegramId: from.id, role: identity.role };
+        const openFlow = async (step) => {
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'admflow', ${JSON.stringify({ step })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'admflow', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
+          );
+          await ctx.tg.editMessageText(chatId, messageId, ADMIN_STEP_PROMPTS[step] ?? "\u0645\u0631\u062D\u0644\u0647\u0654 \u0628\u0639\u062F\u06CC \u0631\u0627 \u062A\u06A9\u0645\u06CC\u0644 \u06A9\u0646\u06CC\u062F:", [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "flow:cancel" }]]);
+        };
+        if (sub === "home") {
+          await sendAdminPanel(ctx, chatId, { editMessageId: messageId });
+          await answer();
+          return { handled: "adm:home" };
+        }
+        if (sub === "players") {
+          await renderAdminPlayers(ctx, chatId, messageId, { blockedOnly: rest[1] === "blocked" });
+          await answer();
+          return { handled: "adm:players" };
+        }
+        if (sub === "nations") {
+          await renderAdminNations(ctx, chatId, messageId);
+          await answer();
+          return { handled: "adm:nations" };
+        }
+        if (sub === "unblock" && rest.length === 1) {
+          await renderAdminPlayers(ctx, chatId, messageId, { blockedOnly: true });
+          await answer();
+          return { handled: "adm:unblock" };
+        }
+        if (sub === "block" && rest.length === 1) {
+          await renderAdminPlayers(ctx, chatId, messageId, {});
+          await answer();
+          return { handled: "adm:block" };
+        }
+        if (sub === "block" && rest[1]) {
+          await setUserBlocked(ctx, chatId, Number(rest[1]), true, actor);
+          await answer("\u0645\u0633\u062F\u0648\u062F \u0634\u062F \u{1F6AB}");
+          return { handled: "adm:blocked" };
+        }
+        if (sub === "unblock" && rest[1]) {
+          await setUserBlocked(ctx, chatId, Number(rest[1]), false, actor);
+          await answer("\u0631\u0641\u0639 \u0645\u0633\u062F\u0648\u062F\u06CC\u062A \u2705");
+          return { handled: "adm:unblocked" };
+        }
+        if (sub === "flow") {
+          const step = String(rest[1] ?? "");
+          if (!ADMIN_STEP_PROMPTS[step]) {
+            await answer("\u0645\u0631\u062D\u0644\u0647\u0654 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+            return { handled: "adm:flow:bad" };
+          }
+          await openFlow(step);
+          await answer();
+          return { handled: `adm:flow:${step}` };
+        }
+        if (sub === "factory" && rest.length === 1) {
+          await sendFactoryPicker(ctx, chatId, messageId, "factory");
+          await answer();
+          return { handled: "adm:factory" };
+        }
+        if (sub === "mine" && rest.length === 1) {
+          await sendFactoryPicker(ctx, chatId, messageId, "mine");
+          await answer();
+          return { handled: "adm:mine" };
+        }
+        if ((sub === "factory" || sub === "mine") && rest[1] === "tpl") {
+          const templateId = Number(rest[2]);
+          const step = sub === "factory" ? "factory_nation" : "mine_nation";
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'admflow', ${JSON.stringify({ step, templateId })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'admflow', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
+          );
+          await ctx.tg.editMessageText(chatId, messageId, "\u{1F194} \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:", [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "flow:cancel" }]]);
+          await answer();
+          return { handled: "adm:tpl" };
+        }
+        if (sub === "disasters") {
+          await sendDisasterPicker(ctx, chatId, messageId);
+          await answer();
+          return { handled: "adm:disasters" };
+        }
+        if (sub === "disaster" && rest[1] === "type") {
+          const type = String(rest[2] ?? "");
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'admflow', ${JSON.stringify({ step: "disaster_nation", disasterType: type })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'admflow', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
+          );
+          await ctx.tg.editMessageText(chatId, messageId, "\u{1F194} \u0634\u0646\u0627\u0633\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F:", [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "flow:cancel" }]]);
+          await answer();
+          return { handled: "adm:disaster:type" };
+        }
+        if (sub === "wars") {
+          await renderAdminWars(ctx, chatId, messageId);
+          await answer();
+          return { handled: "adm:wars" };
+        }
+        if (sub === "war" && rest[1] === "end") {
+          const warId = Number(rest[2]);
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'admconfirm', ${JSON.stringify({ action: "war_end", warId })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'admconfirm', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
+          );
+          await ctx.tg.editMessageText(chatId, messageId, adminConfirmSummary(`\u{1F6D1} \u062E\u0627\u062A\u0645\u0647\u0654 \u0627\u062F\u0645\u06CC\u0646 \u062C\u0646\u06AF #${warId}`), ADMIN_CONFIRM_ROWS());
+          await answer();
+          return { handled: "adm:war:end" };
+        }
+        if (sub === "rankings") {
+          const r = await recomputeAndPublishRankings(ctx);
+          await ctx.tg.editMessageText(
+            chatId,
+            messageId,
+            `\u{1F3C6} \u0631\u062A\u0628\u0647\u200C\u0628\u0646\u062F\u06CC \u0628\u0627\u0632\u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F (${r.total} \u06A9\u0634\u0648\u0631) \u0648 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC \u0645\u0646\u062A\u0634\u0631 \u0634\u062F${r.delivered ? " \u2705" : " (\u06A9\u0627\u0646\u0627\u0644 \u062F\u0631 \u062F\u0633\u062A\u0631\u0633 \u0646\u0628\u0648\u062F)"}.`,
+            [[{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644", callback_data: "adm:home" }]]
+          );
+          await answer("\u0645\u0646\u062A\u0634\u0631 \u0634\u062F \u{1F3C6}");
+          return { handled: "adm:rankings" };
+        }
+        if (sub === "settings") {
+          await ctx.tg.sendMessage(chatId, "\u2699\uFE0F \u062A\u0646\u0638\u06CC\u0645\u0627\u062A \u0628\u0627\u0632\u06CC \u062F\u0631 Mini App \u0645\u062F\u06CC\u0631\u06CC\u062A:", {
+            inline: [
+              [{ text: "\u2699\uFE0F \u0628\u0627\u0632 \u06A9\u0631\u062F\u0646 \u062A\u0646\u0638\u06CC\u0645\u0627\u062A", web_app: { url: ctx.webAppUrl.replace("/app/player", "/app/admin") + "/settings" } }],
+              [{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644", callback_data: "adm:home" }]
+            ]
+          });
+          await answer();
+          return { handled: "adm:settings" };
+        }
+        await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+        return { handled: "adm:unknown" };
+      }
+      case "admconfirm": {
+        if (!await isPrimaryAdmin(ctx, ctx.db, from.id)) {
+          await answer("\u0627\u06CC\u0646 \u0628\u062E\u0634 \u0641\u0642\u0637 \u0628\u0631\u0627\u06CC \u0645\u062F\u06CC\u0631 \u0627\u0635\u0644\u06CC \u0631\u0628\u0627\u062A \u0627\u0633\u062A.", true);
+          return { handled: "admconfirm:forbidden" };
+        }
+        const flow = await ctx.db.first(
+          sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${identity.userId}`
+        );
+        const data2 = flow?.state === "admconfirm" ? safeJson3(flow?.data) : null;
+        if (rest[0] === "yes" && data2) {
+          await clearFlow(ctx.db, identity.userId);
+          try {
+            const message = await dispatchAdminConfirm(ctx, data2, { userId: identity.userId, telegramId: from.id, role: identity.role });
+            await ctx.tg.editMessageText(chatId, messageId, message, [[{ text: "\u{1F451} \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644 \u0645\u062F\u06CC\u0631\u06CC\u062A", callback_data: "adm:home" }]]);
+            await answer("\u0627\u0639\u0645\u0627\u0644 \u0634\u062F \u2705");
+          } catch (err) {
+            const message = err instanceof Error ? err.message : "\u062E\u0637\u0627 \u062F\u0631 \u0627\u0639\u0645\u0627\u0644 \u0639\u0645\u0644\u06CC\u0627\u062A.";
+            await ctx.tg.editMessageText(chatId, messageId, `\u26A0\uFE0F ${escapeHtml(message)}`, [[{ text: "\u{1F451} \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644 \u0645\u062F\u06CC\u0631\u06CC\u062A", callback_data: "adm:home" }]]);
+            await answer("\u062E\u0637\u0627", true);
+          }
+          return { handled: "admconfirm:yes" };
+        }
+        await clearFlow(ctx.db, identity.userId);
+        await ctx.tg.editMessageText(chatId, messageId, "\u274C \u0639\u0645\u0644\u06CC\u0627\u062A \u0644\u063A\u0648 \u0634\u062F.", [[{ text: "\u{1F451} \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u067E\u0646\u0644 \u0645\u062F\u06CC\u0631\u06CC\u062A", callback_data: "adm:home" }]]);
+        await answer();
+        return { handled: "admconfirm:no" };
+      }
       default:
         await answer("\u0646\u0627\u0645\u0639\u0644\u0648\u0645", true);
         return { handled: "unknown" };
@@ -19902,25 +22927,12 @@ ${result.status === "published" ? "\u0628\u06CC\u0627\u0646\u06CC\u0647 \u0634\u
     return { handled: "error" };
   }
 }
-async function startOnboardingCallback(ctx, chatId, messageId, userId) {
-  await ctx.db.run(
-    sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
-         VALUES (${userId}, 'onb:name', NULL, ${nowSeconds()}, ${nowSeconds() + 86400})
-         ON CONFLICT (user_id) DO UPDATE SET state = 'onb:name', data = NULL, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
-  );
-  await ctx.tg.editMessageText(chatId, messageId, ctx.settings.branding.nationNamePrompt, [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "flow:cancel" }]]);
-}
 async function renderPage(ctx, chatId, userId, page, _messageId) {
   const nation = await currentNation(ctx, userId);
   if (!nation) {
-    await ctx.tg.sendMessage(chatId, "\u0634\u0645\u0627 \u0647\u0646\u0648\u0632 \u06A9\u0634\u0648\u0631\u06CC \u0646\u0633\u0627\u062E\u062A\u0647\u200C\u0627\u06CC\u062F.\n\n" + ctx.settings.branding.nationNamePrompt, {
-      inline: [[{ text: "\u{1F3F3}\uFE0F \u0634\u0631\u0648\u0639 \u062B\u0628\u062A\u200C\u0646\u0627\u0645", callback_data: "new" }]]
+    await ctx.tg.sendMessage(chatId, "\u0634\u0645\u0627 \u0647\u0646\u0648\u0632 \u06A9\u0634\u0648\u0631/\u06AF\u0631\u0648\u0647\u06A9\u06CC \u0627\u0646\u062A\u062E\u0627\u0628 \u0646\u06A9\u0631\u062F\u0647\u200C\u0627\u06CC\u062F.\n\n\u0644\u0637\u0641\u0627\u064B \u062F\u0633\u062A\u0647\u0654 \u06A9\u0634\u0648\u0631 \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F:", {
+      inline: [[{ text: "\u{1F6C2} \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0634\u0648\u0631", callback_data: "new" }]]
     });
-    await ctx.db.run(
-      sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
-           VALUES (${userId}, 'onb:name', NULL, ${nowSeconds()}, ${nowSeconds() + 86400})
-           ON CONFLICT (user_id) DO UPDATE SET state = 'onb:name', updated_at = excluded.updated_at`
-    );
     return { handled: `page:${page}:no_nation` };
   }
   if (page === "defense") {
@@ -19961,10 +22973,10 @@ async function renderFor(ctx, nation, page) {
           statLine("\u0647\u0632\u06CC\u0646\u0647 \u0646\u06AF\u0647\u062F\u0627\u0631\u06CC", coins(view.economy.maintenanceCost)),
           statLine("\u062F\u0631\u0622\u0645\u062F \u062E\u0627\u0644\u0635 \u0647\u0631 \u062F\u0648\u0631\u0647", coins(view.economy.netIncome)),
           statLine("\u062F\u0648\u0631\u0647 \u0648\u0627\u0631\u06CC\u0632", `${Math.round(view.economy.cycleSeconds / 3600)} \u0633\u0627\u0639\u062A`),
-          statLine("\u062F\u0631\u0622\u0645\u062F \u0622\u0645\u0627\u062F\u0647 \u062F\u0631\u06CC\u0627\u0641\u062A", `${formatNumber(view.economy.pendingIncome ?? 0)} \u0633\u06A9\u0647`),
+          statLine("\u062F\u0631\u0622\u0645\u062F \u0622\u0645\u0627\u062F\u0647 \u062F\u0631\u06CC\u0627\u0641\u062A", `${formatNumber2(view.economy.pendingIncome ?? 0)} \u0633\u06A9\u0647`),
           "",
           "\u{1F9FE} \u0622\u062E\u0631\u06CC\u0646 \u062A\u0631\u0627\u06A9\u0646\u0634\u200C\u0647\u0627:",
-          ...tx.rows.map((t) => `\u2022 ${txLabel(t.type)} \u2014 ${t.amount > 0 ? "+" : ""}${formatNumber(t.amount)} \u0633\u06A9\u0647`)
+          ...tx.rows.map((t) => `\u2022 ${txLabel(t.type)} \u2014 ${t.amount > 0 ? "+" : ""}${formatNumber2(t.amount)} \u0633\u06A9\u0647`)
         ].join("\n"),
         inline: [[{ text: "\u{1F5A5}\uFE0F \u0646\u0645\u0648\u062F\u0627\u0631\u0647\u0627 (Mini App)", url: ctx.webAppUrl + "#/economy" }], ...backButton()]
       };
@@ -19976,11 +22988,11 @@ async function renderFor(ctx, nation, page) {
         text: [
           `\u{1F396}\uFE0F <b>\u062F\u0627\u0631\u0627\u06CC\u06CC\u200C\u0647\u0627\u06CC \u0646\u0638\u0627\u0645\u06CC ${nation.flag}</b>`,
           "",
-          statLine("\u0642\u062F\u0631\u062A \u062A\u0647\u0627\u062C\u0645", formatNumber(view.military.attackPower)),
-          statLine("\u0642\u062F\u0631\u062A \u062F\u0641\u0627\u0639\u06CC", formatNumber(view.military.defensePower)),
-          statLine("\u0646\u06CC\u0631\u0648\u06CC \u0627\u0646\u0633\u0627\u0646\u06CC", formatNumber(view.military.troopsCount)),
+          statLine("\u0642\u062F\u0631\u062A \u062A\u0647\u0627\u062C\u0645", formatNumber2(view.military.attackPower)),
+          statLine("\u0642\u062F\u0631\u062A \u062F\u0641\u0627\u0639\u06CC", formatNumber2(view.military.defensePower)),
+          statLine("\u0646\u06CC\u0631\u0648\u06CC \u0627\u0646\u0633\u0627\u0646\u06CC", formatNumber2(view.military.troopsCount)),
           "",
-          ...groups.map((g) => `${g.emoji} ${g.labelFa}: <b>${formatNumber(g.total)}</b>`)
+          ...groups.map((g) => `${g.emoji} ${g.labelFa}: <b>${formatNumber2(g.total)}</b>`)
         ].join("\n"),
         inline: [[{ text: "\u{1F50E} \u0645\u0634\u0627\u0647\u062F\u0647 \u062C\u0632\u0626\u06CC\u0627\u062A", callback_data: "item:0:0" }], ...backButton()]
       };
@@ -20012,8 +23024,8 @@ async function renderFor(ctx, nation, page) {
           statLine("\u0648\u0636\u0639\u06CC\u062A", statusLabel(nation.status)),
           statLine("\u062A\u0623\u0633\u06CC\u0633", view.history.createdAt.slice(0, 10)),
           statLine("\u0631\u062A\u0628\u0647 \u062C\u0647\u0627\u0646\u06CC", `#${view.nation.worldRank}`),
-          statLine("\u0627\u0645\u062A\u06CC\u0627\u0632 \u06A9\u0644", formatNumber(view.nation.totalScore)),
-          statLine("\u0627\u0645\u062A\u06CC\u0627\u0632 \u0627\u0642\u062A\u0635\u0627\u062F\u06CC", formatNumber(view.nation.economicScore)),
+          statLine("\u0627\u0645\u062A\u06CC\u0627\u0632 \u06A9\u0644", formatNumber2(view.nation.totalScore)),
+          statLine("\u0627\u0645\u062A\u06CC\u0627\u0632 \u0627\u0642\u062A\u0635\u0627\u062F\u06CC", formatNumber2(view.nation.economicScore)),
           statLine("\u0628\u0633\u062A\u0647 \u0627\u0648\u0644\u06CC\u0647", view.starterTemplateName ?? "-"),
           "",
           statLine("\u0645\u062D\u062F\u0648\u062F\u06CC\u062A \u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645", view.history.cooldowns.renameSecondsLeft ? `${Math.ceil(view.history.cooldowns.renameSecondsLeft / 3600)} \u0633\u0627\u0639\u062A` : "\u0622\u0632\u0627\u062F")
@@ -20027,16 +23039,9 @@ async function renderFor(ctx, nation, page) {
         inline: [[{ text: "\u{1F6E1}\uFE0F \u0622\u0631\u0627\u06CC\u0634 \u062F\u0641\u0627\u0639\u06CC", callback_data: "def:back" }, { text: "\u2B05\uFE0F \u0645\u0646\u0648", callback_data: "m" }]]
       };
     case "war": {
-      const wars = await getWarsForNation(ctx.db, nation.id);
-      const text = [
-        "\u2694\uFE0F <b>\u062C\u0646\u06AF\u200C\u0647\u0627</b>",
-        "",
-        ...wars.length === 0 ? ["\u062C\u0646\u06AF\u06CC \u062B\u0628\u062A \u0646\u0634\u062F\u0647 \u0627\u0633\u062A."] : [],
-        ...wars.slice(0, 6).map((w) => renderWarLine(w))
-      ];
       return {
-        text: text.join("\n"),
-        inline: [[{ text: "\u{1F3AF} \u0627\u0646\u062A\u062E\u0627\u0628 \u0647\u062F\u0641 \u062D\u0645\u0644\u0647", callback_data: "war:targets:0" }, { text: "\u{1F4DC} \u0644\u06CC\u0633\u062A \u062C\u0646\u06AF\u200C\u0647\u0627", callback_data: "war:list" }], ...backButton()]
+        text: ["\u2694\uFE0F <b>\u062D\u0645\u0644\u0647 \u0646\u0638\u0627\u0645\u06CC</b>", "", "\u0628\u0631\u0627\u06CC \u0627\u0646\u062A\u062E\u0627\u0628 \u0647\u062F\u0641 \u0648 \u0622\u063A\u0627\u0632 \u062D\u0645\u0644\u0647\u060C \u062F\u06A9\u0645\u0647\u0654 \u0632\u06CC\u0631 \u0631\u0627 \u0628\u0632\u0646\u06CC\u062F:"].join("\n"),
+        inline: [[{ text: "\u{1F3AF} \u0627\u0646\u062A\u062E\u0627\u0628 \u0647\u062F\u0641 \u062D\u0645\u0644\u0647", callback_data: "war:targets:0" }], ...backButton()]
       };
     }
     case "diplomacy": {
@@ -20094,12 +23099,6 @@ async function renderFor(ctx, nation, page) {
       return { text: await welcomeText(ctx, nation.owner_user_id), inline: mainMenu(ctx.webAppUrl) };
   }
 }
-function renderWarLine(w) {
-  const side = `${w.attackerFlag} ${w.attackerName} \u27F7 ${w.defenderFlag} ${w.defenderName}`;
-  return `\u2694\uFE0F <b>#${w.id}</b> ${side}
-   \u0648\u0636\u0639\u06CC\u062A: ${w.statusLabelFa} | \u0646\u0648\u0628\u062A ${w.roundsPlayed}/${w.maxRounds} | \u0634\u0627\u0646\u0633 \u0645\u0647\u0627\u062C\u0645 ${percent(w.attackerWinChance)}${w.outcomeSummary ? `
-   ${escapeHtml(w.outcomeSummary).slice(0, 120)}` : ""}`;
-}
 function renderWarDetail(detail) {
   const w = detail.war;
   const attackPlan = detail.attackPlan;
@@ -20111,8 +23110,8 @@ function renderWarDetail(detail) {
     `${w.attackerFlag} ${w.attackerName} \u27F7 ${w.defenderFlag} ${w.defenderName}`,
     "",
     statLine("\u0648\u0636\u0639\u06CC\u062A", w.statusLabelFa),
-    statLine("\u0642\u062F\u0631\u062A \u0645\u0647\u0627\u062C\u0645", formatNumber(w.attackerPower)),
-    statLine("\u0642\u062F\u0631\u062A \u0645\u062F\u0627\u0641\u0639", formatNumber(w.defenderPower)),
+    statLine("\u0642\u062F\u0631\u062A \u0645\u0647\u0627\u062C\u0645", formatNumber2(w.attackerPower)),
+    statLine("\u0642\u062F\u0631\u062A \u0645\u062F\u0627\u0641\u0639", formatNumber2(w.defenderPower)),
     statLine("\u0646\u0648\u0628\u062A\u200C\u0647\u0627", `${w.roundsPlayed}/${w.maxRounds}`),
     statLine("\u063A\u0631\u0627\u0645\u062A \u067E\u0631\u062F\u0627\u062E\u062A\u06CC", coins(w.indemnityPaid)),
     w.outcomeSummary ? statLine("\u0646\u062A\u06CC\u062C\u0647", w.outcomeSummary) : "",
@@ -20126,22 +23125,6 @@ async function renderWarList(ctx, chatId, messageId, userId) {
   if (!nation) throw ApiError.forbidden("\u06A9\u0634\u0648\u0631\u06CC \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
   const { text, inline } = await renderFor(ctx, nation, "war");
   await ctx.tg.editMessageText(chatId, messageId, text, inline);
-}
-async function renderWarTargets(ctx, chatId, messageId, userId, offset) {
-  const nation = await currentNation(ctx, userId);
-  if (!nation) throw ApiError.forbidden("\u06A9\u0634\u0648\u0631\u06CC \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
-  const list = await listNations(ctx.db, { limit: 8, offset, excludeNationId: nation.id });
-  const buttons = list.map((n) => ({ text: `${n.flag} ${n.name} (#${n.worldRank})`, callback_data: `war:ask:${n.id}` }));
-  const rows = [];
-  for (let i = 0; i < buttons.length; i += 1) rows.push([buttons[i]]);
-  rows.push(...pager("war:targets", offset, list.length < 8 ? offset + list.length : offset + 8, 8));
-  rows.push([{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", callback_data: "nav:war" }]);
-  await ctx.tg.editMessageText(
-    chatId,
-    messageId,
-    ["\u{1F3AF} <b>\u0627\u0646\u062A\u062E\u0627\u0628 \u0647\u062F\u0641</b>", "", "\u0627\u062D\u062A\u0645\u0627\u0644 \u067E\u06CC\u0631\u0648\u0632\u06CC \u0648 \u062E\u0633\u0627\u0631\u062A \u0642\u0628\u0644 \u0627\u0632 \u0627\u0631\u0633\u0627\u0644 \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u0645\u062D\u0627\u0633\u0628\u0647 \u0648 \u0646\u0645\u0627\u06CC\u0634 \u062F\u0627\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.", ...list.length === 0 ? ["\u06A9\u0634\u0648\u0631 \u062F\u06CC\u06AF\u0631\u06CC \u0648\u062C\u0648\u062F \u0646\u062F\u0627\u0631\u062F."] : []].join("\n"),
-    rows
-  );
 }
 async function loadAttackDraft(db, userId) {
   const row = await db.first(
@@ -20242,7 +23225,7 @@ async function renderAttackPlanPicker(ctx, chatId, messageId, userId, nation, ta
       "",
       `<b>\u0646\u06CC\u0631\u0648\u0647\u0627\u06CC \u0645\u062A\u0639\u0647\u062F (${sum.totalUnits.toLocaleString("en-US")} \u0648\u0627\u062D\u062F):</b>`,
       ...sum.lines.length ? sum.lines : ["\u2014 \u0647\u0646\u0648\u0632 \u0648\u0627\u062D\u062F\u06CC \u0627\u0646\u062A\u062E\u0627\u0628 \u0646\u0634\u062F\u0647 \u0627\u0633\u062A \u2014"],
-      `\u0642\u062F\u0631\u062A \u062D\u0645\u0644\u0647 \u06A9\u0644: <b>${formatNumber(sum.totalAp)}</b>`,
+      `\u0642\u062F\u0631\u062A \u062D\u0645\u0644\u0647 \u06A9\u0644: <b>${formatNumber2(sum.totalAp)}</b>`,
       "",
       grandTotal === 0 ? "\u0634\u0645\u0627 \u0647\u0646\u0648\u0632 \u0647\u06CC\u0686 \u0648\u0627\u062D\u062F \u062A\u0647\u0627\u062C\u0645\u06CC \u0646\u062F\u0627\u0631\u06CC\u062F\u061B \u0627\u0628\u062A\u062F\u0627 \u0627\u0632 \xAB\u{1F6D2} \u0641\u0631\u0648\u0634\u06AF\u0627\u0647\xBB \u0628\u062E\u0631\u06CC\u062F." : "\u2460 \u062F\u0633\u062A\u0647 \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u060C \u2461 \u0648\u0627\u062D\u062F \u0648 \u062A\u0639\u062F\u0627\u062F \u0631\u0627 \u0628\u0632\u0646.\n\u062D\u0645\u0644\u0647 \u0641\u0642\u0637 \u0628\u0627 \u0647\u0645\u06CC\u0646 \u0648\u0627\u062D\u062F\u0647\u0627 \u0627\u0646\u062C\u0627\u0645 \u0645\u06CC\u200C\u0634\u0648\u062F\u061B \u0628\u0642\u06CC\u0647\u0654 \u0627\u0631\u062A\u0634 \u062F\u0631 \u062E\u0627\u0646\u0647 \u0645\u06CC\u200C\u0645\u0627\u0646\u064E\u062F."
     ].join("\n"),
@@ -20297,7 +23280,7 @@ async function renderAttackPlanItem(ctx, chatId, messageId, userId, nation, targ
     [
       `${item.emoji} <b>${escapeHtml(item.nameFa)}</b>`,
       statLine("\u0645\u0648\u062C\u0648\u062F\u06CC", `${item.quantity.toLocaleString("en-US")} ${escapeHtml(item.unitFa)}`),
-      statLine("\u0642\u062F\u0631\u062A \u062D\u0645\u0644\u0647 \u0647\u0631 \u0648\u0627\u062D\u062F", formatNumber(item.attackPoints)),
+      statLine("\u0642\u062F\u0631\u062A \u062D\u0645\u0644\u0647 \u0647\u0631 \u0648\u0627\u062D\u062F", formatNumber2(item.attackPoints)),
       statLine("\u062F\u0631 \u0622\u0631\u0627\u06CC\u0634 \u0641\u0639\u0644\u06CC", current > 0 ? `${current.toLocaleString("en-US")} \u0639\u062F\u062F` : "\u2014"),
       "",
       "\u0686\u0646\u062F \u0648\u0627\u062D\u062F \u0645\u062A\u0639\u0647\u062F \u0645\u06CC\u200C\u06A9\u0646\u06CC\u062F\u061F"
@@ -20331,16 +23314,14 @@ async function renderAttackPlanPreview(ctx, chatId, messageId, userId, nation, t
       "",
       ...sum.lines,
       statLine("\u0648\u0627\u062D\u062F\u0647\u0627\u06CC \u0645\u062A\u0639\u0647\u062F", sum.totalUnits.toLocaleString("en-US")),
-      statLine("\u0642\u062F\u0631\u062A \u0634\u0645\u0627 (\u062A\u0647\u0627\u062C\u0645)", formatNumber(p.attackerPower)),
-      statLine("\u0642\u062F\u0631\u062A \u062F\u0641\u0627\u0639 \u062D\u0631\u06CC\u0641", formatNumber(p.defenderPower)),
-      statLine("\u0627\u062D\u062A\u0645\u0627\u0644 \u067E\u06CC\u0631\u0648\u0632\u06CC \u0634\u0645\u0627", percent(p.attackerWinChance)),
+      statLine("\u0642\u062F\u0631\u062A \u0634\u0645\u0627 (\u062A\u0647\u0627\u062C\u0645)", formatNumber2(p.attackerPower)),
+      statLine("\u0642\u062F\u0631\u062A \u062F\u0641\u0627\u0639 \u062D\u0631\u06CC\u0641", formatNumber2(p.defenderPower)),
       statLine("\u0647\u0632\u06CC\u0646\u0647 \u0648\u0631\u0648\u062F", coins(p.entryCost)),
-      statLine("\u0646\u0648\u0628\u062A\u200C\u0647\u0627\u06CC \u062D\u062F\u0627\u06A9\u062B\u0631\u06CC", String(p.maxRounds)),
       "",
-      "\u067E\u0633 \u0627\u0632 \u0627\u0631\u0633\u0627\u0644\u060C \u0641\u0642\u0637 \u0647\u0645\u06CC\u0646 \u0648\u0627\u062D\u062F\u0647\u0627 \u0648\u0627\u0631\u062F \u062C\u0646\u06AF \u0645\u06CC\u200C\u0634\u0648\u0646\u062F \u0648 \u0641\u0642\u0637 \u0647\u0645\u06CC\u0646\u200C\u0647\u0627 \u062E\u0633\u0627\u0631\u062A \u0645\u06CC\u200C\u0628\u06CC\u0646\u0646\u062F."
+      "\u0628\u0627 \u0632\u062F\u0646 \u062F\u06A9\u0645\u0647\u0654 \u0632\u06CC\u0631 \u062D\u0645\u0644\u0647\u0654 \u0645\u0648\u0634\u06A9\u06CC \u0627\u0646\u062C\u0627\u0645 \u0645\u06CC\u200C\u0634\u0648\u062F\u061B \u0647\u062F\u0641 \u0627\u0632 \u0622\u0646 \u062E\u0628\u0631 \u062F\u0627\u0631 \u0645\u06CC\u200C\u0634\u0648\u062F \u0648 \u0641\u0631\u0635\u062A \u0648\u0627\u06A9\u0646\u0634 \u067E\u06CC\u062F\u0627 \u0645\u06CC\u200C\u06A9\u0646\u062F."
     ].join("\n"),
     [
-      [{ text: "\u2694\uFE0F \u0627\u0631\u0633\u0627\u0644 \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062C\u0646\u06AF", callback_data: `war:go:${targetId}` }],
+      [{ text: "\u{1F680} \u0627\u0646\u062C\u0627\u0645 \u062D\u0645\u0644\u0647 \u0645\u0648\u0634\u06A9\u06CC", callback_data: `war:go:${targetId}` }],
       [{ text: "\u270F\uFE0F \u0648\u06CC\u0631\u0627\u06CC\u0634 \u0622\u0631\u0627\u06CC\u0634", callback_data: `atk:back:${targetId}` }],
       [{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "nav:war" }]
     ]
@@ -20384,17 +23365,13 @@ async function renderStatements(ctx, chatId, messageId, userId) {
   const { text, inline } = await renderStatementsBody(ctx, nation);
   await ctx.tg.editMessageText(chatId, messageId, text, inline);
 }
-async function renderStatementsBody(ctx, nation) {
-  const list = await listMyStatements(ctx.db, [nation.id], 6);
+async function renderStatementsBody(ctx, _nation) {
   return {
-    text: [
-      "\u{1F4DC} <b>\u0628\u06CC\u0627\u0646\u06CC\u0647\u200C\u0647\u0627\u06CC \u0631\u0633\u0645\u06CC</b>",
-      "",
-      ...list.length ? list.map((s) => `${s.statusLabelFa} | ${escapeHtml(s.text.slice(0, 110))}`) : ["\u0647\u0646\u0648\u0632 \u0628\u06CC\u0627\u0646\u06CC\u0647\u200C\u0627\u06CC \u0645\u0646\u062A\u0634\u0631 \u0646\u06A9\u0631\u062F\u0647\u200C\u0627\u06CC\u062F."],
-      "",
-      "\u0628\u06CC\u0627\u0646\u06CC\u0647 \u067E\u0633 \u0627\u0632 \u062B\u0628\u062A \u0628\u0647 \u0639\u0646\u0648\u0627\u0646 \u0645\u0648\u0636\u0639 \u0631\u0633\u0645\u06CC \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u0645\u0646\u062A\u0634\u0631 \u0645\u06CC\u200C\u0634\u0648\u062F."
-    ].join("\n"),
-    inline: [[{ text: "\u270D\uFE0F \u0635\u062F\u0648\u0631 \u0628\u06CC\u0627\u0646\u06CC\u0647 \u062C\u062F\u06CC\u062F", callback_data: "st:new" }], ...backButton()]
+    text: ["\u{1F4DC} <b>\u0628\u06CC\u0627\u0646\u06CC\u0647\u200C\u0647\u0627\u06CC \u0631\u0633\u0645\u06CC</b>", "", "\u0628\u0631\u0627\u06CC \u062B\u0628\u062A \u0648 \u0627\u0646\u062A\u0634\u0627\u0631 \u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC \u06A9\u0634\u0648\u0631 \u062E\u0648\u062F\u060C \u0631\u0648\u06CC \u062F\u06A9\u0645\u0647 \u0632\u06CC\u0631 \u0628\u0632\u0646\u06CC\u062F."].join("\n"),
+    inline: [
+      [{ text: "\u270D\uFE0F \u0635\u062F\u0648\u0631 \u0628\u06CC\u0627\u0646\u06CC\u0647 \u062C\u062F\u06CC\u062F", callback_data: "st:new" }],
+      [{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC", callback_data: "m" }]
+    ]
   };
 }
 async function renderShopCategory(ctx, chatId, messageId, userId, categoryKey, offset) {
@@ -20414,7 +23391,7 @@ async function shopCategoryBody(ctx, nation, categoryKey, offset) {
   const page = items.slice(offset, offset + 10);
   const rows = page.map((item) => [
     {
-      text: item.purchasable ? `${item.nameFa} \u2014 ${formatNumber(item.price ?? 0)}` : `${item.nameFa} \u2014 \u{1F512} ${item.disabledReason ?? ""}`,
+      text: item.purchasable ? `${item.nameFa} \u2014 ${formatNumber2(item.price ?? 0)}` : `${item.nameFa} \u2014 \u{1F512} ${item.disabledReason ?? ""}`,
       callback_data: item.purchasable ? `item:${item.templateId}:0` : "noop"
     }
   ]);
@@ -20425,7 +23402,7 @@ async function shopCategoryBody(ctx, nation, categoryKey, offset) {
     "",
     statLine("\u062E\u0632\u0627\u0646\u0647", coins(nation.treasury)),
     "\u062A\u0639\u062F\u0627\u062F \u062E\u0631\u06CC\u062F\u0627\u0631\u06CC\u200C\u0634\u062F\u0647 \u062F\u0631 \u067E\u0631\u0627\u0646\u062A\u0632 \u0646\u0645\u0627\u06CC\u0634 \u062F\u0627\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.",
-    ...page.map((i) => `\u2022 ${i.nameFa} (\u0645\u0648\u062C\u0648\u062F\u06CC \u0641\u0639\u0644\u06CC: ${formatNumber(i.ownedQuantity)})`)
+    ...page.map((i) => `\u2022 ${i.nameFa} (\u0645\u0648\u062C\u0648\u062F\u06CC \u0641\u0639\u0644\u06CC: ${formatNumber2(i.ownedQuantity)})`)
   ].join("\n");
   return { text, rows };
 }
@@ -20437,7 +23414,7 @@ async function renderShopItem(ctx, chatId, messageId, userId, templateId, _offse
     await ctx.tg.editMessageText(
       chatId,
       messageId,
-      ["\u{1F396}\uFE0F <b>\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0634\u0648\u0631</b>", "", ...groups.map((g) => `${g.emoji} ${g.labelFa}: ${formatNumber(g.total)}`)].join("\n"),
+      ["\u{1F396}\uFE0F <b>\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0634\u0648\u0631</b>", "", ...groups.map((g) => `${g.emoji} ${g.labelFa}: ${formatNumber2(g.total)}`)].join("\n"),
       backButton()
     );
     return;
@@ -20459,7 +23436,7 @@ async function renderShopItem(ctx, chatId, messageId, userId, templateId, _offse
       `${item.emoji} <b>${escapeHtml(String(item.name_fa))}</b> (${item.cat_label})`,
       "",
       price === null ? "\u{1F512} \u0642\u06CC\u0645\u062A \u062A\u0648\u0633\u0637 \u0645\u062F\u06CC\u0631 \u062A\u0639\u06CC\u06CC\u0646 \u0646\u0634\u062F\u0647 \u0627\u0633\u062A\u061B \u062E\u0631\u06CC\u062F \u063A\u06CC\u0631\u0641\u0639\u0627\u0644 \u0627\u0633\u062A." : statLine("\u0642\u06CC\u0645\u062A \u0647\u0631 \u0639\u062F\u062F", coins(price)),
-      statLine("\u0645\u0648\u062C\u0648\u062F\u06CC \u0634\u0645\u0627", `${formatNumber(Number(item.owned))} ${item.unit_fa}`),
+      statLine("\u0645\u0648\u062C\u0648\u062F\u06CC \u0634\u0645\u0627", `${formatNumber2(Number(item.owned))} ${item.unit_fa}`),
       item.description ? `
 ${escapeHtml(String(item.description))}` : "",
       "",
@@ -20482,7 +23459,7 @@ async function confirmPurchaseAsk(ctx, chatId, messageId, userId, templateId, qu
     "\u{1F9FE} <b>\u062E\u0644\u0627\u0635\u0647 \u0633\u0641\u0627\u0631\u0634</b>",
     "",
     statLine("\u062A\u062C\u0647\u06CC\u0632", String(item.name_fa)),
-    statLine("\u062A\u0639\u062F\u0627\u062F", `${formatNumber(quantity)} ${item.unit_fa}`),
+    statLine("\u062A\u0639\u062F\u0627\u062F", `${formatNumber2(quantity)} ${item.unit_fa}`),
     statLine("\u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F", coins(item.price)),
     statLine("\u0645\u0628\u0644\u063A \u06A9\u0644", coins(total)),
     statLine("\u062E\u0632\u0627\u0646\u0647 \u0641\u0639\u0644\u06CC", coins(nation.treasury)),
@@ -20502,15 +23479,15 @@ async function defenseStatsText(ctx, nation) {
     `\u{1F6E1}\uFE0F <b>\u0648\u0636\u0639\u06CC\u062A \u062F\u0641\u0627\u0639\u06CC ${nation.flag} ${escapeHtml(nation.name)}</b>`,
     "",
     statLine("\u0648\u0636\u0639\u06CC\u062A", d.statusLabelFa),
-    statLine("\u0627\u0645\u062A\u06CC\u0627\u0632 \u062F\u0641\u0627\u0639", formatNumber(d.defenseScore)),
-    statLine("\u0627\u0645\u062A\u06CC\u0627\u0632 \u06A9\u0644\u06CC", formatNumber(d.overallScore)),
-    statLine("\u0646\u06CC\u0631\u0648\u0647\u0627", formatNumber(d.troopsCount)),
-    statLine("\u0631\u0627\u062F\u0627\u0631\u0647\u0627", formatNumber(d.radarCount)),
-    statLine("\u0648\u0627\u062D\u062F\u0647\u0627\u06CC \u067E\u062F\u0627\u0641\u0646\u062F\u06CC", formatNumber(d.airDefenseUnits)),
+    statLine("\u0627\u0645\u062A\u06CC\u0627\u0632 \u062F\u0641\u0627\u0639", formatNumber2(d.defenseScore)),
+    statLine("\u0627\u0645\u062A\u06CC\u0627\u0632 \u06A9\u0644\u06CC", formatNumber2(d.overallScore)),
+    statLine("\u0646\u06CC\u0631\u0648\u0647\u0627", formatNumber2(d.troopsCount)),
+    statLine("\u0631\u0627\u062F\u0627\u0631\u0647\u0627", formatNumber2(d.radarCount)),
+    statLine("\u0648\u0627\u062D\u062F\u0647\u0627\u06CC \u067E\u062F\u0627\u0641\u0646\u062F\u06CC", formatNumber2(d.airDefenseUnits)),
     statLine("\u0633\u0637\u062D \u0627\u0633\u062A\u062D\u06A9\u0627\u0645\u0627\u062A", String(d.fortificationLevel)),
     "",
     "\u0633\u0647\u0645 \u062F\u0633\u062A\u0647\u200C\u0647\u0627 \u062F\u0631 \u062F\u0641\u0627\u0639:",
-    ...d.breakdown.slice(0, 8).map((b) => `${b.emoji} ${b.labelFa}: ${formatNumber(b.contribution)}`),
+    ...d.breakdown.slice(0, 8).map((b) => `${b.emoji} ${b.labelFa}: ${formatNumber2(b.contribution)}`),
     ...d.activeThreats.length ? ["", `\u26A0\uFE0F \u062A\u0647\u062F\u06CC\u062F \u0641\u0639\u0627\u0644: ${d.activeThreats.map((t) => t.attackerName).join("\u060C ")}`] : []
   ].join("\n");
 }
@@ -20581,10 +23558,10 @@ async function sendPrizesCard(ctx, chatId, userId) {
   await ctx.tg.sendMessage(chatId, lines.join("\n"), { inline });
 }
 function bankHomeText(state) {
-  const lines = ["\u{1F3E6} <b>\u0628\u0627\u0646\u06A9 \u0645\u0631\u06A9\u0632\u06CC \u06A9\u0634\u0648\u0631</b>", "", "\u{1F3E6} \u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647 \u0645\u0644\u06CC \u{1F4B0}", `<b>${formatNumber(state.treasury)} \u0633\u06A9\u0647</b>`];
+  const lines = ["\u{1F3E6} <b>\u0628\u0627\u0646\u06A9 \u0645\u0631\u06A9\u0632\u06CC \u06A9\u0634\u0648\u0631</b>", "", "\u{1F3E6} \u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647 \u0645\u0644\u06CC \u{1F4B0}", `<b>${formatNumber2(state.treasury)} \u0633\u06A9\u0647</b>`];
   const loan = state.activeLoan;
   if (loan) {
-    lines.push("", `\u{1F512} \u0648\u0627\u0645 \u0641\u0639\u0627\u0644: ${formatNumber(loan.principal)} \u0633\u06A9\u0647 \u2014 \u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A ${formatNumber(loan.repayAmount)} \u0633\u06A9\u0647`);
+    lines.push("", `\u{1F512} \u0648\u0627\u0645 \u0641\u0639\u0627\u0644: ${formatNumber2(loan.principal)} \u0633\u06A9\u0647 \u2014 \u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A ${formatNumber2(loan.repayAmount)} \u0633\u06A9\u0647`);
     if (loan.daysLeft !== null && loan.daysLeft < 0) lines.push("\u26A0\uFE0F \u0633\u0631\u0631\u0633\u06CC\u062F \u0648\u0627\u0645 \u06AF\u0630\u0634\u062A\u0647 \u0627\u0633\u062A. \u0647\u0631 \u0686\u0647 \u0632\u0648\u062F\u062A\u0631 \u062A\u0633\u0648\u06CC\u0647 \u06A9\u0646\u06CC\u062F.");
     else if (loan.daysLeft !== null) lines.push(`\u0633\u0631\u0631\u0633\u06CC\u062F: ${loan.daysLeft} \u0631\u0648\u0632 \u062F\u06CC\u06AF\u0631`);
   }
@@ -20616,14 +23593,14 @@ function bankIncomeLines(state) {
     "\u{1F4B4} <b>\u062F\u0631\u0622\u0645\u062F \u06A9\u0634\u0648\u0631</b>",
     "",
     "\u062F\u0631\u0622\u0645\u062F \u0622\u0645\u0627\u062F\u0647 \u062F\u0631\u06CC\u0627\u0641\u062A",
-    `\u{1F4B0} <b>${formatNumber(state.pendingIncome.amount)} \u0633\u06A9\u0647</b>`,
+    `\u{1F4B0} <b>${formatNumber2(state.pendingIncome.amount)} \u0633\u06A9\u0647</b>`,
     "",
     "\u0641\u0631\u0645\u0627\u0646\u062F\u0647\u060C \u062F\u0631\u0622\u0645\u062F \u0627\u0642\u062A\u0635\u0627\u062F\u06CC \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u0622\u0645\u0627\u062F\u0647 \u062F\u0631\u06CC\u0627\u0641\u062A \u0627\u0633\u062A."
   ].join("\n");
 }
 function bankIncomeRows(state) {
   const amount = state.pendingIncome.amount;
-  const claimRow = amount > 0 ? [{ text: `\u062F\u0631\u06CC\u0627\u0641\u062A ${formatNumber(amount)} \u0633\u06A9\u0647 \u{1F4B0}`, callback_data: "bank:claim_income" }] : [{ text: "\u2705 \u062F\u0631\u0622\u0645\u062F\u06CC \u0622\u0645\u0627\u062F\u0647 \u0646\u06CC\u0633\u062A", callback_data: "noop" }];
+  const claimRow = amount > 0 ? [{ text: `\u062F\u0631\u06CC\u0627\u0641\u062A ${formatNumber2(amount)} \u0633\u06A9\u0647 \u{1F4B0}`, callback_data: "bank:claim_income" }] : [{ text: "\u2705 \u062F\u0631\u0622\u0645\u062F\u06CC \u0622\u0645\u0627\u062F\u0647 \u0646\u06CC\u0633\u062A", callback_data: "noop" }];
   return [claimRow, [{ text: "\u0628\u0627\u0632\u06AF\u0634\u062A \u2B05 BACK", callback_data: "bank:home" }]];
 }
 async function editBankIncome(ctx, chatId, messageId, nation) {
@@ -20641,8 +23618,8 @@ function bankLoanLines(state) {
       "",
       "\u0641\u0631\u0645\u0627\u0646\u062F\u0647\u060C \u0634\u0645\u0627 \u06CC\u06A9 \u0648\u0627\u0645 \u0641\u0639\u0627\u0644 \u062F\u0627\u0631\u06CC\u062F:",
       "",
-      `\u{1F512} \u0627\u0635\u0644 \u0648\u0627\u0645: <b>${formatNumber(loan.principal)} \u0633\u06A9\u0647</b>`,
-      `\u0645\u0628\u0644\u063A \u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A (\u0633\u0648\u062F \u06F1\u06F0\u066A): <b>${formatNumber(loan.repayAmount)} \u0633\u06A9\u0647</b>`,
+      `\u{1F512} \u0627\u0635\u0644 \u0648\u0627\u0645: <b>${formatNumber2(loan.principal)} \u0633\u06A9\u0647</b>`,
+      `\u0645\u0628\u0644\u063A \u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A (\u0633\u0648\u062F \u06F1\u06F0\u066A): <b>${formatNumber2(loan.repayAmount)} \u0633\u06A9\u0647</b>`,
       `\u0633\u0631\u0631\u0633\u06CC\u062F: ${due}${dueLabel}`,
       "",
       "\u062A\u0627 \u062A\u0633\u0648\u06CC\u0647 \u0627\u06CC\u0646 \u0648\u0627\u0645\u060C \u0627\u0645\u06A9\u0627\u0646 \u062F\u0631\u06CC\u0627\u0641\u062A \u0648\u0627\u0645 \u062C\u062F\u06CC\u062F \u0648\u062C\u0648\u062F \u0646\u062F\u0627\u0631\u062F."
@@ -20670,7 +23647,7 @@ function bankLoanRows(state) {
   const loan = state.activeLoan;
   if (loan) {
     return [
-      [{ text: `\u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A \u0648\u0627\u0645 (${formatNumber(loan.repayAmount)} \u0633\u06A9\u0647) \u{1F4B5}`, callback_data: "bank:repay" }],
+      [{ text: `\u0628\u0627\u0632\u067E\u0631\u062F\u0627\u062E\u062A \u0648\u0627\u0645 (${formatNumber2(loan.repayAmount)} \u0633\u06A9\u0647) \u{1F4B5}`, callback_data: "bank:repay" }],
       [{ text: "\u0628\u0627\u0632\u06AF\u0634\u062A \u2B05 BACK", callback_data: "bank:home" }]
     ];
   }
@@ -20692,7 +23669,7 @@ function buildingsScreenText(state) {
     "",
     "\u0641\u0631\u0645\u0627\u0646\u062F\u0647\u060C \u0628\u0631\u0627\u06CC \u062A\u0648\u0633\u0639\u0647 \u06A9\u0634\u0648\u0631 \u062E\u0648\u062F \u0633\u0627\u0632\u0647\u200C\u0647\u0627\u06CC \u062C\u062F\u06CC\u062F \u0628\u0633\u0627\u0632.",
     "",
-    `\u{1F4B0} \u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647: <b>${formatNumber(state.treasury)} \u0633\u06A9\u0647</b>`,
+    `\u{1F4B0} \u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647: <b>${formatNumber2(state.treasury)} \u0633\u06A9\u0647</b>`,
     `\u0633\u0627\u0632\u0647\u200C\u0647\u0627\u06CC \u0633\u0627\u062E\u062A\u0647\u200C\u0634\u062F\u0647: <b>${state.builtCount}</b> \u0627\u0632 ${state.totalCount} \xB7 \u067E\u0631\u0648\u0698\u0647\u200C\u0647\u0627\u06CC \u0628\u0627\u0632: <b>${state.activeProjectCount}</b> \u0627\u0632 ${state.maxConcurrent}`,
     ...projectLines,
     "",
@@ -20702,7 +23679,7 @@ function buildingsScreenText(state) {
 function buildingsRows(state) {
   const rows = state.buildings.map((b) => [
     b.activeProjectId ? { text: `${b.emoji} ${b.nameFa} \u2014 \u{1F6A7} \u062F\u0631 \u062D\u0627\u0644 \u0633\u0627\u062E\u062A`, callback_data: "noop" } : {
-      text: b.built ? b.nextAction === "upgrade" ? `${b.emoji} ${b.nameFa} \u2705 \u0633\u0637\u062D ${b.level} \u2014 \u0627\u0631\u062A\u0642\u0627 ${formatNumber(b.nextCost)} \u0633\u06A9\u0647` : `${b.emoji} ${b.nameFa} \u2705 \u062D\u062F\u0627\u06A9\u062B\u0631 \u0633\u0637\u062D` : `${b.emoji} ${b.nameFa} \u2014 ${formatNumber(b.cost)} \u0633\u06A9\u0647`,
+      text: b.built ? b.nextAction === "upgrade" ? `${b.emoji} ${b.nameFa} \u2705 \u0633\u0637\u062D ${b.level} \u2014 \u0627\u0631\u062A\u0642\u0627 ${formatNumber2(b.nextCost)} \u0633\u06A9\u0647` : `${b.emoji} ${b.nameFa} \u2705 \u062D\u062F\u0627\u06A9\u062B\u0631 \u0633\u0637\u062D` : `${b.emoji} ${b.nameFa} \u2014 ${formatNumber2(b.cost)} \u0633\u06A9\u0647`,
       callback_data: b.nextAction === "max" ? "noop" : `build:ask:${b.key}`
     }
   ]);
@@ -20710,12 +23687,12 @@ function buildingsRows(state) {
   return rows;
 }
 async function sendBuildingsHome(ctx, chatId, nation) {
-  const state = await buildState(ctx.db, nation);
+  const state = await buildState(ctx.db, nation, nowSeconds(), ctx.env);
   await ctx.tg.sendMessage(chatId, buildingsScreenText(state), { inline: buildingsRows(state) });
 }
 async function editBuildingsHome(ctx, chatId, messageId, nation) {
   const fresh = await loadNationOwnedBy(ctx.db, Number(nation.owner_user_id), nation.id);
-  const state = await buildState(ctx.db, fresh ?? nation);
+  const state = await buildState(ctx.db, fresh ?? nation, nowSeconds(), ctx.env);
   await ctx.tg.editMessageText(chatId, messageId, buildingsScreenText(state), buildingsRows(state));
 }
 var RANKING_TABS = [
@@ -20735,12 +23712,12 @@ async function rankingsCard(ctx, nation, metric) {
   if (top) {
     lines.push(`\u{1F947} \u0631\u062A\u0628\u0647 \u0627\u0648\u0644 \u{1F396}\uFE0F \u0627\u0628\u0631\u0642\u062F\u0631\u062A`);
     lines.push(`${top.flag} <b>${escapeHtml(top.name)}</b>`);
-    lines.push(`${tab.scoreLabel}: <b>${formatNumber(top.score)}</b>`);
+    lines.push(`${tab.scoreLabel}: <b>${formatNumber2(top.score)}</b>`);
     lines.push("");
   }
   for (let i = 1; i < Math.min(5, rows.length); i++) {
     const r = rows[i];
-    lines.push(`${RANK_MEDALS[i]} \u0631\u062A\u0628\u0647 ${RANK_WORDS[i]} ${r.flag} ${escapeHtml(r.name)} \u2014 ${formatNumber(r.score)}`);
+    lines.push(`${RANK_MEDALS[i]} \u0631\u062A\u0628\u0647 ${RANK_WORDS[i]} ${r.flag} ${escapeHtml(r.name)} \u2014 ${formatNumber2(r.score)}`);
   }
   if (rows.length === 0) lines.push("\u0647\u0646\u0648\u0632 \u0647\u06CC\u0686 \u06A9\u0634\u0648\u0631\u06CC \u062F\u0631 \u0641\u0647\u0631\u0633\u062A \u0646\u06CC\u0633\u062A.");
   const mine = nation ? rows.find((r) => r.nationId === nation.id) : void 0;

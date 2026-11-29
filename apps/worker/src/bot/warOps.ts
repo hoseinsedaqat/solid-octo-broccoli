@@ -4,33 +4,20 @@ import { loadNationOwnedBy, type NationRow } from '../db/queries';
 import { nowSeconds, formatNumber as fmtNum } from '../core/format';
 import type { InlineKeyboardButton, KeyboardRow } from './telegram';
 import { escapeHtml } from './telegram';
-import { backButton, formatNumber, pager } from './ui';
-import { listAtWarNations, declarePeace, declareWar } from '../services/declarationService';
+import { backButton, formatNumber } from './ui';
+import { listAtWarNations, declarePeace } from '../services/declarationService';
 import { publishToChannel } from '../services/channelService';
 import { listRankings } from '../services/newsService';
-import { notify } from '../services/notificationService';
+import { sendTargetGrid } from './catalog';
 import type { OpsCtx } from './opsCtx';
 import { listPendingStrikesForOwner, REACTION_LABEL } from '../services/strikeService';
 
 const M = (label: string, data: string): InlineKeyboardButton => ({ text: label, callback_data: data });
 const fmt = formatNumber;
 
-export const ATTACK_INTRO: KeyboardRow<InlineKeyboardButton>[] = [
-  [M('🌍 انتخاب کشور برای حمله', 'war:targets:0')],
-  [M('⬅️ بازگشت', 'm')],
-];
-
-/** «⚔️ حمله» طبق مشخصات: پیامی با دکمهٔ انتخاب کشور هدف */
-export async function sendAttackIntro(ctx: OpsCtx, chatId: number, opts: { editMessageId?: number } = {}) {
-  const text = [
-    '⚔️ <b>عملیات حمله نظامی</b>',
-    '',
-    'برای آغاز حمله، ابتدا کشور هدف خود را انتخاب کنید.',
-    '',
-    '🌍 کشور موردنظر را از فهرست زیر انتخاب کنید تا وارد مرحلهٔ بعدی عملیات شوید.',
-  ].join('\n');
-  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, ATTACK_INTRO);
-  else await ctx.tg.sendMessage(chatId, text, { inline: ATTACK_INTRO });
+/** «⚔️ حمله» طبق مشخصات: مستقیم صفحه انتخاب هدف با ۲ دکمه در هر ردیف */
+export async function sendAttackIntro(ctx: OpsCtx, chatId: number, nationId: number, opts: { editMessageId?: number } = {}) {
+  await sendTargetGrid(ctx, 'attack', chatId, nationId, opts);
 }
 
 /** منوی دیپلماسی (طبق مشخصات): دین، حکومت، صلح، جنگ + روابط */
@@ -148,22 +135,11 @@ export async function setGovernment(ctx: OpsCtx, chatId: number, userId: number,
   );
 }
 
+/** «🕊 اعلام صلح» طبق مشخصات: همان فهرست کامل کشورها/گروهک‌ها (۲ دکمه در هر ردیف) */
 export async function sendPeaceList(ctx: OpsCtx, chatId: number, userId: number, opts: { editMessageId?: number } = {}) {
   const nation = await loadNationOwnedBy(ctx.db, userId);
   if (!nation) return void noNation(ctx, chatId);
-  const atWar = await listAtWarNations(ctx.db, nation.id);
-  if (atWar.length === 0) {
-    const text = '🕊️ <b>اعلام صلح</b>\n\nدر حال حاضر با کشوری در وضعیت جنگ نیستید.';
-    const rows = [[M('⬅️ بازگشت به دیپلماسی', 'diplo:home')]];
-    if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
-    else await ctx.tg.sendMessage(chatId, text, { inline: rows });
-    return;
-  }
-  const text = ['🕊️ <b>اعلام صلح</b>', '', 'کشوری که می‌خواهید با آن صلح کنید را انتخاب کنید:'].join('\n');
-  const rows: KeyboardRow<InlineKeyboardButton>[] = atWar.map((n) => [M(`${n.flag} ${n.name} — در جنگ از ${new Date(Number(n.since ?? 0) * 1000).toISOString().slice(0, 10)}`, `peace:do:${n.id}`)]);
-  rows.push([M('⬅️ بازگشت به دیپلماسی', 'diplo:home')]);
-  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
-  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+  await sendTargetGrid(ctx, 'peace', chatId, nation.id, opts);
 }
 
 export async function doPeace(ctx: OpsCtx, chatId: number, userId: number, otherNationId: number, actor: { userId: number; telegramId: number }) {
@@ -182,23 +158,11 @@ export async function doPeace(ctx: OpsCtx, chatId: number, userId: number, other
   }
 }
 
-/** فهرست کشورهای هدف برای اعلام جنگ (صفحه‌بندی ساده) */
-export async function sendDeclareTargets(ctx: OpsCtx, chatId: number, userId: number, offset: number, opts: { editMessageId?: number } = {}) {
+/** «⚔️ اعلام جنگ» طبق مشخصات: همان فهرست کامل کشورها/گروهک‌ها (۲ دکمه در هر ردیف) */
+export async function sendDeclareTargets(ctx: OpsCtx, chatId: number, userId: number, _offset: number, opts: { editMessageId?: number } = {}) {
   const nation = await loadNationOwnedBy(ctx.db, userId);
   if (!nation) return void noNation(ctx, chatId);
-  const pageSize = 8;
-  const totalRow = await ctx.db.first<{ c: number }>(sql`SELECT COUNT(*) AS c FROM nations WHERE status = 'active' AND id <> ${nation.id}`);
-  const total = Number(totalRow?.c ?? 0);
-  const off = Math.max(0, Math.floor(offset));
-  const targets = await ctx.db.all<{ id: number; name: string; flag: string }>(
-    sql`SELECT id, name, flag FROM nations WHERE status = 'active' AND id <> ${nation.id} ORDER BY world_rank ASC, name COLLATE NOCASE LIMIT ${pageSize} OFFSET ${off}`,
-  );
-  const text = ['⚔️ <b>اعلام جنگ</b>', '', 'کشور هدف اعلام جنگ را انتخاب کنید:', total === 0 ? '(فعلاً کشور فعالی برای انتخاب نیست)' : ''].filter(Boolean).join('\n');
-  const rows: KeyboardRow<InlineKeyboardButton>[] = targets.map((t) => [M(`${t.flag} ${t.name}`, `wdecl:ask:${t.id}`)]);
-  rows.push(...pager('wdecl:list', off, Math.max(total, targets.length), pageSize));
-  rows.push([M('⬅️ بازگشت به دیپلماسی', 'diplo:home')]);
-  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
-  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+  await sendTargetGrid(ctx, 'war', chatId, nation.id, opts);
 }
 
 /** pending strikes with inline reaction buttons (shown at top of «دفاع») */
