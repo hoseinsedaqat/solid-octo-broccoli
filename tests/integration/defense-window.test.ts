@@ -154,6 +154,25 @@ describe('سیستم مهلت دفاع ۴۰ دقیقه‌ای', () => {
     expect(sentTexts().join('\n')).toContain('قبلاً محاسبه شده است');
   });
 
+  it('دکمهٔ واکنش پس از پایان مهلت پذیرفته نمی‌شود؛ همان لحظه خودکار محاسبه می‌شود (واکنش none)', async () => {
+    world.sent.length = 0;
+    const strikeId3 = await launchStrike(4);
+    const now = Math.floor(Date.now() / 1000);
+    await run(world.db, `UPDATE missile_strikes SET reaction_deadline = ? WHERE id = ?`, now - 10, strikeId3);
+
+    world.sent.length = 0;
+    await botCallback(world, TID_B, `strike:react:${strikeId3}:intercept`);
+    const answerMsg = world.sent.find((s) => s.method === 'answerCallbackQuery');
+    expect(String(answerMsg?.payload.text ?? '')).toContain('به پایان رسیده');
+    const row = await first<{ status: string; reaction: string | null }>(
+      world.db,
+      `SELECT status, reaction FROM missile_strikes WHERE id = ?`,
+      strikeId3,
+    );
+    expect(String(row!.status)).toBe('auto_resolved');
+    expect(String(row!.reaction)).toBe('none'); // واکنش مدافع اعمال نشد
+  }, 60_000);
+
   it('حملهٔ دوم: تیک پیش از انقضای مهلت فقط زمان را نو می‌کند و چیزی حل نمی‌شود', async () => {
     world.sent.length = 0;
     const strikeId2 = await launchStrike(5);

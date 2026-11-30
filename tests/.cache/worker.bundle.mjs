@@ -19438,6 +19438,10 @@ async function reactToStrike(db, env, strikeId, ownerNationId, reaction) {
   if (strike.defender_nation_id !== ownerNationId) throw ApiError.forbidden("\u0641\u0642\u0637 \u0635\u0627\u062D\u0628 \u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u0648\u0627\u06A9\u0646\u0634 \u0646\u0634\u0627\u0646 \u062F\u0647\u062F.");
   if (strike.status !== "pending") throw ApiError.conflict("\u0627\u06CC\u0646 \u062D\u0645\u0644\u0647 \u0642\u0628\u0644\u0627\u064B \u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A.");
   if (!REACTION_LABEL[reaction]) throw ApiError.validation("\u0648\u0627\u06A9\u0646\u0634 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.");
+  if (nowSeconds() >= strike.reaction_deadline) {
+    const auto = await resolveStrike(db, env, strikeId);
+    return { ...auto, alreadyResolved: true, lateAutoResolved: true };
+  }
   return resolveStrike(db, env, strikeId, reaction);
 }
 async function getStrike(db, strikeId) {
@@ -26773,7 +26777,10 @@ ${result.status === "published" ? "\u0628\u06CC\u0627\u0646\u06CC\u0647 \u0634\u
           const strikeId = Number(rest[1]);
           const reaction = String(rest[2] ?? "none");
           const result = await reactToStrike(ctx.db, ctx.env, strikeId, nation.id, reaction);
-          await answer(result.alreadyResolved ? "\u0627\u06CC\u0646 \u062D\u0645\u0644\u0647 \u0642\u0628\u0644\u0627\u064B \u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A." : "\u0648\u0627\u06A9\u0646\u0634 \u0634\u0645\u0627 \u062B\u0628\u062A \u0634\u062F\u061B \u0646\u062A\u06CC\u062C\u0647 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0645\u0646\u062A\u0634\u0631 \u0634\u062F \u2705", true);
+          await answer(
+            "lateAutoResolved" in result && result.lateAutoResolved ? "\u0645\u0647\u0644\u062A \u06F4\u06F0 \u062F\u0642\u06CC\u0642\u0647\u200C\u0627\u06CC \u062F\u0641\u0627\u0639 \u0628\u0647 \u067E\u0627\u06CC\u0627\u0646 \u0631\u0633\u06CC\u062F\u0647 \u0628\u0648\u062F\u061B \u0646\u062A\u06CC\u062C\u0647 \u0628\u0631 \u0627\u0633\u0627\u0633 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0648 \u067E\u062F\u0627\u0641\u0646\u062F \u0645\u0648\u062C\u0648\u062F \u062E\u0648\u062F\u06A9\u0627\u0631 \u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F." : result.alreadyResolved ? "\u0627\u06CC\u0646 \u062D\u0645\u0644\u0647 \u0642\u0628\u0644\u0627\u064B \u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A." : "\u0648\u0627\u06A9\u0646\u0634 \u0634\u0645\u0627 \u062B\u0628\u062A \u0634\u062F\u061B \u0646\u062A\u06CC\u062C\u0647 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0645\u0646\u062A\u0634\u0631 \u0634\u062F \u2705",
+            true
+          );
           return { handled: "strike:react" };
         }
         if (rest[0] === "tick") {
