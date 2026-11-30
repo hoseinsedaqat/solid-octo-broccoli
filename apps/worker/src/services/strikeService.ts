@@ -7,7 +7,7 @@ import type { NationRow } from '../db/queries';
 import { loadInventory } from '../db/queries';
 import { mulberry32 } from '../game-engine/battle';
 import { normalizeAttackPlan, resolveAttackPlan, validateAttackPlan, type AttackPlanEntry } from './warService';
-import { publishToChannel, defenseReactionSeconds } from './channelService';
+import { publishToChannel, DEFENSE_WINDOW_SECONDS } from './channelService';
 import { notify } from './notificationService';
 import { TelegramApi, escapeHtml } from '../bot/telegram';
 import { ensureNationExt } from '../db/queries';
@@ -115,7 +115,7 @@ export async function createStrike(
 
   const equipmentJson = JSON.stringify(resolved.map((r) => ({ templateId: r.templateId, quantity: r.quantity, nameFa: r.nameFa, emoji: r.emoji, categoryKey: r.categoryKey })));
   const seed = ((at >>> 0) ^ (attacker.id * 2654435761) ^ (target.id * 40503)) >>> 0;
-  const deadline = at + defenseReactionSeconds(env);
+  const deadline = at + DEFENSE_WINDOW_SECONDS;
 
   const row = await db.first<{ id: number }>(
     sql`INSERT INTO missile_strikes (attacker_nation_id, defender_nation_id, attacker_name, attacker_flag, defender_name, defender_flag,
@@ -135,7 +135,9 @@ export async function createStrike(
     `🚀 تعداد موشک‌های شلیک‌شده: <b>${fired.toLocaleString('en-US')} فروند</b>`,
     '🛡️ وضعیت پدافند: <b>در انتظار واکنش شما</b>',
     '',
-    `⏳ تا ${Math.max(1, Math.round(defenseReactionSeconds(env) / 60))} دقیقه مهلت دارید واکنش نشان دهید؛ در غیر این صورت حمله بدون دفاع شما محاسبه می‌شود.`,
+    `⏳ تا ${Math.max(1, Math.round(DEFENSE_WINDOW_SECONDS / 60))} دقیقه مهلت دارید واکنش نشان دهید؛ در غیر این صورت حمله بدون دفاع شما محاسبه می‌شود.`,
+    'ℹ️ این مهلت 40 دقیقه‌ای از لحظهٔ ثبت حمله شروع شده و با خروج از ربات یا خاموش‌شدن گوشی متوقف نمی‌شود.',
+    '',
   ].join('\n');
   const reactionKeyboard = [
     [{ text: REACTION_LABEL.air_defense, callback_data: `strike:react:${strikeId}:air_defense` }],
