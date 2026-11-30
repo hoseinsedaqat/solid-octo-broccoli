@@ -11,6 +11,7 @@ import { DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN } from '@ww/share
 import { audit } from './auditService';
 import { notify } from './notificationService';
 import { publishToChannel } from './channelService';
+import { applyStructuralDamage } from './reconstructionService';
 import { escapeHtml } from '../bot/telegram';
 import type { Env } from '../types';
 
@@ -791,6 +792,29 @@ export async function finalizeWar(db: Db, warId: number, settings: SettingsBundl
     attackerRatio: attStart > 0 ? Math.min(1, (attStart - attRemaining) / attStart) : 0,
     defenderRatio: defStart > 0 ? Math.min(1, (defStart - defRemaining) / defStart) : 0,
   }, at, war);
+
+  // خسارت ساختاری «بازسازی کشور» — نسبت قدرت ازدست‌رفته به آسیب ساختاری تبدیل می‌شود (برنده کمتر، بازنده بیشتر)
+  try {
+    const structuralFor = (ratio: number, scale: number) => [
+      { category: 'factories', percent: ratio * 50 * scale },
+      { category: 'infrastructure', percent: ratio * 42 * scale },
+      { category: 'power_plants', percent: ratio * 36 * scale },
+      { category: 'cities', percent: ratio * 40 * scale },
+      { category: 'roads', percent: ratio * 30 * scale },
+      { category: 'farmland', percent: ratio * 22 * scale },
+      { category: 'hospitals', percent: ratio * 25 * scale },
+    ];
+    const attRatio = attStart > 0 ? Math.min(1, (attStart - attRemaining) / attStart) : 0;
+    const defRatio = defStart > 0 ? Math.min(1, (defStart - defRemaining) / defStart) : 0;
+    if (attRatio > 0.05) {
+      await applyStructuralDamage(db, attacker.id, structuralFor(attRatio, winnerSide === 'attacker' ? 0.4 : 1), 'war', String(warId), at);
+    }
+    if (defRatio > 0.05) {
+      await applyStructuralDamage(db, defender.id, structuralFor(defRatio, winnerSide === 'defender' ? 0.4 : 1), 'war', String(warId), at);
+    }
+  } catch (err) {
+    console.error('[war] ثبت خسارت ساختاری (بازسازی کشور) ناموفق بود:', err instanceof Error ? err.message : err);
+  }
 
   const stmts: { sql: string; bindings: readonly unknown[] }[] = [
     sql`UPDATE wars SET status = 'ended', ended_at = ${at}, winner_nation_id = ${winnerSide === 'draw' ? null : winner.id},

@@ -26,6 +26,7 @@ export function manageMenuRows(): KeyboardRow<InlineKeyboardButton>[] {
     [M('🏭 صنایع و تولید', 'mgr:industries'), M('🏗️ ساخت‌وساز', 'mgr:build')],
     [M('🪖 مدیریت ارتش', 'mgr:army'), M('📦 انبار تجهیزات', 'mgr:arsenal')],
     [M('👥 مدیریت جمعیت', 'mgr:population'), M('🛡️ امنیت کشور', 'mgr:security')],
+    [M('🏗️ بازسازی کشور', 'mgr:rebuild')],
     [M('⬅️ بازگشت به منوی اصلی', 'm')],
   ];
 }

@@ -279,6 +279,59 @@ export type BuildingKey = (typeof BUILDINGS)[number]['key'];
 
 export const BUILDING_KEYS: readonly string[] = BUILDINGS.map((b) => b.key);
 
+/**
+ * بازسازی کشور: دسته‌های آسیب ساختاری که فقط پس از «خسارت واقعی» (جنگ /
+ * فاجعه طبیعی / حملهٔ مدیر) قابل تعمیر هستند. یک بخش سالم هرگز قابل «بازسازی» نیست.
+ *
+ * هزینهٔ بازسازی کامل (۱۰۰٪ آسیب) و مدت زمان کامل هر دسته اینجا است —
+ * هزینهٔ واقعی با درصد آسیب خطی محاسبه می‌شود (ceil) و حداقل ۱$ است.
+ * incomeWeight: سهم این دسته از کل افت درآمد ملی وقتی ۱۰۰٪ آسیب دیده باشد؛
+ * مجموع وزن‌ها دقیقاً RECONSTRUCTION_MAX_INCOME_LOSS است (۰٫۵ = حداکثر ۵۰٪ افت درآمد).
+ */
+export const RECONSTRUCTION_MAX_INCOME_LOSS = 0.5;
+export const RECONSTRUCTION_CATEGORIES = ['cities', 'hospitals', 'factories', 'roads', 'power_plants', 'farmland', 'infrastructure'] as const;
+export type ReconstructionCategory = (typeof RECONSTRUCTION_CATEGORIES)[number];
+
+export interface ReconstructionCategoryDef {
+  key: ReconstructionCategory;
+  emoji: string;
+  /** نام نمایشی کوتاه دسته */
+  nameFa: string;
+  /** برچسب دکمهٔ بازسازی — همان عبارتِ کاربر */
+  actionLabel: string;
+  descFa: string;
+  /** هزینهٔ بازسازی از صفر تا صد (۱۰۰٪) */
+  fullCost: number;
+  /** ثانیه‌های لازم برای بازسازی کامل (۱۰۰٪) — مدت واقعی با درصد آسیب خطی است */
+  fullDurationSeconds: number;
+  /** وزن افت درآمد ملی در ۱۰۰٪ آسیب */
+  incomeWeight: number;
+}
+
+export const RECONSTRUCTION_DEFS: readonly ReconstructionCategoryDef[] = [
+  { key: 'cities', emoji: '🏙️', nameFa: 'شهرها', actionLabel: 'بازسازی شهرها', descFa: 'مسکن، خدمات شهری و مراکز جمعیتی', fullCost: 300_000, fullDurationSeconds: 21_600, incomeWeight: 0.04 },
+  { key: 'hospitals', emoji: '🏥', nameFa: 'بیمارستان‌ها', actionLabel: 'ترمیم بیمارستان‌ها', descFa: 'مراکز درمانی و بهداشت', fullCost: 350_000, fullDurationSeconds: 18_000, incomeWeight: 0.05 },
+  { key: 'factories', emoji: '🏭', nameFa: 'کارخانه‌ها', actionLabel: 'بازسازی کارخانه‌ها', descFa: 'خطوط تولید و واحدهای صنعتی', fullCost: 450_000, fullDurationSeconds: 28_800, incomeWeight: 0.14 },
+  { key: 'roads', emoji: '🛣️', nameFa: 'جاده‌ها', actionLabel: 'ترمیم جاده‌ها', descFa: 'بزرگراه‌ها و مسیرهای مواصلاتی', fullCost: 200_000, fullDurationSeconds: 14_400, incomeWeight: 0.05 },
+  { key: 'power_plants', emoji: '⚡', nameFa: 'نیروگاه‌ها', actionLabel: 'ترمیم نیروگاه‌ها', descFa: 'شبکهٔ برق و تولید انرژی', fullCost: 400_000, fullDurationSeconds: 25_200, incomeWeight: 0.08 },
+  { key: 'farmland', emoji: '🌾', nameFa: 'زمین‌های کشاورزی', actionLabel: 'احیای زمین‌های کشاورزی', descFa: 'اراضی زراعی و آبیاری', fullCost: 150_000, fullDurationSeconds: 18_000, incomeWeight: 0.05 },
+  { key: 'infrastructure', emoji: '🌉', nameFa: 'زیرساخت‌ها', actionLabel: 'بازسازی زیرساخت‌ها', descFa: 'زیرساخت حیاتی کشور (پل، سد، شبکه)', fullCost: 500_000, fullDurationSeconds: 36_000, incomeWeight: 0.09 },
+] as const;
+
+/** هزینهٔ بازسازی = ceil(fullCost × pct / 100)؛ ۱۲۰ ثانیه/۱ دلار کف محافظتی است */
+export function reconstructionCost(fullCost: number, damagePercent: number): number {
+  const pct = Math.min(100, Math.max(0, Number(damagePercent) || 0));
+  return Math.max(1, Math.ceil((fullCost * pct) / 100));
+}
+
+/** مدت بازسازی = max(۱۲۰ ثانیه, ceil(fullDuration × pct / 100))؛ در حالت BUILD_SPEED=0 صفر (تکمیل آنی) */
+export function reconstructionDurationSeconds(fullDurationSeconds: number, damagePercent: number, speedFactor = 1): number {
+  const pct = Math.min(100, Math.max(0, Number(damagePercent) || 0));
+  const factor = Number.isFinite(speedFactor) ? Math.max(0, speedFactor) : 1;
+  if (factor === 0) return 0;
+  return Math.max(120, Math.round((fullDurationSeconds * pct * factor) / 100));
+}
+
 /** بانک مرکزی: وام بانکی — ارقام روی صفحه‌های ربات؛ تغییر فقط اینجا */
 export const BANK_LOAN = {
   options: [5000, 10000, 20000] as const,

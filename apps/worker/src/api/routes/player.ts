@@ -13,6 +13,8 @@ import { DEFENSE_ARRANGEMENT_KEYS, DEFENSE_ARRANGEMENT } from '@ww/shared';
 import { claimDailyPrize, prizeState, publicPrizes } from '../../services/dailyPrizeService';
 import { bankState, claimIncome, listLoans, repayLoan, takeLoan } from '../../services/bankService';
 import { buildState, buildSpeed, construct } from '../../services/buildService';
+import { reconstructionState, startRepair } from '../../services/reconstructionService';
+import { RECONSTRUCTION_CATEGORIES } from '@ww/shared';
 import { industryState, startProduction, claimProduction, upgradeFactory } from '../../services/industryService';
 import { arsenalState, deployUnits, recallUnits } from '../../services/arsenalService';
 import { armyState, repairEquipment, supply } from '../../services/armyService';
@@ -313,6 +315,22 @@ playerRoutes.post('/buildings', async (c) => {
   const db = c.get('db');
   const body = parse(z.object({ buildingKey: z.string().min(1) }), await parseJson(c));
   const result = await construct(db, c.get('nation'), body.buildingKey, nowSeconds(), buildSpeed(c.env), c.env);
+  return c.json(result);
+});
+
+/* --------------------------- 🏗️ بازسازی کشور --------------------------- */
+
+/** وضعیت بازسازی — فقط برای کشور خودِ بازیکن (requireNation) و فقط بخش‌های آسیب‌دیدهٔ واقعی */
+playerRoutes.get('/reconstruction', async (c) => {
+  const db = c.get('db');
+  return c.json(await reconstructionState(db, c.get('nation'), nowSeconds(), c.env));
+});
+
+/** شروع بازسازی یک بخش آسیب‌دیده — هزینه و زمان متناسب با شدت خسارت؛ تا تکمیل، درآمد ملی افت دارد */
+playerRoutes.post('/reconstruction/repair', async (c) => {
+  const db = c.get('db');
+  const body = parse(z.object({ category: z.enum(RECONSTRUCTION_CATEGORIES) }), await parseJson(c));
+  const result = await startRepair(db, c.get('nation'), body.category, nowSeconds(), c.env);
   return c.json(result);
 });
 

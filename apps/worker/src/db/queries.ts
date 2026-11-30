@@ -4,7 +4,7 @@ import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
 import { nowSeconds, toIso } from '../core/format';
 import { computePower, computeEconomicScore, type InventoryRow } from '../game-engine/scoring';
-import { computeCycleIncome, type EconomySnapshot } from '../game-engine/economy';
+import { computeCycleIncome, incomeFactorFromDamage, type EconomySnapshot } from '../game-engine/economy';
 import { rankNations } from '../game-engine/ranking';
 import type { SettingsBundle } from '../core/settings';
 import type { NationSummary } from '@ww/shared';
@@ -264,6 +264,16 @@ export async function computeNation(db: Db, nation: NationRow, settings: Setting
   const perUnit = opts.forceZeroMaintenance ? 0 : await perUnitMaintenance(db, nation.id, settings.economy);
   const tplIncome = await templateIncomeSums(db, nation.id);
   const ext = await ensureNationExt(db, nation.id);
+  // خسارت ساختاری (بازسازی کشور) درآمد ملی را کاهش می‌دهد؛ اگر جدول هنوز نباشد، بدون افت ادامه بده
+  let incomeFactor = 1;
+  try {
+    const damageRows = await db.all<{ category: string; damage_percent: number }>(
+      sql`SELECT category, damage_percent FROM nation_damage_sites WHERE nation_id = ${nation.id}`,
+    );
+    incomeFactor = incomeFactorFromDamage(damageRows);
+  } catch (err) {
+    console.error('[economy] خواندن خسارت ساختاری ناموفق بود (آیا مایگریشن 0017 اعمال شده؟):', err instanceof Error ? err.message : err);
+  }
 
   const snap: EconomySnapshot = {
     factoryIncome: Number(economyRow?.factory_income ?? 0),
@@ -283,6 +293,7 @@ export async function computeNation(db: Db, nation: NationRow, settings: Setting
     policeUpkeep: Math.max(0, Number(ext?.police ?? 0) * POLICE_UPKEEP_PER_DAY),
     starterFlatFactories: economyRow?.starter_flat_factories ?? null,
     starterFlatMines: economyRow?.starter_flat_mines ?? null,
+    incomeFactor,
   };
   const income = computeCycleIncome(snap, settings.economy);
   const power = computePower(inventory, weights, {

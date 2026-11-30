@@ -45,6 +45,7 @@ const PLAYER_ROUTES: { pattern: string; Comp: Page }[] = [
   { pattern: '/app/war/:id', Comp: player('WarRoomPage') },
   { pattern: '/app/ranking', Comp: player('RankingPage') },
   { pattern: '/app/build', Comp: player('BuildingsPage') },
+  { pattern: '/app/rebuild', Comp: player('RebuildPage') },
   { pattern: '/app/industries', Comp: player('IndustriesPage') },
   { pattern: '/app/arsenal', Comp: player('ArsenalPage') },
   { pattern: '/app/army', Comp: player('ArmyPage') },

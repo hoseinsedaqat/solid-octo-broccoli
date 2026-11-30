@@ -1,4 +1,4 @@
-import type { EconomyRules } from '@ww/shared';
+import { RECONSTRUCTION_DEFS, RECONSTRUCTION_MAX_INCOME_LOSS, type EconomyRules } from '@ww/shared';
 
 /**
  * Pure economy math. Same code path is used by the API (previews), the cron job
@@ -31,6 +31,8 @@ export interface EconomySnapshot {
   /** null-income units inside the starter pack (NULL/absent => treat all starter units as flat) */
   starterFlatFactories?: number | null;
   starterFlatMines?: number | null;
+  /** ضریب درآمد ناشی از خسارت ساختاری (بازسازی کشور) — ۱ = بدون خسارت؛ ۰٫۵ = حداکثر افت مجاز */
+  incomeFactor?: number | null;
 }
 
 export interface IncomeResult {
@@ -43,8 +45,27 @@ export interface IncomeResult {
   cycleSeconds: number;
 }
 
+const DAMAGE_WEIGHTS = new Map<string, number>(RECONSTRUCTION_DEFS.map((d) => [d.key, d.incomeWeight] as const));
+
+/**
+ * ضریب درآمد ملی از روی خسارت ساختاری ثبت‌شده (جدول nation_damage_sites).
+ * هر دسته با وزن خودش از درآمد ملی کم می‌کند؛ مجموع افت هرگز از RECONSTRUCTION_MAX_INCOME_LOSS بیشتر نمی‌شود.
+ * ۱ = بدون خسارت؛ عدد کمتر یعنی اقتصاد آسیب‌دیده.
+ */
+export function incomeFactorFromDamage(rows: readonly { category: string; damage_percent: number }[]): number {
+  let loss = 0;
+  for (const row of rows) {
+    const weight = DAMAGE_WEIGHTS.get(String(row.category));
+    if (!weight) continue;
+    const pct = clamp(Number(row.damage_percent) || 0, 0, 100);
+    loss += (weight * pct) / 100;
+  }
+  return clamp(1 - loss, 1 - RECONSTRUCTION_MAX_INCOME_LOSS, 1);
+}
+
 export function computeCycleIncome(snap: EconomySnapshot, rules: EconomyRules): IncomeResult {
   const multiplier = clamp(rules.globalMultiplier, 0, 100);
+  const damageFactor = clamp(snap.incomeFactor ?? 1, 0, 1);
 
   // Starter numbers in the design doc are the TOTAL of the section, so growth is
   // only paid for units owned *beyond* the starter pack.
@@ -67,11 +88,11 @@ export function computeCycleIncome(snap: EconomySnapshot, rules: EconomyRules): 
   const baseMineIncome = snap.mineIncome * mineFraction;
   const factoryIncomeEffective = Math.max(
     0,
-    Math.round((baseFactoryIncome + rules.factoryIncomePerUnit * extraFactories + templateFactoryIncome) * multiplier),
+    Math.round((baseFactoryIncome + rules.factoryIncomePerUnit * extraFactories + templateFactoryIncome) * multiplier * damageFactor),
   );
   const mineIncomeEffective = Math.max(
     0,
-    Math.round((baseMineIncome + rules.mineIncomePerUnit * extraMines + templateMineIncome) * multiplier),
+    Math.round((baseMineIncome + rules.mineIncomePerUnit * extraMines + templateMineIncome) * multiplier * damageFactor),
   );
 
   const grossIncome = Math.max(0, factoryIncomeEffective + mineIncomeEffective);
