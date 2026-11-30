@@ -9,6 +9,10 @@ var __export = (target, all) => {
 };
 
 // shared/src/constants.ts
+function splitTierBaseIncome(base) {
+  const factory = Math.round(base * 0.6);
+  return { factory, mine: base - factory };
+}
 function starterUnitCount(category) {
   const list = STARTER_PACK[category];
   return (list ?? []).reduce((sum, item) => sum + item.quantity, 0);
@@ -23,7 +27,7 @@ function reconstructionDurationSeconds(fullDurationSeconds, damagePercent, speed
   if (factor === 0) return 0;
   return Math.max(120, Math.round(fullDurationSeconds * pct * factor / 100));
 }
-var EQUIPMENT_CATEGORIES, STARTER_PACK, STARTER_ECONOMY, FACTORY_COUNT_IN_STARTER, MINE_COUNT_IN_STARTER, DERIVED_FACTORY_INCOME_PER_UNIT, DERIVED_MINE_INCOME_PER_UNIT, RELATION_STATUSES, RELATION_LABELS_FA, ROLES, RESOURCES, RESOURCE_KEYS, REFINED_PRODUCTS, REFINERY_RECIPES, TRADE_PARTNERS, IMPORT_SHIPPING_FEE, CONTRACT_TERM_DAYS, CONTRACT_TYPES, BUDGET_POTS, BUILDINGS, BUILDING_UPGRADE_COST_FACTOR, BUILDING_MAX_LEVEL, MAX_CONCURRENT_PROJECTS, BUILDING_KEYS, RECONSTRUCTION_MAX_INCOME_LOSS, RECONSTRUCTION_CATEGORIES, RECONSTRUCTION_DEFS, BANK_LOAN, TRANSACTION_TYPE_LABELS_FA, WAR_STATUS_LABELS_FA, DIPLOMACY_REQUEST_KINDS, STATEMENT_STATUS_LABELS_FA, RANKING_METRICS, DEFAULT_RANKING_WEIGHTS, DEFAULT_BATTLE_PARAMS, DEFAULT_PROFILE_RULES, DEFAULT_DIPLOMACY_RULES, DEFAULT_ECONOMY_RULES, FEATURE_FLAGS, GAME_SETTING_KEYS, DEFAULT_BRANDING, DEFAULT_QUOTA_GUARD, ROUTES, PLAYER_PAGES, PLAYER_PAGE_META, ADMIN_SECTIONS, MAX_STATEMENT_CHARS, MIN_STATEMENT_CHARS, DEFENSE_ARRANGEMENT, DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN, DAILY_PRIZES;
+var EQUIPMENT_CATEGORIES, STARTER_PACK, TIER_BASE_DAILY_INCOME, STARTER_ECONOMY, FACTORY_COUNT_IN_STARTER, MINE_COUNT_IN_STARTER, DERIVED_FACTORY_INCOME_PER_UNIT, DERIVED_MINE_INCOME_PER_UNIT, RELATION_STATUSES, RELATION_LABELS_FA, ROLES, RESOURCES, RESOURCE_KEYS, REFINED_PRODUCTS, REFINERY_RECIPES, TRADE_PARTNERS, IMPORT_SHIPPING_FEE, CONTRACT_TERM_DAYS, CONTRACT_TYPES, BUDGET_POTS, BUILDINGS, BUILDING_UPGRADE_COST_FACTOR, BUILDING_MAX_LEVEL, MAX_CONCURRENT_PROJECTS, BUILDING_KEYS, RECONSTRUCTION_MAX_INCOME_LOSS, RECONSTRUCTION_CATEGORIES, RECONSTRUCTION_DEFS, BANK_LOAN, TRANSACTION_TYPE_LABELS_FA, WAR_STATUS_LABELS_FA, DIPLOMACY_REQUEST_KINDS, STATEMENT_STATUS_LABELS_FA, RANKING_METRICS, DEFAULT_RANKING_WEIGHTS, DEFAULT_BATTLE_PARAMS, DEFAULT_PROFILE_RULES, DEFAULT_DIPLOMACY_RULES, DEFAULT_ECONOMY_RULES, FEATURE_FLAGS, GAME_SETTING_KEYS, DEFAULT_BRANDING, DEFAULT_QUOTA_GUARD, ROUTES, PLAYER_PAGES, PLAYER_PAGE_META, ADMIN_SECTIONS, MAX_STATEMENT_CHARS, MIN_STATEMENT_CHARS, DEFENSE_ARRANGEMENT, DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN, DAILY_PRIZES;
 var init_constants = __esm({
   "shared/src/constants.ts"() {
     "use strict";
@@ -125,6 +129,12 @@ var init_constants = __esm({
         { code: "tomahawk", nameFa: "Tomahawk", quantity: 20, unitFa: "\u0639\u062F\u062F", price: null, attackPoints: null, defensePoints: null, descriptionFa: "\u0645\u0648\u0634\u06A9 \u06A9\u0631\u0648\u0632" },
         { code: "brahmos", nameFa: "BrahMos", quantity: 10, unitFa: "\u0639\u062F\u062F", price: null, attackPoints: null, defensePoints: null, descriptionFa: "\u0645\u0648\u0634\u06A9 \u06A9\u0631\u0648\u0632" }
       ]
+    };
+    TIER_BASE_DAILY_INCOME = {
+      vip: 5e5,
+      medium: 35e4,
+      regular: 25e4,
+      group: 15e4
     };
     STARTER_ECONOMY = {
       treasury: 1e6,
@@ -6192,7 +6202,17 @@ async function getDefaultStarterTemplate(db) {
   );
   return { ...head, items };
 }
-async function createNation(db, actor, input, settings) {
+async function catalogTierFor(db, catalogKey) {
+  if (!catalogKey) return "regular";
+  try {
+    const row = await db.first(sql`SELECT tier FROM nation_catalog WHERE key = ${catalogKey}`);
+    const t = String(row?.tier ?? "regular");
+    return t in TIER_BASE_DAILY_INCOME ? t : "regular";
+  } catch {
+    return "regular";
+  }
+}
+async function createNation(db, actor, input, settings, opts = {}) {
   const name = input.name.trim();
   const leader = input.leaderName.trim();
   const flag = input.flag.trim();
@@ -6209,7 +6229,10 @@ async function createNation(db, actor, input, settings) {
   const duplicate = await db.first(sql`SELECT id FROM nations WHERE name = ${name} COLLATE NOCASE`);
   if (duplicate) throw ApiError.conflict("\u0627\u06CC\u0646 \u0646\u0627\u0645 \u06A9\u0634\u0648\u0631 \u0642\u0628\u0644\u0627\u064B \u062B\u0628\u062A \u0634\u062F\u0647 \u0627\u0633\u062A. \u0646\u0627\u0645 \u062F\u06CC\u06AF\u0631\u06CC \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F.");
   const starter = await getDefaultStarterTemplate(db);
-  const gross = starter.factory_income + starter.mine_income;
+  const tier = await catalogTierFor(db, opts.catalogKey);
+  const baseIncome = TIER_BASE_DAILY_INCOME[tier];
+  const baseSplit = splitTierBaseIncome(baseIncome);
+  const gross = baseSplit.factory + baseSplit.mine;
   const starterTpi = starterTemplateIncomes(starter.items);
   const starterFlat = starterFlatUnits(starter.items);
   const now = nowSeconds();
@@ -6227,7 +6250,7 @@ async function createNation(db, actor, input, settings) {
     sql`INSERT INTO nation_economy (nation_id, factory_income, mine_income, starter_factory_count, starter_mine_count,
                                     gross_income, net_income, total_income, starter_factory_template_income, starter_mine_template_income,
                                     starter_flat_factories, starter_flat_mines, updated_at)
-         VALUES (${nationId}, ${starter.factory_income}, ${starter.mine_income},
+         VALUES (${nationId}, ${baseSplit.factory}, ${baseSplit.mine},
                  (SELECT COALESCE(SUM(i.quantity), 0) FROM nation_inventory i
                     JOIN equipment_templates t ON t.id = i.template_id
                     JOIN equipment_categories c ON c.id = t.category_id
@@ -6263,7 +6286,7 @@ async function createNation(db, actor, input, settings) {
       `${flag} \u06A9\u0634\u0648\u0631 \xAB${name}\xBB \u062A\u0623\u0633\u06CC\u0633 \u0634\u062F.`,
       `\u0631\u0626\u06CC\u0633 \u06A9\u0634\u0648\u0631: ${leader}`,
       `\u062E\u0632\u0627\u0646\u0647 \u0627\u0648\u0644\u06CC\u0647: ${starter.treasury.toLocaleString("en-US")}$`,
-      `\u062F\u0631\u0622\u0645\u062F \u0647\u0631 \u062F\u0648\u0631\u0647: ${gross.toLocaleString("en-US")}$ (\u06A9\u0627\u0631\u062E\u0627\u0646\u0647 ${starter.factory_income.toLocaleString("en-US")} + \u0645\u0639\u062F\u0646 ${starter.mine_income.toLocaleString("en-US")})`,
+      `\u062F\u0631\u0622\u0645\u062F \u067E\u0627\u06CC\u0647 \u0647\u0631 \u062F\u0648\u0631\u0647: ${gross.toLocaleString("en-US")}$ (\u06A9\u0627\u0631\u062E\u0627\u0646\u0647 ${baseSplit.factory.toLocaleString("en-US")} + \u0645\u0639\u062F\u0646 ${baseSplit.mine.toLocaleString("en-US")}) + \u062F\u0631\u0622\u0645\u062F \u06A9\u0627\u0631\u062E\u0627\u0646\u0647\u200C\u0647\u0627 \u0648 \u0645\u0639\u0627\u062F\u0646 \u062E\u0631\u06CC\u062F\u0627\u0631\u06CC\u200C\u0634\u062F\u0647`,
       `\u062A\u0639\u062F\u0627\u062F \u0627\u0642\u0644\u0627\u0645 \u0627\u0648\u0644\u06CC\u0647: ${starter.items.filter((i) => i.quantity > 0).length}`
     ].join("\n")
   };
@@ -6442,6 +6465,7 @@ async function buildDefenseView(db, nation, settings) {
 var init_nationService = __esm({
   "apps/worker/src/services/nationService.ts"() {
     "use strict";
+    init_src();
     init_sql();
     init_errors2();
     init_format();
@@ -9192,7 +9216,8 @@ async function claimCatalogEntry(db, user, key, settings, now = nowSeconds()) {
       db,
       { userId: user.userId, telegramId: user.telegramId },
       { name: entry.name_fa, leaderName: leader, flag: entry.flag },
-      settings
+      settings,
+      { catalogKey: entry.key }
     );
     await db.batch([
       sql`UPDATE nation_catalog SET owner_nation_id = ${created.nationId} WHERE key = ${entry.key}`,
@@ -20179,7 +20204,8 @@ async function determineCountry(db, actor, input, settings, env, now = nowSecond
       db,
       { userId: user.id, telegramId: Number(user.telegram_user_id) },
       { name: countryName, leaderName, flag },
-      settings
+      settings,
+      { catalogKey: reservedKey }
     );
     nationId = result.nationId;
     if (reservedKey) {

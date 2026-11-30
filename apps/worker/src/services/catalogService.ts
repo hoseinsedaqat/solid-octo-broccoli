@@ -215,6 +215,7 @@ export async function claimCatalogEntry(
       { userId: user.userId, telegramId: user.telegramId },
       { name: entry.name_fa, leaderName: leader, flag: entry.flag },
       settings,
+      { catalogKey: entry.key },
     );
     await db.batch([
       sql`UPDATE nation_catalog SET owner_nation_id = ${created.nationId} WHERE key = ${entry.key}`,

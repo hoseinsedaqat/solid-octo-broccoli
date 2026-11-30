@@ -1,3 +1,4 @@
+import { TIER_BASE_DAILY_INCOME, splitTierBaseIncome, type CountryTierKey } from '@ww/shared';
 import type { NationSummary } from '@ww/shared';
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
@@ -86,11 +87,24 @@ export async function getDefaultStarterTemplate(db: Db): Promise<StarterTemplate
  * transaction in ONE atomic batch, so a retried request can never produce a
  * half-created nation. Name uniqueness is enforced by the DB (UNIQUE index).
  */
+/** نگاشت tier کاتالوگ → درآمد پایه؛ کشورهای بدون کاتالوگ یا tier ناشناخته = «معمولی» */
+async function catalogTierFor(db: Db, catalogKey: string | null | undefined): Promise<CountryTierKey> {
+  if (!catalogKey) return 'regular';
+  try {
+    const row = await db.first<{ tier: string }>(sql`SELECT tier FROM nation_catalog WHERE key = ${catalogKey}`);
+    const t = String(row?.tier ?? 'regular') as CountryTierKey;
+    return t in TIER_BASE_DAILY_INCOME ? t : 'regular';
+  } catch {
+    return 'regular';
+  }
+}
+
 export async function createNation(
   db: Db,
   actor: { userId: number; telegramId: number },
   input: CreateNationInput,
   settings: SettingsBundle,
+  opts: { catalogKey?: string | null } = {},
 ): Promise<{ nationId: number; summary: string }> {
   const name = input.name.trim();
   const leader = input.leaderName.trim();
@@ -110,7 +124,11 @@ export async function createNation(
   if (duplicate) throw ApiError.conflict('این نام کشور قبلاً ثبت شده است. نام دیگری انتخاب کنید.');
 
   const starter = await getDefaultStarterTemplate(db);
-  const gross = starter.factory_income + starter.mine_income;
+  // درآمد پایه روزانه از tier کشور (کاتالوگ) — نه از ستون‌های بستهٔ اولیه (که فقط برای نمایش قدیمی مانده‌اند)
+  const tier = await catalogTierFor(db, opts.catalogKey);
+  const baseIncome = TIER_BASE_DAILY_INCOME[tier];
+  const baseSplit = splitTierBaseIncome(baseIncome);
+  const gross = baseSplit.factory + baseSplit.mine;
   const starterTpi = starterTemplateIncomes(starter.items);
   const starterFlat = starterFlatUnits(starter.items);
   const now = nowSeconds();
@@ -131,7 +149,7 @@ export async function createNation(
     sql`INSERT INTO nation_economy (nation_id, factory_income, mine_income, starter_factory_count, starter_mine_count,
                                     gross_income, net_income, total_income, starter_factory_template_income, starter_mine_template_income,
                                     starter_flat_factories, starter_flat_mines, updated_at)
-         VALUES (${nationId}, ${starter.factory_income}, ${starter.mine_income},
+         VALUES (${nationId}, ${baseSplit.factory}, ${baseSplit.mine},
                  (SELECT COALESCE(SUM(i.quantity), 0) FROM nation_inventory i
                     JOIN equipment_templates t ON t.id = i.template_id
                     JOIN equipment_categories c ON c.id = t.category_id
@@ -169,7 +187,7 @@ export async function createNation(
       `${flag} کشور «${name}» تأسیس شد.`,
       `رئیس کشور: ${leader}`,
       `خزانه اولیه: ${starter.treasury.toLocaleString('en-US')}$`,
-      `درآمد هر دوره: ${gross.toLocaleString('en-US')}$ (کارخانه ${starter.factory_income.toLocaleString('en-US')} + معدن ${starter.mine_income.toLocaleString('en-US')})`,
+      `درآمد پایه هر دوره: ${gross.toLocaleString('en-US')}$ (کارخانه ${baseSplit.factory.toLocaleString('en-US')} + معدن ${baseSplit.mine.toLocaleString('en-US')}) + درآمد کارخانه‌ها و معادن خریداری‌شده`,
       `تعداد اقلام اولیه: ${starter.items.filter((i) => i.quantity > 0).length}`,
     ].join('\n'),
   };

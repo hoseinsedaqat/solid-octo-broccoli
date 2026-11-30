@@ -58,10 +58,13 @@ for (const [catKey, items] of Object.entries(C.STARTER_PACK)) {
 }
 
 // 3) starter template ----------------------------------------------------
+// درآمد پیش‌فرض بستهٔ اولیه = سهم «کشور معمولی» از تعادل جدید اقتصاد (۶۰٪ کارخانه / ۴۰٪ معدن از ۲۵۰k)؛
+// درآمد واقعی هر کشور از روی tier کاتالوگش تعیین می‌شود (TIER_BASE_DAILY_INCOME).
 const E = C.STARTER_ECONOMY;
+const setup = C.splitTierBaseIncome(C.TIER_BASE_DAILY_INCOME.regular);
 push(
   `INSERT OR IGNORE INTO starter_templates (id, name, description, treasury, factory_income, mine_income, income_cycle_seconds, is_default, is_active)
-   VALUES (1, 'بسته اولیه استاندارد', 'مقادیر مندرج در سند طراحی بازی', ${E.treasury}, ${E.factoryIncome}, ${E.mineIncome}, ${E.incomeCycleSeconds}, 1, 1);`,
+   VALUES (1, 'بسته اولیه استاندارد', 'خزانه سند طراحی + درآمد پایه کشور معمولی (تعادل جدید اقتصاد)', ${E.treasury}, ${setup.factory}, ${setup.mine}, ${E.incomeCycleSeconds}, 1, 1);`,
 );
 let sid = 1;
 for (const items of Object.values(perCategory)) {
@@ -91,7 +94,8 @@ for (const [k, v] of Object.entries(settings)) {
 }
 const economy = {
   economy_rules: C.DEFAULT_ECONOMY_RULES,
-  starter_economy: E,
+  // نمایش‌کنندهٔ درآمد پایه کشور معمولی در تعادل جدید (سهم ۶۰/۴۰ از ۲۵۰k)؛ درآمد واقعی از tier کاتالوگ می‌آید
+  starter_economy: { treasury: E.treasury, factoryIncome: setup.factory, mineIncome: setup.mine, incomeCycleSeconds: E.incomeCycleSeconds },
 };
 for (const [k, v] of Object.entries(economy)) {
   push(
@@ -107,5 +111,5 @@ push(`-- ${C.EQUIPMENT_CATEGORIES.length} categories, ${totalItems} equipment te
 mkdirSync(dirname(resolve(here, '../apps/worker/seeds/seed.sql')), { recursive: true });
 writeFileSync(resolve(here, '../apps/worker/seeds/seed.sql'), rows.join('\n') + '\n', 'utf8');
 console.log(
-  `seed.sql written: ${C.EQUIPMENT_CATEGORIES.length} categories, ${totalItems} templates, starter treasury ${E.treasury}, income ${E.factoryIncome}+${E.mineIncome}`,
+  `seed.sql written: ${C.EQUIPMENT_CATEGORIES.length} categories, ${totalItems} templates, starter treasury ${E.treasury}, income ${setup.factory}+${setup.mine}`,
 );

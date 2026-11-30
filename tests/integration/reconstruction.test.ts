@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { STARTER_ECONOMY, RECONSTRUCTION_DEFS, reconstructionCost } from '@ww/shared';
+import { STARTER_ECONOMY, RECONSTRUCTION_DEFS, reconstructionCost, splitTierBaseIncome, TIER_BASE_DAILY_INCOME } from '@ww/shared';
 import { all, botCallback, botText, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
 
 /**
@@ -112,7 +112,7 @@ describe('🌪️ ثبت خسارت از فاجعهٔ واقعی', () => {
     // درآمد کارخانه‌ها با ضریب خسارت مقیاس می‌شود — نیمی از نرخ می‌شود نه کامل
     const factories = await first<{ damage_percent: number }>(world.db, `SELECT damage_percent FROM nation_damage_sites WHERE nation_id = ? AND category = 'factories'`, nation);
     expect(Number(factories!.damage_percent)).toBeGreaterThan(0);
-    expect(Number(economy.json.economy.factoryIncome)).toBeLessThan(STARTER_ECONOMY.factoryIncome + 1);
+    expect(Number(economy.json.economy.factoryIncome)).toBeLessThan(splitTierBaseIncome(TIER_BASE_DAILY_INCOME.regular).factory + 1); // ۱۵۰k افت‌داره
   });
 });
 

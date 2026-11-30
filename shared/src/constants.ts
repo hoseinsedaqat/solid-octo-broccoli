@@ -156,6 +156,26 @@ export const STARTER_PACK: Readonly<Record<string, readonly ItemDef[]>> = {
   ],
 };
 
+/**
+ * درآمد پایه روزانه کشور بر اساس نوع کشور (تعادل جدید اقتصاد — نوامبر ۲۰۲۶):
+ * VIP ۵۰۰k · متوسط ۳۵۰k · معمولی ۲۵۰k · گروهک ۱۵۰k — هر ۲۴ ساعت واریز می‌شود.
+ * کارخانه‌ها و معادن علاوه بر این مقدار، جداگانه محاسبه و اضافه می‌شوند.
+ * ساخت کشور با این درآمد آغاز می‌شود؛ درآمد کشورهای قدیمی با مایگریشن ۰۰۱۸ همین مقدار نشست می‌خورد (بر اساس tier کاتالوگ).
+ */
+export const TIER_BASE_DAILY_INCOME = {
+  vip: 500_000,
+  medium: 350_000,
+  regular: 250_000,
+  group: 150_000,
+} as const;
+export type CountryTierKey = keyof typeof TIER_BASE_DAILY_INCOME;
+
+/** سهم کارخانه/معدن از درآمد پایه (۶۰٪/۴۰٪) — فقط برای نمایش دو بخش «کارخانه» و «معدن» */
+export function splitTierBaseIncome(base: number): { factory: number; mine: number } {
+  const factory = Math.round(base * 0.6);
+  return { factory, mine: base - factory };
+}
+
 export interface StarterEconomyDef {
   treasury: number;
   factoryIncome: number;
