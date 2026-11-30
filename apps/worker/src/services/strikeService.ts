@@ -14,6 +14,8 @@ import { ensureNationExt } from '../db/queries';
 import { populationState } from './populationService';
 import { audit } from './auditService';
 import { normalizeAttackType, attackCategoryAllowed, typeMultiplier } from './attackTypeService';
+import { assertWarAttackOpen } from './warControlService';
+import { loadSettings } from '../core/settings';
 
 export type StrikeReaction = 'air_defense' | 'intercept' | 'jets' | 'radar' | 'counter' | 'none';
 
@@ -99,6 +101,8 @@ export async function createStrike(
   await validateAttackPlan(db, attacker.id, plan);
 
   const attackType = normalizeAttackType(opts.attackType) ?? 'air';
+  // «کنترل وضعیت جنگ‌ها»: حملهٔ تازه از نوع بسته‌شده رد می‌شود (تاریخچه دست نمی‌خورد)
+  assertWarAttackOpen(await loadSettings(db), attackType);
   const resolved = await resolveAttackPlan(db, plan);
   const fired = resolved.reduce((n, e) => n + e.quantity, 0);
   if (fired <= 0) throw ApiError.validation('مهمات انتخابی معتبر نیست.');

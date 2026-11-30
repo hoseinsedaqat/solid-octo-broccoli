@@ -14,6 +14,7 @@ import { publishRankingsToChannel } from './warOps';
 import { publishToChannel } from '../services/channelService';
 import { DISASTER_TYPES, DISASTER_BY_TYPE, applyDisaster, severityLabel, severityEmoji } from '../services/disasterService';
 import { finalizeWar } from '../services/warService';
+import { WAR_ATTACK_FLAGS, isWarAttackOpen } from '../services/warControlService';
 import { audit } from '../services/auditService';
 import { notify } from '../services/notificationService';
 import type { Env } from '../types';
@@ -52,6 +53,7 @@ export function adminPanelRows(primary = true): KeyboardRow<InlineKeyboardButton
     [M('💱 کنترل بازار ارز', 'adm:fx'), btn('🗑️ حذف کشور', 'adm:pickflow:delete')],
     [btn('📰 اخبار جهان', 'adm:flow:news_text'), btn('📢 ارسال پیام همگانی', 'adm:flow:broadcast_text')],
     [btn('⚔️ مدیریت جنگ‌ها', 'adm:wars'), btn('🏆 مدیریت رتبه‌بندی', 'adm:rankings')],
+    [M('🎛️ کنترل وضعیت جنگ‌ها', 'adm:warstatus')],
     [btn('🌪️ مدیریت خسارات', 'adm:disasters'), btn('⚙️ تنظیمات بازی', 'adm:settings')],
   ];
   if (primary) rows.push([btn('🟢 روشن کردن ربات', 'adm:bot:on'), btn('🔴 خاموش کردن ربات', 'adm:bot:off')]);
@@ -475,13 +477,18 @@ export async function renderAdminWars(ctx: OpsCtx, chatId: number, messageId: nu
          WHERE w.status IN ('proposed','accepted','active','peace_requested')
          ORDER BY w.id DESC LIMIT 8`,
   );
+  const status = ctx.settings?.features ? WAR_ATTACK_FLAGS.map((f) => `${f.emoji} ${f.label}: ${isWarAttackOpen(ctx.settings.features, f.key) ? '✅ باز' : '🔒 بسته'}`) : [];
   const text = [
     '⚔️ <b>مدیریت جنگ‌ها</b>',
+    '',
+    '<b>وضعیت فعلی جنگ‌ها:</b>',
+    ...status,
     '',
     wars.length === 0 ? 'جنگ فعالی ثبت نشده است.' : '',
     ...wars.map((w) => `#${w.id} | ${w.aflag} ${escapeHtml(w.a)} ⚔️ ${w.bflag} ${escapeHtml(w.b)} | ${w.status}`),
   ].filter(Boolean).join('\n');
   const inline: KeyboardRow<InlineKeyboardButton>[] = wars.map((w) => [M(`🛑 خاتمهٔ جنگ #${w.id}`, `adm:war:end:${w.id}`)]);
+  inline.push([M('🎛️ کنترل وضعیت جنگ‌ها', 'adm:warstatus')]);
   inline.push([M('⬅️ بازگشت به پنل', 'adm:home')]);
   await deliver(ctx, chatId, messageId, text, inline);
 }
@@ -497,4 +504,34 @@ export async function recomputeAndPublishRankings(ctx: OpsCtx) {
 async function deliver(ctx: OpsCtx, chatId: number, messageId: number | null, text: string, inline: KeyboardRow<InlineKeyboardButton>[]) {
   if (messageId) await ctx.tg.editMessageText(chatId, messageId, text, inline);
   else await ctx.tg.sendMessage(chatId, text, { inline });
+}
+
+
+/* --------------------- 🎛️ کنترل وضعیت جنگ‌ها (باز/بستهٔ حمله‌ها) --------------------- */
+
+/** نمایش وضعیت سه نوع حمله + دکمه‌های باز/بستهٔ مستقل — فقط حمله‌های تازه را مسدود می‌کند */
+export async function renderAdminWarStatus(ctx: OpsCtx, chatId: number, messageId: number | null) {
+  const features = ctx.settings.features;
+  const lines = WAR_ATTACK_FLAGS.map((f) => {
+    const open = isWarAttackOpen(features, f.key);
+    return `${f.emoji} <b>${f.label}</b>: ${open ? '✅ باز' : '🔒 بسته'}`;
+  });
+  const text = [
+    '🎛️ <b>کنترل وضعیت جنگ‌ها</b>',
+    '',
+    ...lines,
+    '',
+    'با زدن دکمهٔ هر نوع عملیات، همان حمله برای <b>همهٔ بازیکنان</b> باز یا بسته می‌شود.',
+    'دو نوع دیگر بدون تغییر می‌مانند.',
+    '',
+    'ℹ️ فقط حمله‌های تازه مسدود می‌شوند؛ تاریخچه، گزارش‌ها و جنگ‌های ثبت‌شده دست نمی‌خورند.',
+    'با بازکردن دوباره، حمله‌ها فوراً برای همه فعال می‌شوند.',
+  ].join('\n');
+  const inline: KeyboardRow<InlineKeyboardButton>[] = WAR_ATTACK_FLAGS.map((f) => {
+    const open = isWarAttackOpen(features, f.key);
+    return [M(open ? `🔒 بستن حملهٔ ${f.label}` : `✅ باز کردن حملهٔ ${f.label}`, `adm:warstatus:toggle:${f.key}`)];
+  });
+  inline.push([M('⬅️ بازگشت به مدیریت جنگ‌ها', 'adm:wars')]);
+  inline.push([M('🏠 پنل مدیریت', 'adm:home')]);
+  await deliver(ctx, chatId, messageId, text, inline);
 }

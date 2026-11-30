@@ -8,6 +8,7 @@ import { loadInventory, refreshNationStats, type NationRow } from '../db/queries
 import type { SettingsBundle } from '../core/settings';
 import { audit } from './auditService';
 import { notify } from './notificationService';
+import { nationTier, canBuyWithTier, tierLockReason } from './tierService';
 
 export interface CatalogItem {
   templateId: number;
@@ -16,6 +17,8 @@ export interface CatalogItem {
   unitFa: string;
   description: string;
   price: number | null;
+  /** حداقل سطح کشور برای خرید ('group'|'regular'|'medium'|'vip') — NULL یعنی بدون محدودیت */
+  minTier: string | null;
   ownedQuantity: number;
   purchasable: boolean;
   disabledReason: string | null;
@@ -69,7 +72,7 @@ export async function listCategoryItems(
     sql`SELECT t.id AS templateId, t.code, t.name_fa AS nameFa, t.unit_fa AS unitFa, t.description,
                t.price, t.attack_points AS attackPoints, t.defense_points AS defensePoints,
                t.purchase_limit_per_cycle AS purchaseLimitPerCycle, t.maintenance_per_unit AS maintenancePerUnit,
-               t.is_for_sale AS isForSale, t.is_active AS isActive,
+               t.is_for_sale AS isForSale, t.is_active AS isActive, t.min_tier AS minTier,
                COALESCE(i.quantity, 0) AS ownedQuantity
           FROM equipment_templates t
           LEFT JOIN nation_inventory i ON i.template_id = t.id AND i.nation_id = ${nation.id}
@@ -78,6 +81,7 @@ export async function listCategoryItems(
   );
 
   const cycleWindow = await currentCycleWindow(db, nation, settings);
+  const myTier = await nationTier(db, nation.id);
   const items: CatalogItem[] = [];
   for (const r of rows) {
     const price = r.price === null || r.price === undefined ? null : Number(r.price);
@@ -87,10 +91,13 @@ export async function listCategoryItems(
     if (limit) boughtThisCycle = await boughtInWindow(db, nation.id, Number(r.templateId), cycleWindow);
     const remaining = limit ? Math.max(0, limit - boughtThisCycle) : null;
 
+    const minTier = r.minTier === null || r.minTier === undefined ? null : String(r.minTier);
+
     let disabledReason: string | null = null;
     if (!settings.features.shopEnabled) disabledReason = 'فروشگاه غیرفعال است';
     else if (Number(r.isActive) !== 1) disabledReason = 'این تجهیزات غیرفعال است';
     else if (Number(r.isForSale) !== 1) disabledReason = 'فروش متوقف شده است';
+    else if (!canBuyWithTier(myTier, minTier)) disabledReason = tierLockReason(minTier!);
     else if (price === null) disabledReason = 'قیمت توسط مدیر تعیین نشده است';
     else if (price <= 0) disabledReason = 'قیمت نامعتبر است';
     else if (remaining === 0) disabledReason = 'سقف خرید این دوره تکمیل شده است';
@@ -103,6 +110,7 @@ export async function listCategoryItems(
       unitFa: String(r.unitFa),
       description: String(r.description ?? ''),
       price,
+      minTier,
       ownedQuantity: owned,
       purchasable: disabledReason === null,
       disabledReason,
@@ -197,13 +205,18 @@ export async function purchase(
 
   const tpl = await db.first<Record<string, unknown>>(
     sql`SELECT t.id, t.code, t.name_fa, t.unit_fa, t.price, t.is_for_sale, t.is_active, t.purchase_limit_per_cycle,
-               t.maintenance_per_unit, c.label_fa AS category_label, c.key AS category_key
+               t.maintenance_per_unit, t.min_tier AS min_tier, c.label_fa AS category_label, c.key AS category_key
           FROM equipment_templates t JOIN equipment_categories c ON c.id = t.category_id
          WHERE t.id = ${input.templateId}`,
   );
   if (!tpl) throw ApiError.notFound('تجهیزات یافت نشد.');
   if (Number(tpl.is_active) !== 1) throw ApiError.forbidden('این تجهیزات غیرفعال است.');
   if (Number(tpl.is_for_sale) !== 1) throw ApiError.forbidden('فروش این تجهیزات متوقف شده است.');
+  const tplMinTier = tpl.min_tier === null || tpl.min_tier === undefined ? null : String(tpl.min_tier);
+  if (tplMinTier) {
+    const myTier = await nationTier(db, nation.id);
+    if (!canBuyWithTier(myTier, tplMinTier)) throw ApiError.forbidden(tierLockReason(tplMinTier));
+  }
   const unitPrice = tpl.price === null || tpl.price === undefined ? null : Number(tpl.price);
   if (unitPrice === null) {
     throw ApiError.validation(`قیمت «${tpl.name_fa}» هنوز توسط مدیر تعیین نشده است؛ خرید آن غیرفعال است.`);

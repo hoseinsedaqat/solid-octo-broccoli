@@ -614,6 +614,9 @@ export function AdminSettings() {
             <BoolField section="feature_flags" keyName="miniAppEnabled" label="مینی‌اپ فعال" hint="خاموش = صفحه‌ی «به‌زودی» برای بازیکن" value={s.features?.miniAppEnabled} onSaved={reload} />
             <BoolField section="feature_flags" keyName="shopEnabled" label="فروشگاه" value={s.features?.shopEnabled} onSaved={reload} />
             <BoolField section="feature_flags" keyName="warEnabled" label="جنگ" value={s.features?.warEnabled} onSaved={reload} />
+            <BoolField section="feature_flags" keyName="groundAttackEnabled" label="🪖 حملهٔ زمینی" hint="خاموش = بازیکنان نمی‌توانند حملهٔ زمینی تازه ثبت کنند (هوایی و دریایی باز می‌مانند)" value={s.features?.groundAttackEnabled} onSaved={reload} />
+            <BoolField section="feature_flags" keyName="airAttackEnabled" label="✈️ حملهٔ هوایی" hint="خاموش = بازیکنان نمی‌توانند حملهٔ هوایی تازه ثبت کنند (زمینی و دریایی باز می‌مانند)" value={s.features?.airAttackEnabled} onSaved={reload} />
+            <BoolField section="feature_flags" keyName="navalAttackEnabled" label="🚢 حملهٔ دریایی" hint="خاموش = بازیکنان نمی‌توانند حملهٔ دریایی تازه ثبت کنند (زمینی و هوایی باز می‌مانند)" value={s.features?.navalAttackEnabled} onSaved={reload} />
             <BoolField section="feature_flags" keyName="diplomacyEnabled" label="دیپلماسی" value={s.features?.diplomacyEnabled} onSaved={reload} />
             <BoolField section="feature_flags" keyName="statementsEnabled" label="بیانیه‌ها" value={s.features?.statementsEnabled} onSaved={reload} />
             <BoolField section="feature_flags" keyName="statementsRequireApproval" label="بیانیه نیاز به تأیید مدیر دارد" value={s.features?.statementsRequireApproval} onSaved={reload} />

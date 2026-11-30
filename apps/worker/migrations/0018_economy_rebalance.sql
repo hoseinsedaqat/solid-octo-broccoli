@@ -1,8 +1,8 @@
 -- 0018_economy_rebalance.sql — تعادل جدید اقتصاد (نوامبر ۲۰۲۶)
 -- ① قیمت تمام تجهیزات (دلار): نظامی با باندهای قیمتی جدید + امتیاز ارزشِ تجهیزات گران‌قیمت
--- ② درآمد روزانهٔ کارخانه‌ها/معادن (جدول اعلام‌شده) — قیمت خرید = ۸ × درآمد روزانه
+-- ② درآمد روزانهٔ کارخانه‌ها/معادن (قانون جدید — نوامبر ۲۰۲۶): قیمت خرید بین ۹۰۰k تا ۱.۱M · درآمد روزانه بین ۹۰۰k تا ۱.۶M
 -- ③ درآمد پایه روزانه همهٔ کشورهای موجود بر اساس tier کاتالوگ:
---    VIP ۵۰۰k · متوسط ۳۵۰k · معمولی ۲۵۰k · گروهک/بدون‌کاتالوگ ۲۵۰k→«معمولی»، گروهک ۱۵۰k (۶۰٪ کارخانه ۴۰٪ معدن)
+--    VIP ۵۰۰k · متوسط ۳۵۰k · معمولی ۲۵۰k · گروهک/بدون‌کاتالوگ → «معمولی»، گروهک ۲۵۰k (۶۰٪ کارخانه ۴۰٪ معدن)
 -- idempotent: مقدارها مطلق‌اند (نه نسبتی) — اجرای دوباره امن است.
 
 -- ① قیمت تجهیزات نظامی + (②) قیمت/درآمد کارخانه و معدن
@@ -106,56 +106,56 @@ UPDATE equipment_templates SET price = 450000 WHERE code = 'shtil1';
 UPDATE equipment_templates SET price = 325000 WHERE code = 'tor_naval';
 UPDATE equipment_templates SET price = 280000 WHERE code = 'type1130';
 UPDATE equipment_templates SET price = 270000 WHERE code = 'type730';
-UPDATE equipment_templates SET price = 2000000, income_per_cycle = 250000 WHERE code = 'aircraft_plant';
-UPDATE equipment_templates SET price = 800000, income_per_cycle = 100000 WHERE code = 'appliance_factory';
-UPDATE equipment_templates SET price = 800000, income_per_cycle = 100000 WHERE code = 'battery_factory';
-UPDATE equipment_templates SET price = 240000, income_per_cycle = 30000 WHERE code = 'brick_factory';
-UPDATE equipment_templates SET price = 1200000, income_per_cycle = 150000 WHERE code = 'car_factory';
-UPDATE equipment_templates SET price = 640000, income_per_cycle = 80000 WHERE code = 'cement_factory';
-UPDATE equipment_templates SET price = 1440000, income_per_cycle = 180000 WHERE code = 'electronics_factory';
-UPDATE equipment_templates SET price = 640000, income_per_cycle = 80000 WHERE code = 'fertilizer_factory';
-UPDATE equipment_templates SET price = 640000, income_per_cycle = 80000 WHERE code = 'food_factory';
-UPDATE equipment_templates SET price = 480000, income_per_cycle = 60000 WHERE code = 'glass_factory';
-UPDATE equipment_templates SET price = 960000, income_per_cycle = 120000 WHERE code = 'machinery_factory';
-UPDATE equipment_templates SET price = 800000, income_per_cycle = 100000 WHERE code = 'medical_devices_factory';
-UPDATE equipment_templates SET price = 320000, income_per_cycle = 40000 WHERE code = 'paint_factory';
-UPDATE equipment_templates SET price = 480000, income_per_cycle = 60000 WHERE code = 'paper_factory';
-UPDATE equipment_templates SET price = 640000, income_per_cycle = 80000 WHERE code = 'parts_factory';
-UPDATE equipment_templates SET price = 800000, income_per_cycle = 100000 WHERE code = 'pharma_factory';
-UPDATE equipment_templates SET price = 320000, income_per_cycle = 40000 WHERE code = 'plastic_factory';
-UPDATE equipment_templates SET price = 1280000, income_per_cycle = 160000 WHERE code = 'rail_factory';
-UPDATE equipment_templates SET price = 320000, income_per_cycle = 40000 WHERE code = 'recycling_factory';
-UPDATE equipment_templates SET price = 640000, income_per_cycle = 80000 WHERE code = 'rubber_factory';
-UPDATE equipment_templates SET price = 1760000, income_per_cycle = 220000 WHERE code = 'shipyard_factory';
-UPDATE equipment_templates SET price = 800000, income_per_cycle = 100000 WHERE code = 'solar_factory';
-UPDATE equipment_templates SET price = 1120000, income_per_cycle = 140000 WHERE code = 'stainless_factory';
-UPDATE equipment_templates SET price = 960000, income_per_cycle = 120000 WHERE code = 'steel_plant';
-UPDATE equipment_templates SET price = 320000, income_per_cycle = 40000 WHERE code = 'textile_factory';
-UPDATE equipment_templates SET price = 320000, income_per_cycle = 40000 WHERE code = 'bauxite_mine';
-UPDATE equipment_templates SET price = 480000, income_per_cycle = 60000 WHERE code = 'chromite_mine';
-UPDATE equipment_templates SET price = 400000, income_per_cycle = 50000 WHERE code = 'coal_mine';
-UPDATE equipment_templates SET price = 640000, income_per_cycle = 80000 WHERE code = 'cobalt_mine';
-UPDATE equipment_templates SET price = 560000, income_per_cycle = 70000 WHERE code = 'copper_mine';
-UPDATE equipment_templates SET price = 1600000, income_per_cycle = 200000 WHERE code = 'diamond_mine';
-UPDATE equipment_templates SET price = 1200000, income_per_cycle = 150000 WHERE code = 'gold_mine';
-UPDATE equipment_templates SET price = 160000, income_per_cycle = 20000 WHERE code = 'gypsum_mine';
-UPDATE equipment_templates SET price = 480000, income_per_cycle = 60000 WHERE code = 'iron_mine';
-UPDATE equipment_templates SET price = 240000, income_per_cycle = 30000 WHERE code = 'lead_mine';
-UPDATE equipment_templates SET price = 240000, income_per_cycle = 30000 WHERE code = 'limestone_mine';
-UPDATE equipment_templates SET price = 1040000, income_per_cycle = 130000 WHERE code = 'lithium_mine';
-UPDATE equipment_templates SET price = 320000, income_per_cycle = 40000 WHERE code = 'manganese_mine';
-UPDATE equipment_templates SET price = 640000, income_per_cycle = 80000 WHERE code = 'marble_mine';
-UPDATE equipment_templates SET price = 640000, income_per_cycle = 80000 WHERE code = 'nickel_mine';
-UPDATE equipment_templates SET price = 240000, income_per_cycle = 30000 WHERE code = 'phosphate_mine';
-UPDATE equipment_templates SET price = 1120000, income_per_cycle = 140000 WHERE code = 'platinum_mine';
-UPDATE equipment_templates SET price = 160000, income_per_cycle = 20000 WHERE code = 'salt_mine';
-UPDATE equipment_templates SET price = 640000, income_per_cycle = 80000 WHERE code = 'silver_mine';
-UPDATE equipment_templates SET price = 240000, income_per_cycle = 30000 WHERE code = 'sulfur_mine';
-UPDATE equipment_templates SET price = 480000, income_per_cycle = 60000 WHERE code = 'tin_mine';
-UPDATE equipment_templates SET price = 800000, income_per_cycle = 100000 WHERE code = 'titanium_mine';
-UPDATE equipment_templates SET price = 640000, income_per_cycle = 80000 WHERE code = 'turquoise_mine';
-UPDATE equipment_templates SET price = 1440000, income_per_cycle = 180000 WHERE code = 'uranium_mine';
-UPDATE equipment_templates SET price = 320000, income_per_cycle = 40000 WHERE code = 'zinc_mine';
+UPDATE equipment_templates SET price = 1100000, income_per_cycle = 1600000 WHERE code = 'aircraft_plant';
+UPDATE equipment_templates SET price = 960000, income_per_cycle = 1100000 WHERE code = 'appliance_factory';
+UPDATE equipment_templates SET price = 960000, income_per_cycle = 1100000 WHERE code = 'battery_factory';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'brick_factory';
+UPDATE equipment_templates SET price = 1000000, income_per_cycle = 1200000 WHERE code = 'car_factory';
+UPDATE equipment_templates SET price = 930000, income_per_cycle = 1000000 WHERE code = 'cement_factory';
+UPDATE equipment_templates SET price = 1040000, income_per_cycle = 1400000 WHERE code = 'electronics_factory';
+UPDATE equipment_templates SET price = 940000, income_per_cycle = 1020000 WHERE code = 'fertilizer_factory';
+UPDATE equipment_templates SET price = 930000, income_per_cycle = 1000000 WHERE code = 'food_factory';
+UPDATE equipment_templates SET price = 920000, income_per_cycle = 980000 WHERE code = 'glass_factory';
+UPDATE equipment_templates SET price = 980000, income_per_cycle = 1200000 WHERE code = 'machinery_factory';
+UPDATE equipment_templates SET price = 960000, income_per_cycle = 1100000 WHERE code = 'medical_devices_factory';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'paint_factory';
+UPDATE equipment_templates SET price = 920000, income_per_cycle = 980000 WHERE code = 'paper_factory';
+UPDATE equipment_templates SET price = 940000, income_per_cycle = 1020000 WHERE code = 'parts_factory';
+UPDATE equipment_templates SET price = 960000, income_per_cycle = 1100000 WHERE code = 'pharma_factory';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'plastic_factory';
+UPDATE equipment_templates SET price = 1040000, income_per_cycle = 1400000 WHERE code = 'rail_factory';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'recycling_factory';
+UPDATE equipment_templates SET price = 940000, income_per_cycle = 1020000 WHERE code = 'rubber_factory';
+UPDATE equipment_templates SET price = 1060000, income_per_cycle = 1450000 WHERE code = 'shipyard_factory';
+UPDATE equipment_templates SET price = 960000, income_per_cycle = 1100000 WHERE code = 'solar_factory';
+UPDATE equipment_templates SET price = 1020000, income_per_cycle = 1300000 WHERE code = 'stainless_factory';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 1000000 WHERE code = 'steel_plant';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'textile_factory';
+UPDATE equipment_templates SET price = 910000, income_per_cycle = 950000 WHERE code = 'bauxite_mine';
+UPDATE equipment_templates SET price = 930000, income_per_cycle = 1020000 WHERE code = 'chromite_mine';
+UPDATE equipment_templates SET price = 920000, income_per_cycle = 1000000 WHERE code = 'coal_mine';
+UPDATE equipment_templates SET price = 960000, income_per_cycle = 1150000 WHERE code = 'cobalt_mine';
+UPDATE equipment_templates SET price = 950000, income_per_cycle = 1100000 WHERE code = 'copper_mine';
+UPDATE equipment_templates SET price = 1100000, income_per_cycle = 1600000 WHERE code = 'diamond_mine';
+UPDATE equipment_templates SET price = 1000000, income_per_cycle = 1300000 WHERE code = 'gold_mine';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'gypsum_mine';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'iron_mine';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'lead_mine';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'limestone_mine';
+UPDATE equipment_templates SET price = 1000000, income_per_cycle = 1250000 WHERE code = 'lithium_mine';
+UPDATE equipment_templates SET price = 910000, income_per_cycle = 950000 WHERE code = 'manganese_mine';
+UPDATE equipment_templates SET price = 960000, income_per_cycle = 1150000 WHERE code = 'marble_mine';
+UPDATE equipment_templates SET price = 960000, income_per_cycle = 1150000 WHERE code = 'nickel_mine';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'phosphate_mine';
+UPDATE equipment_templates SET price = 1050000, income_per_cycle = 1400000 WHERE code = 'platinum_mine';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'salt_mine';
+UPDATE equipment_templates SET price = 960000, income_per_cycle = 1150000 WHERE code = 'silver_mine';
+UPDATE equipment_templates SET price = 900000, income_per_cycle = 900000 WHERE code = 'sulfur_mine';
+UPDATE equipment_templates SET price = 930000, income_per_cycle = 1020000 WHERE code = 'tin_mine';
+UPDATE equipment_templates SET price = 980000, income_per_cycle = 1250000 WHERE code = 'titanium_mine';
+UPDATE equipment_templates SET price = 960000, income_per_cycle = 1150000 WHERE code = 'turquoise_mine';
+UPDATE equipment_templates SET price = 1080000, income_per_cycle = 1500000 WHERE code = 'uranium_mine';
+UPDATE equipment_templates SET price = 910000, income_per_cycle = 950000 WHERE code = 'zinc_mine';
 UPDATE equipment_templates SET price = 290000 WHERE code = 'aav7';
 UPDATE equipment_templates SET price = 260000 WHERE code = 'acv15';
 UPDATE equipment_templates SET price = 260000 WHERE code = 'arma_8x8';
@@ -441,11 +441,11 @@ UPDATE equipment_templates SET price = 110000 WHERE code = 'kerosene';
 UPDATE equipment_templates SET price = 160000 WHERE code = 'udmh';
 
 -- ③a بستهٔ اولیهٔ پیش‌فرض → درآمد پایه کشور معمولی
-UPDATE starter_templates SET name = 'بسته اولیه استاندارد', description = 'خزانه سند طراحی + درآمد پایه کشور معمولی (تعادل جدید اقتصاد)', factory_income = 150000, mine_income = 100000 WHERE id = 1;
-UPDATE economy_settings SET value = '{"treasury":1000000,"factoryIncome":150000,"mineIncome":100000,"incomeCycleSeconds":86400}', description = 'تعادل جدید اقتصاد — درآمد پایه کشور معمولی' WHERE key = 'starter_economy';
+UPDATE starter_templates SET name = 'بسته اولیه استاندارد', description = 'خزانه ۲ میلیون + درآمد پایه کشور معمولی (تعادل جدید اقتصاد)', factory_income = 150000, mine_income = 100000, treasury = 2000000 WHERE id = 1;
+UPDATE economy_settings SET value = '{"treasury":2000000,"factoryIncome":150000,"mineIncome":100000,"incomeCycleSeconds":86400}', description = 'تعادل جدید اقتصاد — خزانه ۲ میلیون + درآمد پایه کشور معمولی' WHERE key = 'starter_economy';
 
 -- ③b کشورهای موجود: درآمد پایه بر اساس tier (کشوری بدون کاتالوگ → «معمولی»)
-UPDATE nation_economy SET factory_income = CAST(ROUND((CASE COALESCE((SELECT c.tier FROM nations n JOIN nation_catalog c ON c.key = n.catalog_key WHERE n.id = nation_economy.nation_id), 'regular') WHEN 'vip' THEN 500000 WHEN 'medium' THEN 350000 WHEN 'group' THEN 150000 ELSE 250000 END) * 0.6) AS INTEGER), mine_income = (CASE COALESCE((SELECT c.tier FROM nations n JOIN nation_catalog c ON c.key = n.catalog_key WHERE n.id = nation_economy.nation_id), 'regular') WHEN 'vip' THEN 500000 WHEN 'medium' THEN 350000 WHEN 'group' THEN 150000 ELSE 250000 END) - CAST(ROUND((CASE COALESCE((SELECT c.tier FROM nations n JOIN nation_catalog c ON c.key = n.catalog_key WHERE n.id = nation_economy.nation_id), 'regular') WHEN 'vip' THEN 500000 WHEN 'medium' THEN 350000 WHEN 'group' THEN 150000 ELSE 250000 END) * 0.6) AS INTEGER);
+UPDATE nation_economy SET factory_income = CAST(ROUND((CASE COALESCE((SELECT c.tier FROM nations n JOIN nation_catalog c ON c.key = n.catalog_key WHERE n.id = nation_economy.nation_id), 'regular') WHEN 'vip' THEN 500000 WHEN 'medium' THEN 350000 WHEN 'group' THEN 250000 ELSE 250000 END) * 0.6) AS INTEGER), mine_income = (CASE COALESCE((SELECT c.tier FROM nations n JOIN nation_catalog c ON c.key = n.catalog_key WHERE n.id = nation_economy.nation_id), 'regular') WHEN 'vip' THEN 500000 WHEN 'medium' THEN 350000 WHEN 'group' THEN 250000 ELSE 250000 END) - CAST(ROUND((CASE COALESCE((SELECT c.tier FROM nations n JOIN nation_catalog c ON c.key = n.catalog_key WHERE n.id = nation_economy.nation_id), 'regular') WHEN 'vip' THEN 500000 WHEN 'medium' THEN 350000 WHEN 'group' THEN 250000 ELSE 250000 END) * 0.6) AS INTEGER);
 
 -- مقادیر کش‌شده را با خط مبنای جدید همسان می‌کنیم تا UI تا اولین بازمحاسبه (refreshNationStats/کران) مقدار منطقی ببیند
 UPDATE nation_economy SET gross_income = factory_income + mine_income, net_income = factory_income + mine_income;

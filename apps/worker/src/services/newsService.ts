@@ -3,7 +3,6 @@ import { sql } from '../core/sql';
 import { nowSeconds, toIso } from '../core/format';
 import { ApiError } from '../core/errors';
 import type { SettingsBundle } from '../core/settings';
-import { rankNations } from '../game-engine/ranking';
 import { audit } from './auditService';
 import { notify } from './notificationService';
 
@@ -106,39 +105,48 @@ export async function listRankings(
                n.equipment_count, n.wins_count, COALESCE(e.net_income, 0) AS net_income
           FROM nations n LEFT JOIN nation_economy e ON e.nation_id = n.id
          WHERE n.status <> 'dissolved'
-         ORDER BY n.total_score DESC LIMIT 500`,
+         ORDER BY n.military_power DESC LIMIT 500`,
   );
-  const ranked = rankNations(
-    rows.map((r) => ({
-      nationId: Number(r.id),
-      name: String(r.name),
-      flag: String(r.flag),
-      leaderName: String(r.leader_name),
+  // رتبهٔ واقعی = رتبهٔ قدرت نظامی (مرتب‌سازی قطعی: قدرت ↓، پیروزی ↓، تجهیزات ↓، id ↑)
+  const byPower = [...rows].sort((a, b) =>
+    Number(b.military_power) - Number(a.military_power)
+    || Number(b.wins_count) - Number(a.wins_count)
+    || Number(b.equipment_count) - Number(a.equipment_count)
+    || Number(a.id) - Number(b.id),
+  );
+  const powerRank = new Map(byPower.map((r, i) => [Number(r.id), i + 1]));
+  const metric = opts.metric ?? 'military_power';
+  const ordered = metric === 'military_power'
+    ? byPower
+    : [...rows].sort((a, b) => metricValue(b, metric) - metricValue(a, metric) || powerRank.get(Number(a.id))! - powerRank.get(Number(b.id))!);
+  return ordered.slice(0, limit).map((r) => ({
+    rank: powerRank.get(Number(r.id))!,
+    nationId: Number(r.id),
+    name: String(r.name),
+    flag: String(r.flag),
+    leaderName: String(r.leader_name),
+    score: metricValue(r, metric),
+    metrics: { [metric]: metricValue(r, metric), militaryPower: Number(r.military_power) },
+    raw: {
       treasury: Number(r.treasury),
       income: Number(r.net_income),
       militaryPower: Number(r.military_power),
       equipmentCount: Number(r.equipment_count),
       warWins: Number(r.wins_count),
       economicScore: Number(r.economic_score),
-    })),
-    settings.rankingWeights,
-    (opts.metric as never) ?? 'total',
-  );
-  return ranked.slice(0, limit).map((r) => ({
-    rank: r.rank,
-    nationId: r.nationId,
-    name: r.name,
-    flag: r.flag,
-    leaderName: r.leaderName,
-    score: r.score,
-    metrics: r.metrics,
-    raw: {
-      treasury: r.treasury,
-      income: r.income,
-      militaryPower: r.militaryPower,
-      equipmentCount: r.equipmentCount,
-      warWins: r.warWins,
-      economicScore: r.economicScore,
     },
   }));
+}
+
+/** مقدار عددی یک metric برای مرتب‌سازی/نمایش (رتبه همیشه از قدرت نظامی می‌آید) */
+function metricValue(r: Record<string, unknown>, metric: string): number {
+  switch (metric) {
+    case 'treasury': return Number(r.treasury);
+    case 'military_power': return Number(r.military_power);
+    case 'income': return Number(r.net_income);
+    case 'equipment_count': return Number(r.equipment_count);
+    case 'war_wins': return Number(r.wins_count);
+    case 'economic_score': return Number(r.economic_score);
+    default: return Number(r.military_power);
+  }
 }

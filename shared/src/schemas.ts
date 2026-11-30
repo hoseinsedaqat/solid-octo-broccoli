@@ -159,6 +159,9 @@ export const featureFlagsSchema = z.object({
   statementsRequireApproval: z.boolean(),
   attacksRequireVictimApproval: z.boolean(),
   miniAppEnabled: z.boolean(),
+  groundAttackEnabled: z.boolean(),
+  airAttackEnabled: z.boolean(),
+  navalAttackEnabled: z.boolean(),
 });
 
 export const brandingSchema = z.object({

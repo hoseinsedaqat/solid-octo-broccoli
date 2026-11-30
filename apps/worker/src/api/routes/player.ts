@@ -88,7 +88,17 @@ async function inventoryHandler(c: any) {
       .map((g) => ({ ...g, items: g.items.filter((i) => i.nameFa.toLowerCase().includes(search) || String(i.code).toLowerCase().includes(search)) }))
       .filter((g) => g.items.length > 0);
   }
-  return c.json({ groups: out, totalCategories: groups.length });
+  // وضعیت سه نوع حمله — برای نمایش قفل‌ها در مینی‌اپ (همان کلیدهای «🎛️ کنترل وضعیت جنگ‌ها»)
+  const f = settings.features;
+  return c.json({
+    groups: out,
+    totalCategories: groups.length,
+    attackStatus: {
+      land: f.groundAttackEnabled !== false,
+      air: f.airAttackEnabled !== false,
+      naval: f.navalAttackEnabled !== false,
+    },
+  });
 }
 
 playerRoutes.get('/currency', async (c) => {

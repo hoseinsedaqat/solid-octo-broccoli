@@ -7,6 +7,8 @@ import type { SettingsBundle } from '../core/settings';
 import { computeNation, loadInventory, loadCategoryWeights, warLabel, type NationRow } from '../db/queries';
 import { computePower } from '../game-engine/scoring';
 import { previewBattle, simulateBattle, type Combatant } from '../game-engine/battle';
+import { normalizeAttackType, attackCategoryAllowed } from './attackTypeService';
+import { assertWarAttackOpen } from './warControlService';
 import { DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN } from '@ww/shared';
 import { audit } from './auditService';
 import { notify } from './notificationService';
@@ -415,8 +417,12 @@ export async function proposeWar(
   actor: { userId: number; telegramId: number },
   botToken?: string,
   attackPlan?: unknown,
+  attackTypeRaw?: string | null,
 ) {
   if (!settings.features.warEnabled) throw ApiError.disabled('جنگ');
+  const attackType = normalizeAttackType(attackTypeRaw) ?? 'air';
+  // «کنترل وضعیت جنگ‌ها»: جنگ تازه از نوع بسته‌شده رد می‌شود (جنگ‌های در جریان و تاریخچه دست نمی‌خورند)
+  assertWarAttackOpen(settings, attackType);
   if (attacker.id === targetNationId) throw ApiError.forbidden('حمله به کشور خود امکان‌پذیر نیست.');
   if (attacker.status !== 'active') throw ApiError.forbidden('وضعیت کشور شما اجازه اعلام جنگ ندارد.');
 
@@ -457,7 +463,15 @@ export async function proposeWar(
   }
 
   const plan = normalizeAttackPlan(attackPlan);
-  if (plan) await validateAttackPlan(db, attacker.id, plan);
+  if (plan) {
+    await validateAttackPlan(db, attacker.id, plan);
+    const resolvedPlan = await resolveAttackPlan(db, plan);
+    for (const r of resolvedPlan) {
+      if (!attackCategoryAllowed(attackType, r.categoryKey)) {
+        throw ApiError.validation('این تجهیزات برای نوع عملیات انتخاب‌شده مجاز نیستند. ابتدا دسته‌های مجاز را انتخاب کنید.');
+      }
+    }
+  }
   const att = plan ? await committedCombatantOf(db, attacker, settings, plan) : await combatantOf(db, attacker, settings, 'attacker');
   const def = await defenseCombatantOf(db, target, settings);
   const preview = previewBattle(att, def, settings.battle);
@@ -473,10 +487,10 @@ export async function proposeWar(
   // the war is created ACTIVE — the defender no longer confirms (گیم‌پلی: حمله = جنگ فی‌الحال)
   const war = await db.first<{ id: number }>(
     sql`INSERT INTO wars (attacker_nation_id, defender_nation_id, status, initiated_by, attacker_power, defender_power,
-                          attacker_win_chance, max_rounds, entry_cost, indemnity_offered, seed, proposed_at, accepted_at, started_at, next_round_at, ends_at, attack_plan, attack_plan_remaining)
+                          attacker_win_chance, max_rounds, entry_cost, indemnity_offered, seed, proposed_at, accepted_at, started_at, next_round_at, ends_at, attack_plan, attack_plan_remaining, attack_type)
          VALUES (${attacker.id}, ${targetNationId}, 'active', 'attacker', ${att.attackPower}, ${def.defensePower},
                  ${preview.attackerWinChance}, ${settings.battle.maxRounds}, ${entryCost}, ${indemnity}, ${seed}, ${at}, ${at}, ${at}, ${at}, ${at + settings.battle.minWarDurationSeconds * settings.battle.maxRounds},
-                 ${plan ? JSON.stringify(plan) : null}, ${plan ? JSON.stringify(plan) : null})
+                 ${plan ? JSON.stringify(plan) : null}, ${plan ? JSON.stringify(plan) : null}, ${attackType})
          RETURNING id`,
   );
   const warId = Number(war?.id ?? 0);

@@ -8,6 +8,7 @@ import {
   DEFAULT_RANKING_WEIGHTS,
   FEATURE_FLAGS,
   GAME_SETTING_KEYS,
+  type FeatureFlagsMap,
   type BattleParams,
   type Branding,
 } from '@ww/shared';
@@ -21,7 +22,7 @@ export interface SettingsBundle {
   economy: typeof DEFAULT_ECONOMY_RULES;
   profile: typeof DEFAULT_PROFILE_RULES;
   diplomacy: typeof DEFAULT_DIPLOMACY_RULES;
-  features: typeof FEATURE_FLAGS;
+  features: FeatureFlagsMap;
   quota: typeof DEFAULT_QUOTA_GUARD;
   branding: Branding;
   rankingWeights: Record<string, number>;
@@ -76,7 +77,7 @@ export async function loadSettings(db: Db, opts: { force?: boolean } = {}): Prom
     economy: merge(DEFAULT_ECONOMY_RULES, map.economy_rules) as typeof DEFAULT_ECONOMY_RULES,
     profile: merge(DEFAULT_PROFILE_RULES, map[GAME_SETTING_KEYS.profile]) as typeof DEFAULT_PROFILE_RULES,
     diplomacy: merge(DEFAULT_DIPLOMACY_RULES, map[GAME_SETTING_KEYS.diplomacy]) as typeof DEFAULT_DIPLOMACY_RULES,
-    features: merge(FEATURE_FLAGS, map[GAME_SETTING_KEYS.features]) as typeof FEATURE_FLAGS,
+    features: merge(FEATURE_FLAGS, map[GAME_SETTING_KEYS.features]) as FeatureFlagsMap,
     quota: merge(DEFAULT_QUOTA_GUARD, map[GAME_SETTING_KEYS.quota]) as typeof DEFAULT_QUOTA_GUARD,
     branding: merge(DEFAULT_BRANDING, map[GAME_SETTING_KEYS.branding]) as Branding,
     rankingWeights: merge(DEFAULT_RANKING_WEIGHTS, map[GAME_SETTING_KEYS.rankingWeights]) as Record<string, number>,

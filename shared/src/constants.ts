@@ -158,7 +158,7 @@ export const STARTER_PACK: Readonly<Record<string, readonly ItemDef[]>> = {
 
 /**
  * درآمد پایه روزانه کشور بر اساس نوع کشور (تعادل جدید اقتصاد — نوامبر ۲۰۲۶):
- * VIP ۵۰۰k · متوسط ۳۵۰k · معمولی ۲۵۰k · گروهک ۱۵۰k — هر ۲۴ ساعت واریز می‌شود.
+ * VIP ۵۰۰k · متوسط ۳۵۰k · معمولی ۲۵۰k · گروهک ۲۵۰k — هر ۲۴ ساعت واریز می‌شود.
  * کارخانه‌ها و معادن علاوه بر این مقدار، جداگانه محاسبه و اضافه می‌شوند.
  * ساخت کشور با این درآمد آغاز می‌شود؛ درآمد کشورهای قدیمی با مایگریشن ۰۰۱۸ همین مقدار نشست می‌خورد (بر اساس tier کاتالوگ).
  */
@@ -166,7 +166,7 @@ export const TIER_BASE_DAILY_INCOME = {
   vip: 500_000,
   medium: 350_000,
   regular: 250_000,
-  group: 150_000,
+  group: 250_000,
 } as const;
 export type CountryTierKey = keyof typeof TIER_BASE_DAILY_INCOME;
 
@@ -185,11 +185,34 @@ export interface StarterEconomyDef {
 }
 
 export const STARTER_ECONOMY: StarterEconomyDef = {
-  treasury: 1_000_000,
+  treasury: 2_000_000,
   factoryIncome: 50_000,
   mineIncome: 30_000,
   incomeCycleSeconds: 24 * 60 * 60,
 };
+
+/** بودجهٔ اولیهٔ خزانه بر اساس نوع کشور (تعادل جدید — نوامبر ۲۰۲۶): VIP ۵M · متوسط ۳M · معمولی ۲M · گروهک ۲M */
+export const TIER_STARTER_TREASURY: Readonly<Record<CountryTierKey, number>> = {
+  vip: 5_000_000,
+  medium: 3_000_000,
+  regular: 2_000_000,
+  group: 2_000_000,
+} as const;
+
+/** سطح دسترسی (برای قید «min_tier» تجهیزات): گروهک ۰ < معمولی ۱ < متوسط ۲ < VIP ۳ */
+export const TIER_RANK: Readonly<Record<CountryTierKey, number>> = {
+  group: 0,
+  regular: 1,
+  medium: 2,
+  vip: 3,
+} as const;
+
+export const TIER_LABEL_FA: Readonly<Record<CountryTierKey, string>> = {
+  vip: 'VIP',
+  medium: 'متوسط',
+  regular: 'معمولی',
+  group: 'گروهک',
+} as const;
 
 /**
  * incomeCycleSeconds = 86400 (24h). Total income = factory + mine = 80000.
@@ -567,7 +590,15 @@ export const FEATURE_FLAGS = {
   statementsRequireApproval: false,
   attacksRequireVictimApproval: true,
   miniAppEnabled: true,
+  // کنترل مستقل «وضعیت جنگ‌ها» از پنل ادمین — هر نوع حمله را برای همهٔ بازیکنان باز/بسته می‌کند
+  // (فقط حمله‌های تازه را مسدود می‌کند؛ تاریخچه و گزارش‌ها دست‌نخورده می‌مانند)
+  groundAttackEnabled: true,
+  airAttackEnabled: true,
+  navalAttackEnabled: true,
 } as const;
+
+/** نوع همهٔ پرچم‌ها به‌صورت boolean (مستقل از literal type پیش‌فرض «true») */
+export type FeatureFlagsMap = { [K in keyof typeof FEATURE_FLAGS]: boolean };
 
 export const GAME_SETTING_KEYS = {
   battle: 'battle_params',
