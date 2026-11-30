@@ -147,11 +147,11 @@ export async function listClaimTargets(db: Db, excludeNationId: number): Promise
           SELECT n.id AS nation_id, n.name, n.flag, c.tier AS tier, c.sort_order AS sort_order
             FROM nation_catalog c
             JOIN nations n ON n.catalog_key = c.key
-           WHERE c.owner_user_id IS NOT NULL AND n.status <> 'dissolved' AND n.id <> ${excludeNationId}
+           WHERE c.owner_user_id IS NOT NULL AND n.status = 'active' AND n.owner_user_id IS NOT NULL AND n.id <> ${excludeNationId}
           UNION ALL
           SELECT n.id, n.name, n.flag, 'custom' AS tier, 999 AS sort_order
             FROM nations n
-           WHERE n.catalog_key IS NULL AND n.status = 'active' AND n.id <> ${excludeNationId}
+           WHERE n.catalog_key IS NULL AND n.status = 'active' AND n.owner_user_id IS NOT NULL AND n.id <> ${excludeNationId}
         )
         ORDER BY CASE tier
           WHEN 'vip' THEN 0 WHEN 'medium' THEN 1 WHEN 'regular' THEN 2 WHEN 'group' THEN 3 ELSE 4 END,

@@ -68,8 +68,9 @@ export async function populationState(db: Db, nation: NationRow): Promise<Popula
   const education = Math.max(1, Number(ext?.education_level ?? 1));
 
   const capacity = 2_500_000 + housing * 1_200_000 + hospital * 300_000;
+  const populationLostTotal = Math.max(0, Number((ext as { population_lost_total?: number }).population_lost_total ?? 0));
   const rawTotal = 2_200_000 + totals.factoryLevelSum * 180_000 + totals.mineCount * 120_000 + housing * 150_000;
-  const total = clamp(Math.round(rawTotal), 500_000, capacity);
+  const total = clamp(Math.round(rawTotal) - populationLostTotal, 100_000, capacity);
   const atCapacity = rawTotal >= capacity;
 
   const employmentRate = clamp(0.34 + education * 0.028 + Math.min(0.12, totals.factoryLevelSum * 0.006), 0.3, 0.78);

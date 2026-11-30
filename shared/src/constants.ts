@@ -301,6 +301,13 @@ export const TRANSACTION_TYPES = [
   'prize',
   'loan_disbursement',
   'loan_repayment',
+  'resource_extract',
+  'refinery',
+  'resource_sale',
+  'trade_import',
+  'trade_export',
+  'contract',
+  'budget_transfer',
 ] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
@@ -319,6 +326,13 @@ export const TRANSACTION_TYPE_LABELS_FA: Record<TransactionType, string> = {
   prize: 'جایزه شانسی روزانه',
   loan_disbursement: 'دریافت وام بانکی',
   loan_repayment: 'تسویه وام بانکی',
+  resource_extract: 'استخراج منابع',
+  refinery: 'پالایش منابع',
+  resource_sale: 'فروش منابع',
+  trade_import: 'واردات تجاری',
+  trade_export: 'صادرات تجاری',
+  contract: 'قرارداد منابع',
+  budget_transfer: 'انتقال بودجه',
 };
 
 export const WAR_STATUS = ['proposed', 'accepted', 'active', 'peace_requested', 'ended', 'cancelled', 'stopped_by_admin'] as const;

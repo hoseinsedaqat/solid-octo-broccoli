@@ -11,7 +11,7 @@ import { adminListEquipment } from '../services/adminService';
 import { sendFxManageMenu, sendFxCurrencyMenu, sendFxAdjustGrid, sendFxIntervalGrid, sendFxStatus, sendFxHistory } from './adminFx';
 import { adjustAllRates, adjustOneRate, setFxAutoEnabled, setFxIntervalMinutes, setFxMarketEnabled } from '../services/currencyService';
 import { setBotMaintenance } from '../services/maintenanceService';
-import { deleteNation } from '../services/deleteNationService';
+import { deleteNation, NATION_DELETED_SUCCESS_TEXT } from '../services/deleteNationService';
 import { audit } from '../services/auditService';
 import { sql as sqlTag } from '../core/sql';
 
@@ -232,7 +232,7 @@ export async function handleAdminCallback(
     try {
       const res = await deleteNation(ctx.db, actor, nationId, ctx.env);
       await edit(ctx, chatId, messageId,
-        `🗑️ کشور ${res.flag} <b>${escapeHtml(res.name)}</b> از بازی حذف شد.${res.ownerWarned ? '\nمالک کشور مطلع شد.' : ''}\nخبر حذف در کانال رسمی منتشر شد.`,
+        `${escapeHtml(NATION_DELETED_SUCCESS_TEXT)}${res.ownerWarned ? '\n\n(پیام خصوصی به مدیر کشور ارسال شد.)' : ''}\nخبر حذف در کانال رسمی منتشر شد.`,
         [[M('🌍 مدیریت کشورها', 'adm:nations'), M('👑 پنل مدیریت', 'adm:home')]]);
       await answer('حذف شد');
     } catch (err) {

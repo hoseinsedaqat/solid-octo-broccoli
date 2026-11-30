@@ -2,6 +2,7 @@ import { ApiError } from '../core/errors';
 import { escapeHtml, type InlineKeyboardButton, type KeyboardRow } from './telegram';
 import type { OpsCtx } from './opsCtx';
 import { REPLY_MENU, mainMenu } from './ui';
+import { clearNeedsNationReset } from '../services/nationResetService';
 import {
   GROUP_INFO,
   TIER_LABEL_FA,
@@ -173,6 +174,7 @@ export async function claimAndReply(
     else await ctx.tg.sendMessage(chatId, text, { inline: rows });
     return;
   }
+  await clearNeedsNationReset(ctx.db, identity.userId);
   if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, CLAIM_SUCCESS_TEXT, mainMenu(ctx.webAppUrl));
   else await ctx.tg.sendMessage(chatId, CLAIM_SUCCESS_TEXT, { inline: mainMenu(ctx.webAppUrl) });
   await ctx.tg.sendMessage(chatId, '⌨️ منوی اصلی کشور (۹ بخش) به‌صورت صفحه‌کلید پایین تلگرام نصب شد. «🔄 منوی اصلی» همیشه آن را بازمی‌گرداند.', { reply: REPLY_MENU });
@@ -196,8 +198,8 @@ const GRID_COPY: Record<TargetGridKind, { title: string; body: string; callbackF
     backTo: 'diplo:home',
   },
   war: {
-    title: '⚔️ <b>اعلام جنگ</b>',
-    body: 'لطفاً کشور یا گروهک موردنظر را انتخاب کنید:',
+    title: '⚔️ <b>مراحل اعلام جنگ (۱/۳): انتخاب هدف</b>',
+    body: 'فهرست کشورها/گروهک‌های فعال و دارای مالک (به‌جز کشور خودتان):\nلطفاً کشور یا گروهک موردنظر را انتخاب کنید:',
     callbackFor: (n) => `wdecl:ask:${n.nationId}`,
     backTo: 'diplo:home',
   },

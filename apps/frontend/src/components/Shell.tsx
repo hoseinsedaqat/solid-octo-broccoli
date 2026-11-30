@@ -3,6 +3,7 @@ import { useAuth } from '../auth';
 import { useRouter } from '../router';
 import { api } from '../api';
 import { Badge, Loading, fa } from '../ui';
+import { tg } from '../telegram';
 
 const PLAYER_NAV: { path: string; label: string; emoji: string }[] = [
   { path: '/app/player', label: 'خانه', emoji: '🏠' },
@@ -48,6 +49,21 @@ export function Shell({ children }: { children: ReactNode }) {
   // only a genuine in-flight check may block the screen; an anonymous visitor must reach <Login/>
   if (status === 'loading') return <Loading label="در حال ورود…" />;
   if (!me) return <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-3 pt-6">{children}</div>;
+
+  // «حذف کامل کشور» توسط مدیر بازی → مدیر قبلی تا انتخاب کشور/گروهک جدید هیچ چیزی از بازی نمی‌بیند
+  if (me.needsNationReset && !(isAdmin && path.startsWith('/app/admin'))) {
+    return (
+      <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-6 text-center">
+        <div className="text-5xl">🏳️</div>
+        <p className="mt-4 text-base font-extrabold text-slate-100">هنوز کشوری انتخاب نکرده‌اید!</p>
+        <p className="mt-2 text-[12px] leading-6 text-slate-300">برای شروع دوبارهٔ بازی، ابتدا کشور یا گروهک خود را انتخاب کنید.</p>
+        <button className="ww-btn ww-btn-primary mt-6" onClick={() => tg.raw?.close?.()}>
+          بازگشت به ربات و انتخاب کشور
+        </button>
+        <p className="mt-3 text-[10px] text-slate-500">در ربات /start بزنید و کشور یا گروهک خود را برگزینید؛ پس از انتخاب، این صفحه باز می‌شود.</p>
+      </div>
+    );
+  }
 
   const nav = isAdmin && path.startsWith('/app/admin') ? ADMIN_NAV : PLAYER_NAV;
   const nations = me.nationIds ?? [];

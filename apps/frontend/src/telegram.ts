@@ -21,6 +21,7 @@ interface TgWebAppLike {
   off?: (event: string, handler: () => void) => void;
   HapticFeedback?: { impactOccurred?: (style: string) => void; notificationOccurred?: (type: string) => void };
   BackButton?: { show?: () => void; hide?: () => void; onClick?: (fn: () => void) => void };
+  close?: () => void;
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
 }

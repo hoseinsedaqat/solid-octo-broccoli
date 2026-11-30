@@ -84,7 +84,7 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   } else {
     await run('diplomacy_expiry', () => diplomacyExpiryJob(db, now));
     await run('ranking', () => rankingJob(db, settings, now, env));
-    await run('disasters', () => disasterJob(db, env, now));
+    await run('disasters', () => disasterJob(db, env, now, settings));
     await run('housekeeping', () => housekeepingJob(db, now));
   }
 
@@ -141,8 +141,8 @@ async function strikeJob(db: Db, env: Env, now: number): Promise<JobOutput> {
   return { processed: done, detail: String(done) };
 }
 
-async function disasterJob(db: Db, env: Env, now: number): Promise<JobOutput> {
-  return autoDisasterJob(db, env, now);
+async function disasterJob(db: Db, env: Env, now: number, settings: SettingsBundle): Promise<JobOutput> {
+  return autoDisasterJob(db, env, now, 0.22, settings);
 }
 
 /** گزارش روزانهٔ رتبه‌بندی در کانال رسمی (با فاصلهٔ حداقل ۲۰ ساعته) */
@@ -243,7 +243,7 @@ export async function triggerJobsManually(env: Env, db: Db, jobs: string[]): Pro
         await runOne(job, () => buildSweepJob(db, env, now));
         break;
       case 'disasters':
-        await runOne(job, () => disasterJob(db, env, now));
+        await runOne(job, () => disasterJob(db, env, now, settings));
         break;
       default:
         results.push({ job, processed: 0, ok: false, detail: 'unknown job' });

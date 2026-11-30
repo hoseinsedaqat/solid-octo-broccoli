@@ -301,13 +301,13 @@ export async function handleAdminFlowText(
       return { state: 'continue', data: { step: 'disaster_severity', nationId: id, disasterType: flow.disasterType } };
     }
     case 'disaster_severity': {
-      const sev = Number(text.trim());
-      if (!Number.isFinite(sev) || sev <= 0 || sev > 100) return { state: 'error', message: 'شدت بین ۱ تا ۱۰۰ باشد.' };
+      const sev = Number(String(text).trim().replace('٪', '').replace('%', ''));
+      if (!Number.isFinite(sev) || sev < 4 || sev > 7) return { state: 'error', message: 'شدت باید عددی بین ۴ تا ۷ باشد.' };
       const def = flow.disasterType ? DISASTER_BY_TYPE.get(flow.disasterType) : undefined;
       return {
         state: 'confirm',
-        data: { action: 'disaster', nationId: flow.nationId, type: flow.disasterType, severity: Math.round(sev) },
-        summary: `🌪️ اعمال «${def?.nameFa ?? flow.disasterType}» با شدت <b>${Math.round(sev)}٪</b> (${severityEmoji(sev)} ${severityLabel(sev)}) روی کشور #${flow.nationId} — خسارت خودکار از دارایی‌های واقعی محاسبه می‌شود`,
+        data: { action: 'disaster', nationId: flow.nationId, type: flow.disasterType, severity: Math.round(sev * 10) / 10 },
+        summary: `🌪️ اعمال «${def?.nameFa ?? flow.disasterType}» با شدت <b>${Math.round(sev * 10) / 10}٪</b> (${severityEmoji(sev)} ${severityLabel(sev)}) روی کشور #${flow.nationId} — خسارت به‌صورت خودکار (۴ تا ۷٪) از دارایی‌های واقعی کسر می‌شود`,
       };
     }
     case 'news_text': {
@@ -407,6 +407,7 @@ export async function dispatchAdminConfirm(
         severityPercent: Number(data.severity),
         isManual: true,
         createdByUserId: actor.userId,
+        settings: ctx.settings,
       });
       return `✅ «${res.nameFa}» با شدت ${Math.round(res.severityPercent)}٪ روی کشور #${n.id} اعمال شد (خسارت: ${fmt(res.cashLost)}$ + منابع).`;
     }
@@ -448,8 +449,8 @@ export async function sendDisasterPicker(ctx: OpsCtx, chatId: number, messageId:
   const text = [
     '🌪️ <b>مدیریت خسارات (پنل ادمین)</b>',
     '',
-    'نوع خسارت را انتخاب کنید؛ سپس شناسهٔ کشور و شدت (۱ تا ۱۰۰٪) پرسیده می‌شود.',
-    'خسارات مالی و منابع از دارایی واقعی کشور به‌صورت خودکار کسر می‌شوند (به‌صورت دستی وارد نمی‌شوند).',
+    'نوع خسارت را انتخاب کنید؛ سپس شناسهٔ کشور و شدت (بین ۴ تا ۷٪) پرسیده می‌شود.',
+    'خسارت به‌صورت ۴ تا ۷٪ از دارایی‌های واقعی کشور (خزانه، جمعیت، منابع، کارخانه/معدن) کسر می‌شود.',
     'این بخش از سیستم بلایای خودکار جداست.',
   ].join('\n');
   await deliver(ctx, chatId, messageId, text, disasterAdminRows());
