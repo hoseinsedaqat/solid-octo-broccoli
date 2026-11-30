@@ -318,7 +318,7 @@ export const RECONSTRUCTION_DEFS: readonly ReconstructionCategoryDef[] = [
   { key: 'infrastructure', emoji: '🌉', nameFa: 'زیرساخت‌ها', actionLabel: 'بازسازی زیرساخت‌ها', descFa: 'زیرساخت حیاتی کشور (پل، سد، شبکه)', fullCost: 500_000, fullDurationSeconds: 36_000, incomeWeight: 0.09 },
 ] as const;
 
-/** سطح بازسازی = درصد آسیب ثبت‌شده؛ هزینه = ceil(fullCost × pct / 100) */
+/** هزینهٔ بازسازی = ceil(fullCost × pct / 100)؛ ۱۲۰ ثانیه/۱ دلار کف محافظتی است */
 export function reconstructionCost(fullCost: number, damagePercent: number): number {
   const pct = Math.min(100, Math.max(0, Number(damagePercent) || 0));
   return Math.max(1, Math.ceil((fullCost * pct) / 100));
