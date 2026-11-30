@@ -6637,8 +6637,8 @@ var init_newsService = __esm({
 var channelService_exports = {};
 __export(channelService_exports, {
   CHANNEL_TAGLINE: () => CHANNEL_TAGLINE,
+  DEFENSE_WINDOW_SECONDS: () => DEFENSE_WINDOW_SECONDS,
   channelIdOf: () => channelIdOf,
-  defenseReactionSeconds: () => defenseReactionSeconds,
   nowSec: () => nowSec,
   publishToChannel: () => publishToChannel
 });
@@ -6667,14 +6667,10 @@ async function publishToChannel(db, env, input) {
     return { announcementId, messageId: null, delivered: false };
   }
 }
-function defenseReactionSeconds(env) {
-  const raw2 = Number(env.DEFENSE_REACTION_SECONDS ?? 1800);
-  return Number.isFinite(raw2) && raw2 >= 60 ? Math.floor(raw2) : 1800;
-}
 function nowSec() {
   return nowSeconds();
 }
-var CHANNEL_TAGLINE;
+var CHANNEL_TAGLINE, DEFENSE_WINDOW_SECONDS;
 var init_channelService = __esm({
   "apps/worker/src/services/channelService.ts"() {
     "use strict";
@@ -6682,6 +6678,7 @@ var init_channelService = __esm({
     init_telegram();
     init_newsService();
     CHANNEL_TAGLINE = "\u{1F310} \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC World War";
+    DEFENSE_WINDOW_SECONDS = 40 * 60;
   }
 });
 
@@ -19376,7 +19373,7 @@ async function createStrike(db, env, attacker, targetNationId, planRaw, actor, o
   await deductInventory(db, attacker.id, plan, at);
   const equipmentJson = JSON.stringify(resolved.map((r) => ({ templateId: r.templateId, quantity: r.quantity, nameFa: r.nameFa, emoji: r.emoji, categoryKey: r.categoryKey })));
   const seed = (at >>> 0 ^ attacker.id * 2654435761 ^ target.id * 40503) >>> 0;
-  const deadline = at + defenseReactionSeconds(env);
+  const deadline = at + DEFENSE_WINDOW_SECONDS;
   const row = await db.first(
     sql`INSERT INTO missile_strikes (attacker_nation_id, defender_nation_id, attacker_name, attacker_flag, defender_name, defender_flag,
                                       equipment_json, missiles_fired, reaction_deadline, seed, created_at, attack_type)
@@ -19393,7 +19390,9 @@ async function createStrike(db, env, attacker, targetNationId, planRaw, actor, o
     `\u{1F680} \u062A\u0639\u062F\u0627\u062F \u0645\u0648\u0634\u06A9\u200C\u0647\u0627\u06CC \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${fired.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
     "\u{1F6E1}\uFE0F \u0648\u0636\u0639\u06CC\u062A \u067E\u062F\u0627\u0641\u0646\u062F: <b>\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0648\u0627\u06A9\u0646\u0634 \u0634\u0645\u0627</b>",
     "",
-    `\u23F3 \u062A\u0627 ${Math.max(1, Math.round(defenseReactionSeconds(env) / 60))} \u062F\u0642\u06CC\u0642\u0647 \u0645\u0647\u0644\u062A \u062F\u0627\u0631\u06CC\u062F \u0648\u0627\u06A9\u0646\u0634 \u0646\u0634\u0627\u0646 \u062F\u0647\u06CC\u062F\u061B \u062F\u0631 \u063A\u06CC\u0631 \u0627\u06CC\u0646 \u0635\u0648\u0631\u062A \u062D\u0645\u0644\u0647 \u0628\u062F\u0648\u0646 \u062F\u0641\u0627\u0639 \u0634\u0645\u0627 \u0645\u062D\u0627\u0633\u0628\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.`
+    `\u23F3 \u062A\u0627 ${Math.max(1, Math.round(DEFENSE_WINDOW_SECONDS / 60))} \u062F\u0642\u06CC\u0642\u0647 \u0645\u0647\u0644\u062A \u062F\u0627\u0631\u06CC\u062F \u0648\u0627\u06A9\u0646\u0634 \u0646\u0634\u0627\u0646 \u062F\u0647\u06CC\u062F\u061B \u062F\u0631 \u063A\u06CC\u0631 \u0627\u06CC\u0646 \u0635\u0648\u0631\u062A \u062D\u0645\u0644\u0647 \u0628\u062F\u0648\u0646 \u062F\u0641\u0627\u0639 \u0634\u0645\u0627 \u0645\u062D\u0627\u0633\u0628\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.`,
+    "\u2139\uFE0F \u0627\u06CC\u0646 \u0645\u0647\u0644\u062A 40 \u062F\u0642\u06CC\u0642\u0647\u200C\u0627\u06CC \u0627\u0632 \u0644\u062D\u0638\u0647\u0654 \u062B\u0628\u062A \u062D\u0645\u0644\u0647 \u0634\u0631\u0648\u0639 \u0634\u062F\u0647 \u0648 \u0628\u0627 \u062E\u0631\u0648\u062C \u0627\u0632 \u0631\u0628\u0627\u062A \u06CC\u0627 \u062E\u0627\u0645\u0648\u0634\u200C\u0634\u062F\u0646 \u06AF\u0648\u0634\u06CC \u0645\u062A\u0648\u0642\u0641 \u0646\u0645\u06CC\u200C\u0634\u0648\u062F.",
+    ""
   ].join("\n");
   const reactionKeyboard = [
     [{ text: REACTION_LABEL.air_defense, callback_data: `strike:react:${strikeId}:air_defense` }],
@@ -22125,24 +22124,40 @@ async function sendDeclareTargets(ctx, chatId, userId, _offset, opts = {}) {
   if (!nation) return void noNation(ctx, chatId);
   await sendTargetGrid(ctx, "war", chatId, nation.id, opts);
 }
-async function pendingStrikesCard(ctx, nation) {
-  const pending = await listPendingStrikesForOwner(ctx.db, nation.id);
-  if (pending.length === 0) return null;
-  const strike = pending[0];
-  const deadlineMin = Math.max(0, Math.round((strike.reaction_deadline - nowSeconds()) / 60));
+function formatDefenseCountdown(deadline, now) {
+  const remaining2 = Math.max(0, Math.floor(deadline - now));
+  const mm = Math.floor(remaining2 / 60);
+  const ss = remaining2 % 60;
+  return `${mm}:${String(ss).padStart(2, "0")}`;
+}
+function strikeDefenseCard(strike, now) {
   const text = [
     "\u{1F6A8} <b>\u062D\u0645\u0644\u0647 \u0645\u0648\u0634\u06A9\u06CC \u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0648\u0627\u06A9\u0646\u0634 \u0634\u0645\u0627!</b>",
     "",
     `\u2694\uFE0F \u0645\u0647\u0627\u062C\u0645: ${strike.attacker_flag} <b>${escapeHtml(strike.attacker_name)}</b>`,
     `\u{1F680} \u062A\u0639\u062F\u0627\u062F \u0645\u0648\u0634\u06A9\u200C\u0647\u0627\u06CC \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${fmt(strike.missiles_fired)} \u0641\u0631\u0648\u0646\u062F</b>`,
-    `\u23F3 \u0645\u0647\u0644\u062A \u0628\u0627\u0642\u06CC\u200C\u0645\u0627\u0646\u062F\u0647: <b>${deadlineMin} \u062F\u0642\u06CC\u0642\u0647</b>`
+    `\u23F3 \u0645\u0647\u0644\u062A \u0628\u0627\u0642\u06CC\u200C\u0645\u0627\u0646\u062F\u0647: <b>${formatDefenseCountdown(strike.reaction_deadline, now)}</b> (\u062F\u0642\u06CC\u0642\u0647:\u062B\u0627\u0646\u06CC\u0647)`,
+    "",
+    "\u0645\u0647\u0644\u062A 40 \u062F\u0642\u06CC\u0642\u0647\u200C\u0627\u06CC \u0627\u0632 \u0644\u062D\u0638\u0647\u0654 \u062B\u0628\u062A \u062D\u0645\u0644\u0647 \u0634\u0631\u0648\u0639 \u0634\u062F\u0647 \u0648 \u0628\u0627 \u062E\u0631\u0648\u062C \u0627\u0632 \u0631\u0628\u0627\u062A \u06CC\u0627 \u062E\u0627\u0645\u0648\u0634\u200C\u0634\u062F\u0646 \u06AF\u0648\u0634\u06CC \u0645\u062A\u0648\u0642\u0641 \u0646\u0645\u06CC\u200C\u0634\u0648\u062F. \u0627\u0632 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u062F\u0641\u0627\u0639\u06CC \u062E\u0648\u062F \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u06A9\u0646\u06CC\u062F:"
   ].join("\n");
   const inline = [
     [M5(REACTION_LABEL.air_defense, `strike:react:${strike.id}:air_defense`)],
     [M5(REACTION_LABEL.intercept, `strike:react:${strike.id}:intercept`), M5(REACTION_LABEL.jets, `strike:react:${strike.id}:jets`)],
-    [M5(REACTION_LABEL.radar, `strike:react:${strike.id}:radar`), M5(REACTION_LABEL.counter, `strike:react:${strike.id}:counter`)]
+    [M5(REACTION_LABEL.radar, `strike:react:${strike.id}:radar`), M5(REACTION_LABEL.counter, `strike:react:${strike.id}:counter`)],
+    [M5("\u{1F501} \u0628\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC \u0634\u0645\u0627\u0631\u0634 \u0645\u0639\u06A9\u0648\u0633", `strike:tick:${strike.id}`)]
   ];
   return { text, inline };
+}
+async function pendingStrikesCard(ctx, nation) {
+  const now = nowSeconds();
+  try {
+    await autoResolveDueStrikes(ctx.db, ctx.env, now, 3);
+  } catch (err) {
+    console.error("[defense] \u062E\u0648\u062F\u06A9\u0627\u0631-\u062D\u0644 \u062D\u0645\u0644\u0627\u062A \u0633\u0631\u0631\u0633\u06CC\u062F\u06AF\u0630\u0634\u062A\u0647 \u0646\u0627\u0645\u0648\u0641\u0642:", err instanceof Error ? err.message : err);
+  }
+  const pending = await listPendingStrikesForOwner(ctx.db, nation.id);
+  if (pending.length === 0) return null;
+  return strikeDefenseCard(pending[0], nowSeconds());
 }
 function noNation(ctx, chatId) {
   return ctx.tg.sendMessage(chatId, "\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.", { inline: [[M5("\u{1F3F3}\uFE0F \u0633\u0627\u062E\u062A \u06A9\u0634\u0648\u0631", "new")]] });
@@ -26760,6 +26775,34 @@ ${result.status === "published" ? "\u0628\u06CC\u0627\u0646\u06CC\u0647 \u0634\u
           const result = await reactToStrike(ctx.db, ctx.env, strikeId, nation.id, reaction);
           await answer(result.alreadyResolved ? "\u0627\u06CC\u0646 \u062D\u0645\u0644\u0647 \u0642\u0628\u0644\u0627\u064B \u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A." : "\u0648\u0627\u06A9\u0646\u0634 \u0634\u0645\u0627 \u062B\u0628\u062A \u0634\u062F\u061B \u0646\u062A\u06CC\u062C\u0647 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0645\u0646\u062A\u0634\u0631 \u0634\u062F \u2705", true);
           return { handled: "strike:react" };
+        }
+        if (rest[0] === "tick") {
+          const strikeId = Number(rest[1]);
+          const strike = await getStrike(ctx.db, strikeId);
+          if (!strike) {
+            await answer("\u0639\u0645\u0644\u06CC\u0627\u062A \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.", true);
+            return { handled: "strike:tick:not_found" };
+          }
+          if (strike.defender_nation_id !== nation.id) {
+            await answer("\u0627\u06CC\u0646 \u0639\u0645\u0644\u06CC\u0627\u062A \u0645\u062A\u0639\u0644\u0642 \u0628\u0647 \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u0646\u06CC\u0633\u062A.", true);
+            return { handled: "strike:tick:forbidden" };
+          }
+          const now = nowSeconds();
+          if (strike.status !== "pending") {
+            await ctx.tg.editMessageText(chatId, messageId, "\u2705 \u0627\u06CC\u0646 \u062D\u0645\u0644\u0647 \u0642\u0628\u0644\u0627\u064B \u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A. \u0646\u062A\u06CC\u062C\u0647 \u0628\u0631\u0627\u06CC \u0647\u0631 \u062F\u0648 \u0637\u0631\u0641 \u0648 \u06A9\u0627\u0646\u0627\u0644 \u0627\u0631\u0633\u0627\u0644 \u0634\u062F.", [[{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u062F\u0641\u0627\u0639", callback_data: "m" }]]);
+            await answer();
+            return { handled: "strike:tick:done" };
+          }
+          if (now >= strike.reaction_deadline) {
+            await resolveStrike(ctx.db, ctx.env, strikeId);
+            await ctx.tg.editMessageText(chatId, messageId, "\u23F0 <b>\u0645\u0647\u0644\u062A \u06F4\u06F0 \u062F\u0642\u06CC\u0642\u0647\u200C\u0627\u06CC \u062F\u0641\u0627\u0639 \u067E\u0627\u06CC\u0627\u0646 \u06CC\u0627\u0641\u062A.</b>\n\n\u0646\u062A\u06CC\u062C\u0647 \u0646\u0628\u0631\u062F \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u062E\u0648\u062F\u06A9\u0627\u0631 \u0628\u0631 \u0627\u0633\u0627\u0633 \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0648 \u067E\u062F\u0627\u0641\u0646\u062F \u0645\u0648\u062C\u0648\u062F \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F \u0648 \u0628\u0631\u0627\u06CC \u0634\u0645\u0627\u060C \u0645\u0647\u0627\u062C\u0645 \u0648 \u06A9\u0627\u0646\u0627\u0644 \u0627\u0631\u0633\u0627\u0644 \u0634\u062F.", [[{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC", callback_data: "m" }]]);
+            await answer("\u0645\u0647\u0644\u062A \u062F\u0641\u0627\u0639 \u067E\u0627\u06CC\u0627\u0646 \u06CC\u0627\u0641\u062A\u061B \u0646\u062A\u06CC\u062C\u0647 \u0645\u062D\u0627\u0633\u0628\u0647 \u0634\u062F.");
+            return { handled: "strike:tick:expired" };
+          }
+          const card = strikeDefenseCard(strike, now);
+          await ctx.tg.editMessageText(chatId, messageId, card.text, card.inline);
+          await answer();
+          return { handled: "strike:tick" };
         }
         await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
         return { handled: "strike:unknown" };

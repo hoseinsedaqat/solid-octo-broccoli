@@ -29,7 +29,7 @@ import { NEEDS_NATION_RESET_TEXT, needsNationReset, clearNeedsNationReset, clear
 import { sendManageMenu, sendAssetsCardFor, renderManageSection } from './manage';
 import { sendReconstructionHome, sendReconstructionAsk, executeReconstructionGo } from './rebuild';
 import { sendCurrencyHome, sendCurrencyRates, sendCurrencyPick, sendCurrencyPageFor, fxConfirmRows, fxPerform } from './fx';
-import { sendAttackIntro, sendDiplomacyMenuFor, sendReligionMenu, sendGovernmentMenu, setReligion, setGovernment, applyReligion, applyGovernment, sendPeaceList, doPeace, sendDeclareTargets, pendingStrikesCard } from './warOps';
+import { sendAttackIntro, sendDiplomacyMenuFor, sendReligionMenu, sendGovernmentMenu, setReligion, setGovernment, applyReligion, applyGovernment, sendPeaceList, doPeace, sendDeclareTargets, pendingStrikesCard, strikeDefenseCard } from './warOps';
 import { sendAttackTypeMenu, sendAttackTargetGrid, sendAttackTargetConfirm, sendAttackDescription } from './attackTypes';
 import { ATTACK_CATEGORY_MAP, normalizeAttackType, previewAttackPower, type AttackType } from '../services/attackTypeService';
 import * as p2p from './diplomacy';
@@ -40,7 +40,7 @@ import {
   sendFactoryPicker, sendDisasterPicker, handleAdminFlowText, encodeFlow, decodeFlow,
   adminConfirmSummary, ADMIN_CONFIRM_ROWS, dispatchAdminConfirm, recomputeAndPublishRankings, isPrimaryAdmin,
 } from './adminOps';
-import { createStrike, reactToStrike } from '../services/strikeService';
+import { createStrike, reactToStrike, getStrike, resolveStrike } from '../services/strikeService';
 import { declareWar } from '../services/declarationService';
 import { getCurrencyRate } from '../services/currencyService';
 
@@ -1635,6 +1635,35 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           const result = await reactToStrike(ctx.db, ctx.env, strikeId, nation.id, reaction as never);
           await answer(result.alreadyResolved ? 'این حمله قبلاً محاسبه شده است.' : 'واکنش شما ثبت شد؛ نتیجه در کانال منتشر شد ✅', true);
           return { handled: 'strike:react' };
+        }
+        if (rest[0] === 'tick') {
+          // بروزرسانی شمارش معکوس — اگر مهلت گذشته باشد، همان‌جا خودکار محاسبه می‌شود
+          const strikeId = Number(rest[1]);
+          const strike = await getStrike(ctx.db, strikeId);
+          if (!strike) {
+            await answer('عملیات یافت نشد.', true);
+            return { handled: 'strike:tick:not_found' };
+          }
+          if (strike.defender_nation_id !== nation.id) {
+            await answer('این عملیات متعلق به کشور شما نیست.', true);
+            return { handled: 'strike:tick:forbidden' };
+          }
+          const now = nowSeconds();
+          if (strike.status !== 'pending') {
+            await ctx.tg.editMessageText(chatId, messageId, '✅ این حمله قبلاً محاسبه شده است. نتیجه برای هر دو طرف و کانال ارسال شد.', [[{ text: '⬅️ بازگشت به دفاع', callback_data: 'm' }]]);
+            await answer();
+            return { handled: 'strike:tick:done' };
+          }
+          if (now >= strike.reaction_deadline) {
+            await resolveStrike(ctx.db, ctx.env, strikeId); // بدون واکنش مدافع → بر اساس تجهیزات و پدافند موجود محاسبه می‌شود
+            await ctx.tg.editMessageText(chatId, messageId, '⏰ <b>مهلت ۴۰ دقیقه‌ای دفاع پایان یافت.</b>\n\nنتیجه نبرد به‌صورت خودکار بر اساس تجهیزات و پدافند موجود کشور شما محاسبه شد و برای شما، مهاجم و کانال ارسال شد.', [[{ text: '⬅️ بازگشت به منوی اصلی', callback_data: 'm' }]]);
+            await answer('مهلت دفاع پایان یافت؛ نتیجه محاسبه شد.');
+            return { handled: 'strike:tick:expired' };
+          }
+          const card = strikeDefenseCard(strike, now);
+          await ctx.tg.editMessageText(chatId, messageId, card.text, card.inline);
+          await answer();
+          return { handled: 'strike:tick' };
         }
         await answer('دستور ناشناخته', true);
         return { handled: 'strike:unknown' };

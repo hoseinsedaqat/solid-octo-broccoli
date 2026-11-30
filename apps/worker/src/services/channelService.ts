@@ -56,10 +56,12 @@ export async function publishToChannel(db: Db, env: Env, input: ChannelPostInput
   }
 }
 
-export function defenseReactionSeconds(env: Env): number {
-  const raw = Number(env.DEFENSE_REACTION_SECONDS ?? 1800);
-  return Number.isFinite(raw) && raw >= 60 ? Math.floor(raw) : 1800;
-}
+/**
+ * مهلت دفاع پس از حمله — دقیقاً ۴۰ دقیقه از زمان ثبت حمله برای همهٔ بازیکنان یکسان است؛
+ * با خروج از ربات یا خاموش‌شدن گوشی متوقف نمی‌شود (مهلت روی دیتابیس است، نه روی کلاینت).
+ * عمداً قابل تنظیم با متغیر محیطی نیست — همهٔ کشورها باید یک مهلت واحد داشته باشند.
+ */
+export const DEFENSE_WINDOW_SECONDS = 40 * 60;
 
 export function nowSec(): number {
   return nowSeconds();

@@ -10,7 +10,7 @@ import { publishToChannel } from '../services/channelService';
 import { listRankings } from '../services/newsService';
 import { sendTargetGrid } from './catalog';
 import type { OpsCtx } from './opsCtx';
-import { listPendingStrikesForOwner, REACTION_LABEL } from '../services/strikeService';
+import { listPendingStrikesForOwner, REACTION_LABEL, autoResolveDueStrikes, type StrikeRow } from '../services/strikeService';
 import { sendAttackTypeMenu } from './attackTypes';
 
 const M = (label: string, data: string): InlineKeyboardButton => ({ text: label, callback_data: data });
@@ -289,25 +289,45 @@ export async function sendDeclareTargets(ctx: OpsCtx, chatId: number, userId: nu
   await sendTargetGrid(ctx, 'war', chatId, nation.id, opts);
 }
 
-/** pending strikes with inline reaction buttons (shown at top of «دفاع») */
-export async function pendingStrikesCard(ctx: OpsCtx, nation: NationRow): Promise<{ text: string; inline: KeyboardRow<InlineKeyboardButton>[] } | null> {
-  const pending = await listPendingStrikesForOwner(ctx.db, nation.id);
-  if (pending.length === 0) return null;
-  const strike = pending[0]!;
-  const deadlineMin = Math.max(0, Math.round((strike.reaction_deadline - nowSeconds()) / 60));
+/** شمارش معکوس مهلت دفاع — دقیقه:ثانیه (ASCII مثل بقیهٔ ربات) */
+export function formatDefenseCountdown(deadline: number, now: number): string {
+  const remaining = Math.max(0, Math.floor(deadline - now));
+  const mm = Math.floor(remaining / 60);
+  const ss = remaining % 60;
+  return `${mm}:${String(ss).padStart(2, '0')}`;
+}
+
+/** کارت واکنش مدافع یک حملهٔ در انتظار — شامل شمارش معکوس و دکمهٔ بروزرسانی */
+export function strikeDefenseCard(strike: StrikeRow, now: number): { text: string; inline: KeyboardRow<InlineKeyboardButton>[] } {
   const text = [
     '🚨 <b>حمله موشکی در انتظار واکنش شما!</b>',
     '',
     `⚔️ مهاجم: ${strike.attacker_flag} <b>${escapeHtml(strike.attacker_name)}</b>`,
     `🚀 تعداد موشک‌های شلیک‌شده: <b>${fmt(strike.missiles_fired)} فروند</b>`,
-    `⏳ مهلت باقی‌مانده: <b>${deadlineMin} دقیقه</b>`,
+    `⏳ مهلت باقی‌مانده: <b>${formatDefenseCountdown(strike.reaction_deadline, now)}</b> (دقیقه:ثانیه)`,
+    '',
+    'مهلت 40 دقیقه‌ای از لحظهٔ ثبت حمله شروع شده و با خروج از ربات یا خاموش‌شدن گوشی متوقف نمی‌شود. از تجهیزات دفاعی خود استفاده کنید:',
   ].join('\n');
   const inline: KeyboardRow<InlineKeyboardButton>[] = [
     [M(REACTION_LABEL.air_defense, `strike:react:${strike.id}:air_defense`)],
     [M(REACTION_LABEL.intercept, `strike:react:${strike.id}:intercept`), M(REACTION_LABEL.jets, `strike:react:${strike.id}:jets`)],
     [M(REACTION_LABEL.radar, `strike:react:${strike.id}:radar`), M(REACTION_LABEL.counter, `strike:react:${strike.id}:counter`)],
+    [M('🔁 بروزرسانی شمارش معکوس', `strike:tick:${strike.id}`)],
   ];
   return { text, inline };
+}
+
+/** pending strikes with inline reaction buttons (shown at top of «دفاع») — مهلت‌های گذشته همین‌جا خودکار محاسبه می‌شوند */
+export async function pendingStrikesCard(ctx: OpsCtx, nation: NationRow): Promise<{ text: string; inline: KeyboardRow<InlineKeyboardButton>[] } | null> {
+  const now = nowSeconds();
+  try {
+    await autoResolveDueStrikes(ctx.db, ctx.env, now, 3);
+  } catch (err) {
+    console.error('[defense] خودکار-حل حملات سررسیدگذشته ناموفق:', err instanceof Error ? err.message : err);
+  }
+  const pending = await listPendingStrikesForOwner(ctx.db, nation.id);
+  if (pending.length === 0) return null;
+  return strikeDefenseCard(pending[0]!, nowSeconds());
 }
 
 function noNation(ctx: OpsCtx, chatId: number) {

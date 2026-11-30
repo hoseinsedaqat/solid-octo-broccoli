@@ -20,8 +20,7 @@ export interface Env {
   BUILD_SPEED?: string;
   /** کانال رسمی انتشار اخبار و گزارش‌ها (مثلاً @Worldwar140) */
   TELEGRAM_CHANNEL_ID?: string;
-  /** مهلت واکنش مدافع به حمله، به ثانیه (پیش‌فرض 1800) */
-  DEFENSE_REACTION_SECONDS?: string;
+  // مهلت دفاع عمداً متغیر محیطی ندارد: دقیقاً ۴۰ دقیقه و برای همهٔ بازیکنان یکسان (DEFENSE_WINDOW_SECONDS).
 }
 
 export interface SessionUser {
