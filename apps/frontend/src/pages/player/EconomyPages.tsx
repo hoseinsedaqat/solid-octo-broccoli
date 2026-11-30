@@ -52,10 +52,10 @@ export function EconomyHubPage() {
       <LightCard className="text-center">
         <h1 className="flex items-center justify-center gap-2 text-[17px] font-black text-[#111827]">🏦 وضعیت اقتصادی</h1>
         <ul className="mt-3 space-y-3 text-right text-[13px]">
-          <li className="flex items-center gap-2"><span>💵</span> موجودی خزانه: <b className="tabular-nums">{fa(e?.treasury)} سکه</b></li>
-          <li className="flex items-center gap-2"><span>📈</span> درآمد هر دوره: <b className="tabular-nums">{fa(e?.netIncome)} سکه</b></li>
-          <li className="flex items-center gap-2"><span>📉</span> بدهی بانکی: <b className="tabular-nums">{fa(debt)} سکه</b></li>
-          <li className="flex items-center gap-2"><span>🏭</span> ثروت کشور (خزانه + انبار): <b className="tabular-nums">{fa(wealth)} سکه</b></li>
+          <li className="flex items-center gap-2"><span>💵</span> موجودی خزانه: <b className="tabular-nums">{fa(e?.treasury)}$</b></li>
+          <li className="flex items-center gap-2"><span>📈</span> درآمد هر دوره: <b className="tabular-nums">{fa(e?.netIncome)}$</b></li>
+          <li className="flex items-center gap-2"><span>📉</span> بدهی بانکی: <b className="tabular-nums">{fa(debt)}$</b></li>
+          <li className="flex items-center gap-2"><span>🏭</span> ثروت کشور (خزانه + انبار): <b className="tabular-nums">{fa(wealth)}$</b></li>
         </ul>
       </LightCard>
 
@@ -94,7 +94,7 @@ export function IncomePage() {
     setBusy(true);
     try {
       const out = await api.post<{ cycles: number; total: number }>('/player/bank/income-claim', {});
-      toast(out.cycles > 0 ? `💵 ${fa(out.total)} سکه درآمد دریافت شد (${fa(out.cycles)} دوره).` : 'هنوز درآمدی برای دریافت آماده نیست.', out.cycles > 0 ? 'ok' : 'info');
+      toast(out.cycles > 0 ? `💵 ${fa(out.total)}$ درآمد دریافت شد (${fa(out.cycles)} دوره).` : 'هنوز درآمدی برای دریافت آماده نیست.', out.cycles > 0 ? 'ok' : 'info');
       await eco.reload();
     } catch (err) {
       toast((err as ApiError).message ?? 'خطا در دریافت درآمد', 'err');
@@ -107,19 +107,19 @@ export function IncomePage() {
     <LightShell title="درآمد کشور" emoji="💵">
       <LightCard>
         <div className="mb-2 text-[13px] font-extrabold text-[#111827]">🧾 گزارش درآمد کشور</div>
-        <LightBullet emoji="⏰" label="درآمد ساعتی" value={`${fa(perHour)} سکه`} />
-        <LightBullet emoji="📅" label="درآمد روزانه" value={`${fa(Math.round((e?.netIncome ?? 0) * cyclesPerDay))} سکه`} />
-        <LightBullet emoji="🗓️" label="درآمد ماهانه" value={`${fa(Math.round((e?.netIncome ?? 0) * cyclesPerDay * 30))} سکه`} />
-        <LightBullet emoji="💵" label="درآمد آماده دریافت" value={`${fa(e?.pendingIncome)} سکه`} />
+        <LightBullet emoji="⏰" label="درآمد ساعتی" value={`${fa(perHour)}$`} />
+        <LightBullet emoji="📅" label="درآمد روزانه" value={`${fa(Math.round((e?.netIncome ?? 0) * cyclesPerDay))}$`} />
+        <LightBullet emoji="🗓️" label="درآمد ماهانه" value={`${fa(Math.round((e?.netIncome ?? 0) * cyclesPerDay * 30))}$`} />
+        <LightBullet emoji="💵" label="درآمد آماده دریافت" value={`${fa(e?.pendingIncome)}$`} />
       </LightCard>
 
       <div className="mt-4">
         <LightGreenButton loading={busy} disabled={(e?.pendingIncome ?? 0) <= 0} onClick={() => void claim()}>
-          💵 دریافت درآمد {e?.pendingIncome ? `— ${fa(e.pendingIncome)} سکه` : ''}
+          💵 دریافت درآمد {e?.pendingIncome ? `— ${fa(e.pendingIncome)}$` : ''}
         </LightGreenButton>
       </div>
       <div className="mt-2"><LightBackButton label="بازگشت به اقتصاد کشور" to="/app/economy-hub" /></div>
-      <div className="mt-2"><LightNote>درآمد هر دوره: {fa(e?.netIncome)} سکه (هر {faDuration(cycle)}).</LightNote></div>
+      <div className="mt-2"><LightNote>درآمد هر دوره: {fa(e?.netIncome)}$ (هر {faDuration(cycle)}).</LightNote></div>
     </LightShell>
   );
 }
@@ -136,10 +136,10 @@ export function TreasuryPage() {
         <div className="mb-2 flex items-center justify-between border-b border-black/5 pb-2">
           <h2 className="text-[13px] font-extrabold text-[#111827]">🗓️ خزانه مرکزی کشور</h2>
         </div>
-        <LightBullet emoji="💰" label="موجودی خزانه" value={`${fa(e?.treasury)} سکه`} />
-        <LightBullet emoji="📈" label="درآمد کل" value={`${fa(e?.totalIncome)} سکه`} />
-        <LightBullet emoji="📉" label="هزینه کل" value={`${fa(e?.totalSpent)} سکه`} />
-        <LightBullet emoji="🧾" label="مالیات کل پرداختی" value={`${fa(e?.totalTax)} سکه`} />
+        <LightBullet emoji="💰" label="موجودی خزانه" value={`${fa(e?.treasury)}$`} />
+        <LightBullet emoji="📈" label="درآمد کل" value={`${fa(e?.totalIncome)}$`} />
+        <LightBullet emoji="📉" label="هزینه کل" value={`${fa(e?.totalSpent)}$`} />
+        <LightBullet emoji="🧾" label="مالیات کل پرداختی" value={`${fa(e?.totalTax)}$`} />
       </LightCard>
 
       <div className="mt-4">
@@ -171,9 +171,9 @@ export function DebtPage() {
           <p className="py-3 text-center text-[12px] text-[#6b7280]">این کشور بدهی بانکی فعالی ندارد. 🎉</p>
         ) : (
           <>
-            <LightBullet emoji="🏛️" label="بدهی فعلی (باقی‌مانده)" value={`${fa(loan.repayAmount)} سکه`} />
-            <LightBullet emoji="📈" label="سود بدهی" value={`${fa(interest)} سکه`} />
-            <LightBullet emoji="💳" label="مبلغ قابل پرداخت" value={`${fa(loan.repayAmount)} سکه`} />
+            <LightBullet emoji="🏛️" label="بدهی فعلی (باقی‌مانده)" value={`${fa(loan.repayAmount)}$`} />
+            <LightBullet emoji="📈" label="سود بدهی" value={`${fa(interest)}$`} />
+            <LightBullet emoji="💳" label="مبلغ قابل پرداخت" value={`${fa(loan.repayAmount)}$`} />
             <LightBullet emoji="🗓️" label="مهلت بازپرداخت" value={loan.daysLeft !== null ? (loan.overdue ? 'سررسید گذشته!' : `${fa(loan.daysLeft)} روز`) : '—'} />
           </>
         )}
@@ -207,7 +207,7 @@ export function PayDebtPage() {
     setBusy(kind);
     try {
       const out = await api.post<{ repayAmount: number; remaining: number }>('/player/bank/loan/repay', kind === 'full' ? {} : { amount });
-      toast(out.remaining > 0 ? `✅ ${fa(out.repayAmount)} سکه پرداخت شد — باقی‌مانده: ${fa(out.remaining)} سکه.` : '✅ بدهی کاملاً تسویه شد.', 'ok');
+      toast(out.remaining > 0 ? `✅ ${fa(out.repayAmount)}$ پرداخت شد — باقی‌مانده: ${fa(out.remaining)}$.` : '✅ بدهی کاملاً تسویه شد.', 'ok');
       await bank.reload();
     } catch (err) {
       toast((err as ApiError).message ?? 'خطا در پرداخت بدهی', 'err');
@@ -227,8 +227,8 @@ export function PayDebtPage() {
         <>
           <LightCard>
             <h2 className="text-[13px] font-extrabold text-[#111827]">💰 پرداخت بدهی</h2>
-            <LightBullet emoji="💳" label="کل بدهی" value={`${fa(loan.repayAmount)} سکه`} />
-            <LightBullet emoji="🏦" label="موجودی خزانه" value={`${fa(treasury)} سکه`} />
+            <LightBullet emoji="💳" label="کل بدهی" value={`${fa(loan.repayAmount)}$`} />
+            <LightBullet emoji="🏦" label="موجودی خزانه" value={`${fa(treasury)}$`} />
           </LightCard>
 
           <div className="mt-4 space-y-2">
@@ -239,7 +239,7 @@ export function PayDebtPage() {
                 onClick={() => void pay(n)}
                 className="w-full rounded-2xl bg-[#e8eaed] px-4 py-4 text-[13px] font-bold text-[#111827] transition active:scale-[0.98] disabled:opacity-40"
               >
-                {busy === n ? 'در حال پرداخت…' : `${fa(n)} سکه`}
+                {busy === n ? 'در حال پرداخت…' : `${fa(n)}$`}
               </button>
             ))}
             <button
@@ -274,10 +274,10 @@ export function LoansPage() {
             {loans.data.loans.map((l) => (
               <LightCard key={l.id} className="py-3 text-[11px] leading-6">
                 <div className="flex items-center justify-between">
-                  <b className="text-[#111827]">وام {fa(l.principal)} سکه‌ای</b>
+                  <b className="text-[#111827]">وام {fa(l.principal)}$‌ای</b>
                   <Badge tone={l.status === 'active' ? 'warn' : 'ok'}>{l.statusLabelFa}</Badge>
                 </div>
-                <div className="mt-1 text-[#6b7280]">بازپرداخت: <b className="tabular-nums">{fa(l.repayAmount)} سکه</b> · سررسید: {l.dueAt.slice(0, 10)}</div>
+                <div className="mt-1 text-[#6b7280]">بازپرداخت: <b className="tabular-nums">{fa(l.repayAmount)}$</b> · سررسید: {l.dueAt.slice(0, 10)}</div>
                 {l.repaidAt ? <div className="text-[#9ca3af]">تسویه‌شده: {l.repaidAt.slice(0, 10)}</div> : null}
               </LightCard>
             ))}
@@ -310,7 +310,7 @@ export function BudgetPage() {
     setBusy(kind);
     try {
       await api.post(kind === 'allocate' ? '/player/budget/allocate' : '/player/budget/withdraw', { potKey: selectedPot.key, amount });
-      toast(kind === 'allocate' ? `✅ ${fa(amount)} سکه به ${selectedPot.nameFa} تخصیص داده شد.` : `✅ ${fa(amount)} سکه از ${selectedPot.nameFa} برداشت شد.`, 'ok');
+      toast(kind === 'allocate' ? `✅ ${fa(amount)}$ به ${selectedPot.nameFa} تخصیص داده شد.` : `✅ ${fa(amount)}$ از ${selectedPot.nameFa} برداشت شد.`, 'ok');
       await res.reload();
     } catch (err) {
       toast((err as ApiError).message ?? 'خطا در ثبت بودجه', 'err');
@@ -323,8 +323,8 @@ export function BudgetPage() {
     <LightShell title="بودجه کشور" emoji="📈">
       <LightCard>
         <div className="mb-2 text-[13px] font-extrabold text-[#111827]">📉 مدیریت بودجه ملی</div>
-        <LightBullet emoji="💰" label="بودجه کشور (خزانه)" value={`${fa(treasury)} سکه`} />
-        <LightBullet emoji="📦" label="مجموع تخصیص‌یافته به سرفصل‌ها" value={`${fa(allocatedTotal)} سکه`} />
+        <LightBullet emoji="💰" label="بودجه کشور (خزانه)" value={`${fa(treasury)}$`} />
+        <LightBullet emoji="📦" label="مجموع تخصیص‌یافته به سرفصل‌ها" value={`${fa(allocatedTotal)}$`} />
       </LightCard>
 
       <div className="mt-4">
@@ -337,7 +337,7 @@ export function BudgetPage() {
               className={`flex w-full items-center justify-between rounded-2xl px-4 py-3 text-[12px] font-bold transition active:scale-[0.98] ${selected === p.key ? 'bg-[#111111] text-white' : 'bg-[#e8eaed] text-[#111827]'}`}
             >
               <span>{p.emoji} {p.nameFa}</span>
-              <span className="tabular-nums">{fa(p.amount)} سکه</span>
+              <span className="tabular-nums">{fa(p.amount)}$</span>
             </button>
           ))}
         </div>
@@ -390,8 +390,8 @@ export function ForeignTradePage() {
     <LightShell title="تجارت خارجی" emoji="🚢">
       <LightCard>
         <div className="mb-2 text-[13px] font-extrabold text-[#111827]">🌍 مرکز تجارت خارجی</div>
-        <LightBullet emoji="📤" label="صادرات کل" value={`${fa(t?.exportTotal)} سکه · ${fa(t?.exportCount)} معامله`} />
-        <LightBullet emoji="📥" label="واردات کل" value={`${fa(t?.importTotal)} سکه · ${fa(t?.importCount)} معامله`} />
+        <LightBullet emoji="📤" label="صادرات کل" value={`${fa(t?.exportTotal)}$ · ${fa(t?.exportCount)} معامله`} />
+        <LightBullet emoji="📥" label="واردات کل" value={`${fa(t?.importTotal)}$ · ${fa(t?.importCount)} معامله`} />
       </LightCard>
 
       <div className="mt-4">

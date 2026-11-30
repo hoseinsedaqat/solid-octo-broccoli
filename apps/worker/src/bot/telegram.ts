@@ -205,4 +205,4 @@ export function escapeHtml(text: string): string {
   return String(text).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 }
 
-export const coins = (value: number) => `${value < 0 ? '-' : ''}${Math.abs(Math.round(value)).toLocaleString('en-US')} سکه`;
+export const coins = (value: number) => `${value < 0 ? '-' : ''}${Math.abs(Math.round(value)).toLocaleString('en-US')}$`;

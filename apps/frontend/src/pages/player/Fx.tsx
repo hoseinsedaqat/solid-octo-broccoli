@@ -56,7 +56,7 @@ export function FxPage() {
           <div className="text-4xl">💱</div>
           <h1 className="mt-1 text-lg font-black tracking-tight text-gold-soft">بازار جهانی ارز</h1>
           <p className="mt-1 text-[11px] text-slate-400">نرخ‌ها توسط مدیر ربات تنظیم می‌شوند؛ معاملات از خزانه کشور انجام می‌شود.</p>
-          <div className="mt-4 text-3xl font-black tabular-nums text-slate-50">{faMoney(state?.treasury ?? 0)} <span className="text-base font-bold text-gold-soft">سکه</span></div>
+          <div className="mt-4 text-3xl font-black tabular-nums text-slate-50">{faMoney(state?.treasury ?? 0)} <span className="text-base font-bold text-gold-soft">$</span></div>
           <div className="mt-1 text-[10px] text-slate-400">موجودی خزانهٔ کشور شما</div>
         </div>
       </div>

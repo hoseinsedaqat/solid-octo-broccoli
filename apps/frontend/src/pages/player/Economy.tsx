@@ -21,7 +21,7 @@ export function EconomyPage() {
     setClaimMsg(null);
     try {
       const r = await api.post<{ cycles: number; total: number }>('/player/bank/income-claim', {});
-      setClaimMsg(r.cycles > 0 ? `${faMoney(r.total)} سکه از درآمد به خزانه واریز شد. ✅` : 'درآمدی برای دریافت نیست.');
+      setClaimMsg(r.cycles > 0 ? `${faMoney(r.total)}$ از درآمد به خزانه واریز شد. ✅` : 'درآمدی برای دریافت نیست.');
       eco.reload();
     } catch (e: any) {
       setClaimMsg(e?.message ?? 'خطایی رخ داد.');
@@ -56,12 +56,12 @@ export function EconomyPage() {
         </div>
         <div className="mt-2 flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] text-slate-400">
           <span>طول چرخه: {faDuration(econ.cycleSeconds)}</span>
-          <span>درآمد آماده دریافت: {faMoney(pending)} سکه</span>
+          <span>درآمد آماده دریافت: {faMoney(pending)}$</span>
           <span>آخرین دریافت: {faDateTime(econ.lastIncomeAt ? new Date(Number(econ.lastIncomeAt) * 1000).toISOString() : null)}</span>
         </div>
         {pending > 0 ? (
           <Btn variant="primary" className="mt-2 w-full" onClick={claimIncome} disabled={claimBusy}>
-            {claimBusy ? 'در حال واریز…' : `دریافت ${faMoney(pending)} سکه درآمد 💵`}
+            {claimBusy ? 'در حال واریز…' : `دریافت ${faMoney(pending)}$ درآمد 💵`}
           </Btn>
         ) : null}
         {claimMsg ? <p className="mt-1 text-[11px] text-emerald-300">{claimMsg}</p> : null}

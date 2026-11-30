@@ -59,7 +59,7 @@ export function RefineryPage() {
                   <div className="flex items-center justify-center gap-2 text-[13px] font-extrabold text-[#111827]">
                     تولید: {out.emoji} {out.nameFa}
                   </div>
-                  <div className="mt-2 text-[10px] tabular-nums text-[#6b7280]">ورودی {fa(rc.inputQty)} {input.unitFa} ← خروجی {fa(rc.outputQty)} واحد · هزینه {fa(rc.cost)} سکه · {fa(rc.minutes)} دقیقه</div>
+                  <div className="mt-2 text-[10px] tabular-nums text-[#6b7280]">ورودی {fa(rc.inputQty)} {input.unitFa} ← خروجی {fa(rc.outputQty)} واحد · هزینه {fa(rc.cost)}$ · {fa(rc.minutes)} دقیقه</div>
                 </button>
               );
             })}
@@ -96,7 +96,7 @@ export function RefineryPage() {
             <LightBullet emoji="📥" label="مقدار ورودی" value={`${fa(recipe.inputQty)} ${inputDef?.unitFa}`} />
             <LightBullet emoji="🏭" label="محصول نهایی" value={productName(recipe.outputKey)} />
             <LightBullet emoji="📤" label="مقدار خروجی" value={`${fa(recipe.outputQty)} واحد`} />
-            <LightBullet emoji="💰" label="هزینه پالایش" value={`${fa(recipe.cost)} سکه`} />
+            <LightBullet emoji="💰" label="هزینه پالایش" value={`${fa(recipe.cost)}$`} />
             <LightBullet emoji="⏱️" label="زمان تکمیل" value={`${fa(recipe.minutes)} دقیقه`} />
           </LightCard>
 

@@ -259,7 +259,7 @@ export async function adminAdjustTreasury(
     nationId: nation.id,
     kind: 'admin',
     title: delta > 0 ? 'افزایش خزانه توسط مدیر' : 'کاهش خزانه توسط مدیر',
-    body: `${delta > 0 ? '+' : ''}${delta.toLocaleString('en-US')} سکه — دلیل: ${reason.trim()}`,
+    body: `${delta > 0 ? '+' : ''}${delta.toLocaleString('en-US')}$ — دلیل: ${reason.trim()}`,
   });
   return { treasuryBefore: nation.treasury, treasuryAfter: Number(after?.treasury ?? 0) };
 }

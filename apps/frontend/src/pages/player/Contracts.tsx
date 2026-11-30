@@ -150,11 +150,11 @@ export function ContractsPage() {
         />
 
         <div className="mb-2 flex items-center justify-between rounded-2xl bg-[#f3f4f6] px-4 py-2.5 text-[11px] text-[#374151]">
-          <span>قیمت واحد: <b className="tabular-nums">{fa(market)} سکه</b></span>
-          <span>مبلغ کل: <b className="tabular-nums">{fa(total)} سکه</b></span>
+          <span>قیمت واحد: <b className="tabular-nums">{fa(market)}$</b></span>
+          <span>مبلغ کل: <b className="tabular-nums">{fa(total)}$</b></span>
         </div>
         <p className="mb-2 px-1 text-[10px] leading-6 text-[#6b7280]">بعد از ثبت، قرارداد برای کشور مقابل ارسال شود و طرف مقابل بتواند قبول یا رد کند.</p>
-        <LightGreenButton loading={busy} onClick={() => void create()}>✅ ثبت قرارداد — {fa(total)} سکه</LightGreenButton>
+        <LightGreenButton loading={busy} onClick={() => void create()}>✅ ثبت قرارداد — {fa(total)}$</LightGreenButton>
         {side === 'export' ? <p className="mt-1 px-1 text-[10px] text-[#9ca3af]">موجودی انبار شما: {fa(stockOf(resourceKey))} — کالا تا زمان تسویه در امانت قرار می‌گیرد.</p> : null}
       </LightCard>
 
@@ -174,7 +174,7 @@ export function ContractsPage() {
                 <h3 className="mt-1 flex items-center gap-2 text-[14px] font-black text-[#111827]">{c.partnerFlag} {c.contractTypeLabelFa} با کشور {c.partnerLabelFa}</h3>
                 <div className="mt-2 grid grid-cols-2 gap-y-1.5 text-[11px] leading-6 text-[#374151]">
                   <span>مقدار: <b className="tabular-nums">{fa(c.quantity)} واحد</b></span>
-                  <span>مبلغ: <b className="tabular-nums">{fa(c.total)} سکه</b></span>
+                  <span>مبلغ: <b className="tabular-nums">{fa(c.total)}$</b></span>
                   <span>مدت: <b className="tabular-nums">{CONTRACT_TERM_DAYS} روز</b></span>
                   <span>وضعیت: <b>{c.daysLeft !== null ? `در حال اجرا (${fa(c.daysLeft)} روز مانده)` : 'در حال اجرا'}</b></span>
                 </div>
@@ -182,7 +182,7 @@ export function ContractsPage() {
                   <div className="mt-2 border-t border-black/5 pt-2 text-[11px] leading-7 text-[#374151]">
                     <div>نوع: {c.contractTypeLabelFa}</div>
                     <div>منبع: {RESOURCES.find((r) => r.key === c.resourceKey)?.nameFa ?? c.resourceKey}</div>
-                    <div>قیمت واحد: {fa(c.unitPrice)} سکه</div>
+                    <div>قیمت واحد: {fa(c.unitPrice)}$</div>
                     <div>زمان پایان: {c.completesAt.slice(0, 10)}</div>
                     <div>جهت: {c.sideLabelFa}</div>
                   </div>

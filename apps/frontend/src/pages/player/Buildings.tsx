@@ -148,7 +148,7 @@ export function BuildingsPage() {
                         busyProject ? 'bg-amber-100 text-amber-600' : isMax ? 'bg-black/5 text-[#9ca3af]' : 'bg-[#111111] text-white'
                       }`}
                     >
-                      {busyProject ? '⏳ در حال انجام…' : isMax ? 'حداکثر سطح ✅' : b.nextAction === 'build' ? `ساخت — ${fa(b.nextCost)} سکه` : `ارتقا ⏫ — ${fa(b.nextCost)} سکه`}
+                      {busyProject ? '⏳ در حال انجام…' : isMax ? 'حداکثر سطح ✅' : b.nextAction === 'build' ? `ساخت — ${fa(b.nextCost)}$` : `ارتقا ⏫ — ${fa(b.nextCost)}$`}
                     </span>
                     {!isMax && !busyProject ? <span className="text-[8px] tabular-nums text-[#9ca3af]">زمان: {faDuration(b.nextDurationSeconds)}</span> : null}
                   </button>
@@ -186,7 +186,7 @@ export function BuildingsPage() {
             {confirm.nextAction === 'upgrade' ? <p className="text-[10px] text-[#6b7280]">ارتقا از سطح {fa(confirm.level)} به {fa(confirm.level + 1)}</p> : null}
             <div className="flex items-center justify-between rounded-xl bg-black/5 px-3 py-2">
               <span className="text-[#6b7280]">{confirm.nextAction === 'build' ? 'هزینهٔ ساخت' : 'هزینهٔ ارتقا'}</span>
-              <b className="tabular-nums">{fa(confirm.nextCost)} سکه</b>
+              <b className="tabular-nums">{fa(confirm.nextCost)}$</b>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-black/5 px-3 py-2">
               <span className="text-[#6b7280]">زمان پروژه</span>
@@ -194,7 +194,7 @@ export function BuildingsPage() {
             </div>
             <div className="flex items-center justify-between rounded-xl bg-black/5 px-3 py-2">
               <span className="text-[#6b7280]">خزانهٔ شما پس از پرداخت</span>
-              <b className={`tabular-nums ${treasury - confirm.nextCost < 0 ? 'text-red-500' : ''}`}>{fa(treasury - confirm.nextCost)} سکه</b>
+              <b className={`tabular-nums ${treasury - confirm.nextCost < 0 ? 'text-red-500' : ''}`}>{fa(treasury - confirm.nextCost)}$</b>
             </div>
             {treasury < confirm.nextCost ? <p className="text-[11px] font-bold text-red-500">موجودی ناکافی است.</p> : null}
             <p className="text-[10px] text-[#9ca3af]">پاداش پس از تکمیل پروژه به کشور شما اضافه می‌شود.</p>

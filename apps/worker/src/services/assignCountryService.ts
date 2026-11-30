@@ -139,3 +139,65 @@ export async function determineCountry(
     user: { id: Number(user.id), telegramId, firstName: user.first_name, username: user.username },
   };
 }
+
+/** «تعیین کشور بازیکن» نسخهٔ دیتابیسی: اختصاص یک کشورِ ثبت‌شدهٔ بدون مالک به بازیکن */
+export async function assignExistingNation(
+  db: Db,
+  actor: { userId: number; telegramId: number; role: string },
+  input: { telegramId: number; nationId: number },
+  env?: Partial<Env>,
+) {
+  const telegramId = Math.floor(Number(input.telegramId));
+  const nationId = Math.floor(Number(input.nationId));
+  if (!Number.isFinite(telegramId) || telegramId <= 0) throw ApiError.validation('آیدی عددی نامعتبر است.');
+  if (!Number.isFinite(nationId) || nationId <= 0) throw ApiError.validation('کشور نامعتبر است.');
+
+  const user = await db.first<{ id: number; telegram_user_id: number; first_name: string | null; username: string | null }>(
+    sql`SELECT id, telegram_user_id, first_name, username FROM users WHERE telegram_user_id = ${telegramId}`,
+  );
+  if (!user) throw ApiError.notFound('بازیکنی با این آیدی یافت نشد.');
+  const owned = await loadNationOwnedBy(db, user.id);
+  if (owned) throw ApiError.conflict(`این بازیکن قبلاً کشور «${owned.name}» را دارد.`);
+
+  const nation = await db.first<{ id: number; name: string; flag: string; owner_user_id: number | null; catalog_key: string | null; status: string }>(
+    sql`SELECT id, name, flag, owner_user_id, catalog_key, status FROM nations WHERE id = ${nationId}`,
+  );
+  if (!nation) throw ApiError.notFound('کشور یافت نشد.');
+  if (nation.status === 'dissolved') throw ApiError.conflict('این کشور از بازی حذف شده است.');
+  if (nation.owner_user_id) throw ApiError.conflict('این کشور مالک دارد.');
+
+  const now = nowSeconds();
+  if (nation.catalog_key) {
+    const cat = await db.first<{ owner_user_id: number | null }>(
+      sql`SELECT owner_user_id FROM nation_catalog WHERE key = ${nation.catalog_key}`,
+    );
+    if (cat?.owner_user_id) throw ApiError.conflict('این کشور در کاتالوگ رزرو شده است.');
+    await db.run(
+      sql`UPDATE nation_catalog SET owner_user_id = ${user.id}, owner_nation_id = ${nation.id}, claimed_at = ${now} WHERE key = ${nation.catalog_key}`,
+    );
+  }
+  await db.run(sql`UPDATE nations SET owner_user_id = ${user.id}, updated_at = ${now} WHERE id = ${nation.id} AND owner_user_id IS NULL`);
+  await audit(db, {
+    actor,
+    action: 'nation.assign',
+    targetType: 'nation',
+    targetId: nation.id,
+    after: { telegramId, nationId: nation.id, name: nation.name },
+    reason: 'اختصاص کشور از پنل مدیریت',
+  });
+  const name = nation.name;
+  const flag = nation.flag;
+  let delivered = false;
+  try {
+    const pub = await publishToChannel(db, (env ?? {}) as Env, {
+      kind: 'news',
+      title: '🏴 تعیین کشور برای بازیکن',
+      body: `${flag} کشور <b>${escapeHtml(name)}</b> توسط مدیریت بازی به بازیکن جدیدی اختصاص داده شد.`,
+      nationId: nation.id,
+    });
+    delivered = Boolean(pub);
+  } catch (err) {
+    console.error('[assignExistingNation] channel publish failed:', err instanceof Error ? err.message : err);
+  }
+  return { nationId: nation.id, nationName: name, flag, user, channelDelivered: delivered };
+}

@@ -14,7 +14,7 @@ const BATTLE_FIELDS: { key: string; label: string; hint?: string; percent?: bool
   { key: 'manpowerFactor', label: 'ضریب نیروی انسانی → امتیاز' },
   { key: 'radarSupportBonus', label: 'پاداف رادار به دفاع' },
   { key: 'allianceSupportRatio', label: 'سهم پشتیبانی اتحاد' },
-  { key: 'indemnityPerPoint', label: 'غرامت (سکه) به‌ازای هر امتیاز از‌مرفت' },
+  { key: 'indemnityPerPoint', label: 'غرامت ($) به‌ازای هر امتیاز از‌مرفت' },
   { key: 'warEntryTaxRate', label: 'نرخ مالیات ورود جنگ (از خزانه)' },
   { key: 'minWarDurationSeconds', label: 'حداقل طول جنگ (ثانیه)' },
   { key: 'maxActiveWarsPerNation', label: 'حداکثر جنگ هم‌زمان هر کشور' },

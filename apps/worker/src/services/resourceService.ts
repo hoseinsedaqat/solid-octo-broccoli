@@ -357,7 +357,7 @@ export async function cancelContract(db: Db, nation: NationRow, contractId: numb
   } else {
     batch.push(sql`UPDATE nations SET treasury = treasury + ${Number(row.total)}, updated_at = ${now} WHERE id = ${nation.id}`);
     await ledger(batch, nation, 'contract', Number(row.total),
-      `لغو قرارداد واردات — بازگشت ${Number(row.total).toLocaleString('en-US')} سکه`,
+      `لغو قرارداد واردات — بازگشت ${Number(row.total).toLocaleString('en-US')}$`,
       'contract', Number(row.id), now, { side: 'import', cancelled: true });
   }
   batch.push(

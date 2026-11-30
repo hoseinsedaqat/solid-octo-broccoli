@@ -151,7 +151,7 @@ export function ExtractDetailPage({ resourceKey }: { resourceKey: string }) {
             <LightBullet emoji="🛢️" label={`${resourceMeta(r.key).reserveLabel}`} value={`${fa(r.reserves)} ${r.unitFa}`} />
             <LightBullet emoji="⚙️" label="ظرفیت استخراج" value={`${fa(r.capacity)} ${r.unitFa} در هر عملیات`} />
             <LightBullet emoji="🕳️" label="چاه‌های فعال" value={`${fa(r.wells)} حلقه`} />
-            <LightBullet emoji="💰" label="هزینه هر عملیات" value={`${fa(r.extractCost)} سکه`} />
+            <LightBullet emoji="💰" label="هزینه هر عملیات" value={`${fa(r.extractCost)}$`} />
             <LightBullet emoji="📦" label="موجودی انبار" value={`${fa(r.stock)} ${r.unitFa}`} />
           </LightCard>
 
@@ -241,8 +241,8 @@ export function MarketPage() {
                   <span className="text-base">{m.emoji}</span> {m.nameFa}
                   <span className="text-[10px] font-normal text-[#9ca3af]">(هر {m.unitFa})</span>
                 </span>
-                <button onClick={() => setFlash(`${m.nameFa}: ${fa(m.price)} سکه`)} className="rounded-lg px-2 py-1 text-[12px] font-extrabold tabular-nums text-[#111827] transition hover:bg-black/5">
-                  {fa(m.price)} سکه
+                <button onClick={() => setFlash(`${m.nameFa}: ${fa(m.price)}$`)} className="rounded-lg px-2 py-1 text-[12px] font-extrabold tabular-nums text-[#111827] transition hover:bg-black/5">
+                  {fa(m.price)}$
                 </button>
               </div>
             ))}
@@ -293,7 +293,7 @@ export function SellPage() {
         const out = await api.post<{ total: number }>(`/player/resources/${r.key}/sell`, { amount: r.stock });
         earned += out.total;
       }
-      toast(`✅ تمام موجودی فروخته شد — ${fa(earned)} سکه به خزانه اضافه شد.`, 'ok');
+      toast(`✅ تمام موجودی فروخته شد — ${fa(earned)}$ به خزانه اضافه شد.`, 'ok');
       await res.reload();
     } catch (err) {
       toast((err as ApiError).message ?? 'خطا در فروش', 'err');
@@ -304,7 +304,7 @@ export function SellPage() {
 
   return (
     <LightShell title="بازار فروش منابع" emoji="🚢">
-      <p className="-mt-1 mb-3 px-1 text-[11px] text-[#6b7280]">منابع خود را بفروش و سکه دریافت کن.</p>
+      <p className="-mt-1 mb-3 px-1 text-[11px] text-[#6b7280]">منابع خود را بفروش و$ دریافت کن.</p>
       {res.loading ? <Loading /> : null}
       {res.error ? <ErrorBox message={res.error} onRetry={res.reload} /> : null}
       {data ? (
@@ -327,7 +327,7 @@ export function SellPage() {
           </LightCard>
           <div className="mt-3">
             <LightGreenButton loading={busy} disabled={totalValue <= 0} onClick={() => void sellAll()}>
-              💰 فروش تمام موجودی منابع {totalValue > 0 ? `| ${fa(totalValue)} سکه` : ''}
+              💰 فروش تمام موجودی منابع {totalValue > 0 ? `| ${fa(totalValue)}$` : ''}
             </LightGreenButton>
           </div>
           <div className="mt-2">
@@ -355,7 +355,7 @@ export function SellDetailPage({ resourceKey }: { resourceKey: string }) {
     setBusy(amount);
     try {
       const out = await api.post<{ total: number; treasury: number }>(`/player/resources/${r.key}/sell`, { amount: qty });
-      toast(`✅ ${fa(qty)} ${r.unitFa} ${r.nameFa} فروخته شد — ${fa(out.total)} سکه دریافت شد.`, 'ok');
+      toast(`✅ ${fa(qty)} ${r.unitFa} ${r.nameFa} فروخته شد — ${fa(out.total)}$ دریافت شد.`, 'ok');
       await res.reload();
     } catch (err) {
       toast((err as ApiError).message ?? 'خطا در فروش', 'err');
@@ -375,8 +375,8 @@ export function SellDetailPage({ resourceKey }: { resourceKey: string }) {
         <>
           <LightCard>
             <LightBullet emoji="📦" label="موجودی" value={`${fa(r.stock)} ${r.unitFa}`} />
-            <LightBullet emoji="🏷️" label={`قیمت هر ${r.unitFa}`} value={`${fa(r.market)} سکه`} />
-            <LightBullet emoji="🏦" label="ارزش کل موجودی" value={`${fa(value)} سکه`} />
+            <LightBullet emoji="🏷️" label={`قیمت هر ${r.unitFa}`} value={`${fa(r.market)}$`} />
+            <LightBullet emoji="🏦" label="ارزش کل موجودی" value={`${fa(value)}$`} />
           </LightCard>
 
           <div className="mt-4">
@@ -384,11 +384,11 @@ export function SellDetailPage({ resourceKey }: { resourceKey: string }) {
             <div className="space-y-2">
               {options.map((n) => (
                 <LightBlackButton key={n} disabled={r.stock < n} loading={busy === n} onClick={() => void sell(n)}>
-                  فروش {fa(n)} {r.unitFa} | {fa(n * r.market)} سکه
+                  فروش {fa(n)} {r.unitFa} | {fa(n * r.market)}$
                 </LightBlackButton>
               ))}
               <LightBlackButton loading={busy === 'all'} onClick={() => void sell('all')}>
-                فروش تمام موجودی | {fa(value)} سکه
+                فروش تمام موجودی | {fa(value)}$
               </LightBlackButton>
             </div>
           </div>

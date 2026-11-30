@@ -107,7 +107,7 @@ export function SecurityPage() {
                 <span className="text-2xl">🚓</span>
                 <div>
                   <b className="text-[12px]">نیروی انتظامی</b>
-                  <div className="text-[9px] text-[#6b7280]">{fa(data.police)} پلیس فعال · جیره روزانه {fa(data.policeUpkeep)} سکه</div>
+                  <div className="text-[9px] text-[#6b7280]">{fa(data.police)} پلیس فعال · جیره روزانه {fa(data.policeUpkeep)}$</div>
                 </div>
               </div>
             </div>
@@ -175,7 +175,7 @@ export function SecurityPage() {
                 ))}
               </div>
             )}
-            <LightNote>ثبت حفاظت یک‌بار {fa(data.protectCost)} سکه هزینه دارد و برداشتن آن رایگان است. مراکز محافظت‌شده در بحران‌ها کمتر آسیب می‌بینند.</LightNote>
+            <LightNote>ثبت حفاظت یک‌بار {fa(data.protectCost)}$ هزینه دارد و برداشتن آن رایگان است. مراکز محافظت‌شده در بحران‌ها کمتر آسیب می‌بینند.</LightNote>
           </section>
         </>
       ) : null}

@@ -13,6 +13,7 @@ import { TelegramApi, escapeHtml } from '../bot/telegram';
 import { ensureNationExt } from '../db/queries';
 import { populationState } from './populationService';
 import { audit } from './auditService';
+import { normalizeAttackType, attackCategoryAllowed, typeMultiplier } from './attackTypeService';
 
 export type StrikeReaction = 'air_defense' | 'intercept' | 'jets' | 'radar' | 'counter' | 'none';
 
@@ -44,6 +45,7 @@ export interface StrikeRow {
   seed: number;
   created_at: number;
   resolved_at: number | null;
+  attack_type?: string | null;
 }
 
 async function ownerTelegramId(db: Db, nationId: number): Promise<number | null> {
@@ -83,6 +85,7 @@ export async function createStrike(
   targetNationId: number,
   planRaw: unknown,
   actor: { userId: number; telegramId: number },
+  opts: { attackType?: string | null } = {},
 ) {
   if (attacker.id === targetNationId) throw ApiError.forbidden('حمله به کشور خود امکان‌پذیر نیست.');
   if (attacker.status !== 'active') throw ApiError.forbidden('وضعیت کشور شما اجازه حمله ندارد.');
@@ -95,9 +98,16 @@ export async function createStrike(
   if (!plan || plan.length === 0) throw ApiError.validation('ابتدا حداقل یک سلاح برای عملیات انتخاب کنید.');
   await validateAttackPlan(db, attacker.id, plan);
 
+  const attackType = normalizeAttackType(opts.attackType) ?? 'air';
   const resolved = await resolveAttackPlan(db, plan);
   const fired = resolved.reduce((n, e) => n + e.quantity, 0);
   if (fired <= 0) throw ApiError.validation('مهمات انتخابی معتبر نیست.');
+  // طبق مشخصات: فقط تجهیزات مطابق نوع عملیات مجازند
+  for (const r of resolved) {
+    if (!attackCategoryAllowed(attackType, r.categoryKey)) {
+      throw ApiError.validation('این تجهیزات برای نوع عملیات انتخاب‌شده مجاز نیستند. ابتدا دسته‌های مجاز را انتخاب کنید.');
+    }
+  }
 
   const at = nowSeconds();
   // موشک‌ها شلیک شدند — از انبار خارج می‌شوند
@@ -109,9 +119,9 @@ export async function createStrike(
 
   const row = await db.first<{ id: number }>(
     sql`INSERT INTO missile_strikes (attacker_nation_id, defender_nation_id, attacker_name, attacker_flag, defender_name, defender_flag,
-                                      equipment_json, missiles_fired, reaction_deadline, seed, created_at)
+                                      equipment_json, missiles_fired, reaction_deadline, seed, created_at, attack_type)
          VALUES (${attacker.id}, ${target.id}, ${attacker.name}, ${attacker.flag}, ${target.name}, ${target.flag},
-                 ${equipmentJson}, ${fired}, ${deadline}, ${seed}, ${at})
+                 ${equipmentJson}, ${fired}, ${deadline}, ${seed}, ${at}, ${attackType})
          RETURNING id`,
   );
   const strikeId = Number(row?.id ?? 0);
@@ -156,7 +166,7 @@ export async function createStrike(
     kind: 'war',
     title: '🚨 حمله موشکی گزارش شد!',
     body: [
-      `کشور ${attacker.flag} <b>${escapeHtml(attacker.name)}</b> به کشور ${target.flag} <b>${escapeHtml(target.name)}</b> حمله موشکی انجام داد.`,
+      `کشور ${attacker.flag} <b>${escapeHtml(attacker.name)}</b> به کشور ${target.flag} <b>${escapeHtml(target.name)}</b> حملهٔ ${attackType === 'land' ? '🪖 زمینی' : attackType === 'naval' ? '🚢 دریایی' : '✈️ هوایی'} انجام داد.`,
       '',
       `🚀 تعداد موشک‌های شلیک‌شده: <b>${fired.toLocaleString('en-US')} فروند</b>`,
       '🛡️ وضعیت دفاع: <b>در انتظار واکنش مدافع</b>',
@@ -210,7 +220,8 @@ export async function resolveStrike(db: Db, env: Env, strikeId: number, forcedRe
 
   // امتیاز دفاعی واقعی مدافع
   const equipment = safeParseEquipment(strike.equipment_json);
-  const attackPower = equipment.reduce((sum, e) => sum + offensePowerOf(e) * e.quantity, 0) || fired * 10;
+  const attackPower =
+    equipment.reduce((sum, e) => sum + offensePowerOf(e) * e.quantity * typeMultiplier(strike.attack_type, e.categoryKey), 0) || fired * 10;
   const rng = mulberry32(strike.seed ^ 0xa53a9d11);
   const defenderInventory = await loadInventory(db, defenderNation.id);
   const defWeight = (cats: string[]) => defenderInventory.filter((i) => cats.includes(i.categoryKey)).reduce((s, i) => s + i.quantity, 0);
@@ -318,7 +329,7 @@ export async function resolveStrike(db: Db, env: Env, strikeId: number, forcedRe
     `🛡 عملکرد دفاعی: ${defenseReport}`,
     ``,
     `💥 خسارات وارده:`,
-    `💰 پول ازدست‌رفته: <b>${cashLost.toLocaleString('en-US')} سکه</b>`,
+    `💰 پول ازدست‌رفته: <b>${cashLost.toLocaleString('en-US')}$</b>`,
     `🛢 نفت: <b>${Math.round(oilLost).toLocaleString('en-US')}</b> | 🔨 آهن: <b>${Math.round(ironLost).toLocaleString('en-US')}</b> | 🥇 طلا: <b>${Math.round(goldLost).toLocaleString('en-US')}</b>`,
     `🏭 خسارت زیرساختی: <b>${Math.round(infraDamage * 100)}٪</b>`,
     `☠️ تلفات: <b>${populationLost.toLocaleString('en-US')} نفر</b>`,
@@ -359,7 +370,7 @@ export async function resolveStrike(db: Db, env: Env, strikeId: number, forcedRe
       defenseReport,
       ``,
       `💥 خسارات وارده:`,
-      `💰 پول ازدست‌رفته: <b>${cashLost.toLocaleString('en-US')} سکه</b>`,
+      `💰 پول ازدست‌رفته: <b>${cashLost.toLocaleString('en-US')}$</b>`,
       `🛢 نفت ازدست‌رفته: <b>${Math.round(oilLost).toLocaleString('en-US')}</b>`,
       `🔨 آهن ازدست‌رفته: <b>${Math.round(ironLost).toLocaleString('en-US')}</b>`,
       `🥇 طلا ازدست‌رفته: <b>${Math.round(goldLost).toLocaleString('en-US')}</b>`,
@@ -410,7 +421,7 @@ async function consumeDefense(db: Db, nationId: number, inventory: Awaited<Retur
 
 function safeParseEquipment(raw: string) {
   try {
-    const parsed = JSON.parse(raw) as Array<{ nameFa: string; emoji: string; quantity: number; attackPoints?: number | null }>;
+    const parsed = JSON.parse(raw) as Array<{ nameFa: string; emoji: string; quantity: number; attackPoints?: number | null; categoryKey?: string | null }>;
     if (Array.isArray(parsed)) return parsed;
   } catch {
     /* ignore */

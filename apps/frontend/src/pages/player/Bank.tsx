@@ -56,12 +56,12 @@ export function BankPage() {
           <div className="mt-4">
             <div className="text-[11px] font-semibold text-slate-400">موجودی خزانه ملی</div>
             <div className="mt-1 text-3xl font-black tabular-nums text-slate-50">
-              {bank.loading ? '…' : fa(state?.treasury ?? 0)} <span className="text-base font-bold text-gold-soft">سکه</span>
+              {bank.loading ? '…' : fa(state?.treasury ?? 0)} <span className="text-base font-bold text-gold-soft">$</span>
             </div>
           </div>
           {state?.activeLoan ? (
             <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-gold/30 bg-gold/10 px-3 py-1.5 text-[11px] text-gold-soft">
-              🔒 وام فعال: <b>{fa(state.activeLoan.principal)} سکه</b> — بازپرداخت {fa(state.activeLoan.repayAmount)} سکه
+              🔒 وام فعال: <b>{fa(state.activeLoan.principal)}$</b> — بازپرداخت {fa(state.activeLoan.repayAmount)}$
               {state.activeLoan.overdue ? <Badge tone="bad">سررسید گذشته ⚠️</Badge> : state.activeLoan.daysLeft !== null ? <span className="text-slate-300">· {fa(state.activeLoan.daysLeft)} روز دیگر</span> : null}
             </div>
           ) : null}
@@ -89,7 +89,7 @@ export function BankPage() {
             <Card>
               <div className="space-y-2 text-[12px] leading-7 text-slate-300">
                 <p>💴 <b className="text-slate-100">درآمد دوره‌ای:</b> درآمد کشور در هر «{faDuration(state.pendingIncome.cycleSeconds)}» یک‌بار احتساب می‌شود و با دکمه «دریافت درآمد» به خزانه واریز می‌گردد.</p>
-                <p>💳 <b className="text-slate-100">وام بانکی:</b> از ۵٬۰۰۰ تا ۲۰٬۰۰۰ سکه با سود ۱۰٪ و بازپرداخت طی ۷ روز. تا تسویهٔ وام قبلی، وام جدیدی داده نمی‌شود.</p>
+                <p>💳 <b className="text-slate-100">وام بانکی:</b> از ۵٬۰۰۰ تا ۲۰٬۰۰۰$ با سود ۱۰٪ و بازپرداخت طی ۷ روز. تا تسویهٔ وام قبلی، وام جدیدی داده نمی‌شود.</p>
               </div>
               <div className="mt-3 flex gap-2">
                 <Btn className="flex-1" onClick={() => setTab('income')}>💵 دریافت درآمد</Btn>
@@ -103,16 +103,16 @@ export function BankPage() {
               <div className="py-1 text-center">
                 <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">درآمد آماده دریافت</div>
                 <div className="mt-2 text-4xl font-black tabular-nums text-ok">{fa(state.pendingIncome.amount)}</div>
-                <div className="mt-1 text-xs text-slate-400">سکه · معادل {fa(state.pendingIncome.cycles)} دورهٔ تکمیل‌شده</div>
+                <div className="mt-1 text-xs text-slate-400">$ · معادل {fa(state.pendingIncome.cycles)} دورهٔ تکمیل‌شده</div>
                 <p className="mx-auto mt-3 max-w-xs text-[11px] leading-6 text-slate-500">فرمانده، درآمد اقتصادی کشور شما آمادهٔ برداشت است. مبلغ از همین حالا در خزانه احتساب می‌شود.</p>
                 <Btn
                   variant="primary"
                   className="mt-4 w-full py-3 text-base"
                   loading={busy === 'income'}
                   disabled={state.pendingIncome.amount <= 0}
-                  onClick={() => void act('income', () => api.post('/player/bank/income-claim', {}), (r) => `✅ ${fa(r?.total ?? r?.credited?.total ?? 0)} سکه از درآمد دوره‌ای به خزانه واریز شد.`)}
+                  onClick={() => void act('income', () => api.post('/player/bank/income-claim', {}), (r) => `✅ ${fa(r?.total ?? r?.credited?.total ?? 0)}$ از درآمد دوره‌ای به خزانه واریز شد.`)}
                 >
-                  {state.pendingIncome.amount > 0 ? `دریافت ${fa(state.pendingIncome.amount)} سکه 💰` : '✅ درآمدی آماده نیست'}
+                  {state.pendingIncome.amount > 0 ? `دریافت ${fa(state.pendingIncome.amount)}$ 💰` : '✅ درآمدی آماده نیست'}
                 </Btn>
               </div>
             </Card>
@@ -124,13 +124,13 @@ export function BankPage() {
                 <div className="space-y-3">
                   <p className="text-[12px] leading-6 text-slate-300">فرمانده، شما یک وام فعال دارید:</p>
                   <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-[12px]">
-                    <div className="flex items-center justify-between"><span className="text-slate-400">🔒 اصل وام</span><b>{fa(state.activeLoan.principal)} سکه</b></div>
-                    <div className="flex items-center justify-between"><span className="text-slate-400">مبلغ بازپرداخت (سود ۱۰٪)</span><b className="text-gold-soft">{fa(state.activeLoan.repayAmount)} سکه</b></div>
+                    <div className="flex items-center justify-between"><span className="text-slate-400">🔒 اصل وام</span><b>{fa(state.activeLoan.principal)}$</b></div>
+                    <div className="flex items-center justify-between"><span className="text-slate-400">مبلغ بازپرداخت (سود ۱۰٪)</span><b className="text-gold-soft">{fa(state.activeLoan.repayAmount)}$</b></div>
                     <div className="flex items-center justify-between"><span className="text-slate-400">سررسید</span><b>{new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short' }).format(new Date(state.activeLoan.dueAt))}{state.activeLoan.overdue ? ' — گذشته است ⚠️' : state.activeLoan.daysLeft !== null ? ` — ${fa(state.activeLoan.daysLeft)} روز دیگر` : ''}</b></div>
                   </div>
                   <p className="text-[11px] leading-5 text-slate-500">تا تسویهٔ این وام، امکان دریافت وام جدید وجود ندارد. (تسویهٔ زودتر از موعد مجاز است)</p>
                   <Btn variant="primary" className="w-full py-3" loading={busy === 'repay'} onClick={() => void act('repay', () => api.post('/player/bank/loan/repay', {}), () => 'وام تسویه شد. 🎉')}>
-                    بازپرداخت وام ({fa(state.activeLoan.repayAmount)} سکه) 💵
+                    بازپرداخت وام ({fa(state.activeLoan.repayAmount)}$) 💵
                   </Btn>
                 </div>
               ) : (
@@ -141,9 +141,9 @@ export function BankPage() {
                       <div key={o.principal} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-gradient-to-l from-white/5 to-transparent p-3">
                         <div>
                           <div className="text-sm font-extrabold text-slate-100">وام {o.principal === 5000 ? 'کوچک' : o.principal === 10000 ? 'متوسط' : 'بزرگ'}</div>
-                          <div className="mt-0.5 text-[11px] leading-5 text-slate-400">سود ۱۰٪ · بازپرداخت {fa(o.repayAmount)} سکه طی {fa(o.termDays)} روز</div>
+                          <div className="mt-0.5 text-[11px] leading-5 text-slate-400">سود ۱۰٪ · بازپرداخت {fa(o.repayAmount)}$ طی {fa(o.termDays)} روز</div>
                         </div>
-                        <Btn variant="primary" loading={busy === `loan:${o.principal}`} onClick={() => void act(`loan:${o.principal}`, () => api.post('/player/bank/loan', { principal: o.principal }), () => `وام ${fa(o.principal)} سکه‌ای به خزانه واریز شد.`)}>
+                        <Btn variant="primary" loading={busy === `loan:${o.principal}`} onClick={() => void act(`loan:${o.principal}`, () => api.post('/player/bank/loan', { principal: o.principal }), () => `وام ${fa(o.principal)}$‌ای به خزانه واریز شد.`)}>
                           {fa(o.principal)}
                         </Btn>
                       </div>

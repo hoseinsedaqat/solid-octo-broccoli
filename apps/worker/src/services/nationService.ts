@@ -168,8 +168,8 @@ export async function createNation(
     summary: [
       `${flag} کشور «${name}» تأسیس شد.`,
       `رئیس کشور: ${leader}`,
-      `خزانه اولیه: ${starter.treasury.toLocaleString('en-US')} سکه`,
-      `درآمد هر دوره: ${gross.toLocaleString('en-US')} سکه (کارخانه ${starter.factory_income.toLocaleString('en-US')} + معدن ${starter.mine_income.toLocaleString('en-US')})`,
+      `خزانه اولیه: ${starter.treasury.toLocaleString('en-US')}$`,
+      `درآمد هر دوره: ${gross.toLocaleString('en-US')}$ (کارخانه ${starter.factory_income.toLocaleString('en-US')} + معدن ${starter.mine_income.toLocaleString('en-US')})`,
       `تعداد اقلام اولیه: ${starter.items.filter((i) => i.quantity > 0).length}`,
     ].join('\n'),
   };

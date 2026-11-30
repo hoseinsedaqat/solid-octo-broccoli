@@ -88,7 +88,7 @@ async function historyCard(ctx: OpsCtx, nation: NationRow): Promise<string> {
     '',
     ...(tx.length === 0
       ? ['هنوز تراکنشی ثبت نشده است.']
-      : tx.map((t) => `• ${label(t.type)} — ${Number(t.amount) > 0 ? '+' : ''}${formatNumber(Number(t.amount))} سکه`)),
+      : tx.map((t) => `• ${label(t.type)} — ${Number(t.amount) > 0 ? '+' : ''}${formatNumber(Number(t.amount))}$`)),
   ].join('\n');
 }
 
@@ -115,14 +115,14 @@ export async function renderManageSection(
       text = [
         '💰 <b>اقتصاد کشور</b>',
         '',
-        statLine('خزانه', `${formatNumber(nation.treasury)} سکه`),
-        statLine('درآمد کارخانه‌ها', `${formatNumber(view.economy.factoryIncome)} سکه`),
-        statLine('درآمد معادن', `${formatNumber(view.economy.mineIncome)} سکه`),
-        statLine('درآمد ناخالص', `${formatNumber(view.economy.grossIncome)} سکه`),
-        statLine('مالیات', `${formatNumber(view.economy.taxCost)} سکه`),
-        statLine('هزینه نگهداری', `${formatNumber(view.economy.maintenanceCost)} سکه`),
-        statLine('درآمد خالص هر دوره', `${formatNumber(view.economy.netIncome)} سکه`),
-        statLine('درآمد آماده دریافت', `${formatNumber(view.economy.pendingIncome ?? 0)} سکه`),
+        statLine('خزانه', `${formatNumber(nation.treasury)}$`),
+        statLine('درآمد کارخانه‌ها', `${formatNumber(view.economy.factoryIncome)}$`),
+        statLine('درآمد معادن', `${formatNumber(view.economy.mineIncome)}$`),
+        statLine('درآمد ناخالص', `${formatNumber(view.economy.grossIncome)}$`),
+        statLine('مالیات', `${formatNumber(view.economy.taxCost)}$`),
+        statLine('هزینه نگهداری', `${formatNumber(view.economy.maintenanceCost)}$`),
+        statLine('درآمد خالص هر دوره', `${formatNumber(view.economy.netIncome)}$`),
+        statLine('درآمد آماده دریافت', `${formatNumber(view.economy.pendingIncome ?? 0)}$`),
       ].join('\n');
       break;
     }

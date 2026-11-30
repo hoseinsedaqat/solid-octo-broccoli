@@ -108,7 +108,7 @@ export function ExportDetailPage({ resourceKey }: { resourceKey: string }) {
     setBusy(true);
     try {
       const out = await api.post<{ total: number }>('/player/trade/export', { resourceKey: def.key, quantity: amount, partnerKey: partner });
-      toast(`✅ صادرات تأیید شد — ${fa(out.total)} سکه دریافت شد.`, 'ok');
+      toast(`✅ صادرات تأیید شد — ${fa(out.total)}$ دریافت شد.`, 'ok');
       navigate('/app/economy/foreign-trade');
     } catch (err) {
       toast((err as ApiError).message ?? 'خطا در صادرات', 'err');
@@ -127,7 +127,7 @@ export function ExportDetailPage({ resourceKey }: { resourceKey: string }) {
             <p className="text-[12px] font-bold text-[#374151]">کشور: <b className="text-[#111827]">{nationName}</b></p>
             <div className="my-2 border-t border-black/5" />
             <LightBullet emoji="📦" label={`موجودی ${def.nameFa}`} value={`${fa(r.stock)} ${def.unitFa}`} />
-            <LightBullet emoji="🏷️" label={`قیمت هر ${def.unitFa}`} value={`${fa(def.market)} سکه`} />
+            <LightBullet emoji="🏷️" label={`قیمت هر ${def.unitFa}`} value={`${fa(def.market)}$`} />
           </LightCard>
 
           <div className="mt-4">
@@ -169,13 +169,13 @@ export function ExportDetailPage({ resourceKey }: { resourceKey: string }) {
           <LightCard className="mt-4 text-[11px] leading-7 text-[#374151]">
             <div className="mb-1 text-[10px] font-extrabold text-[#16a34a]">مثال معامله</div>
             <div>مقدار: {fa(amount || 1_000)} {def.unitFa}</div>
-            <div>مبلغ دریافتی: {fa(Math.floor((amount || 1_000) * def.market))} سکه</div>
+            <div>مبلغ دریافتی: {fa(Math.floor((amount || 1_000) * def.market))}$</div>
             {partner ? <div className="mt-1 border-t border-black/5 pt-1">خریدار: {partnerByKey(partner)?.flag} {partnerByKey(partner)?.nameFa}</div> : null}
           </LightCard>
 
           <div className="mt-3">
             <LightGreenButton loading={busy} disabled={amount <= 0 || !partner} onClick={() => void confirm()}>
-              ✅ تأیید صادرات {amount > 0 ? `— ${fa(total)} سکه` : ''}
+              ✅ تأیید صادرات {amount > 0 ? `— ${fa(total)}$` : ''}
             </LightGreenButton>
           </div>
           <div className="mt-2">
@@ -219,7 +219,7 @@ export function ImportDetailPage({ resourceKey }: { resourceKey: string }) {
     setBusy(true);
     try {
       const out = await api.post<{ total: number }>('/player/trade/import', { resourceKey: def.key, quantity: amount, partnerKey: partner });
-      toast(`✅ خرید ${def.nameFa} تأیید شد — ${fa(out.total)} سکه پرداخت شد.`, 'ok');
+      toast(`✅ خرید ${def.nameFa} تأیید شد — ${fa(out.total)}$ پرداخت شد.`, 'ok');
       navigate('/app/economy/foreign-trade');
     } catch (err) {
       toast((err as ApiError).message ?? 'خطا در خرید', 'err');
@@ -236,9 +236,9 @@ export function ImportDetailPage({ resourceKey }: { resourceKey: string }) {
         <>
           <LightCard>
             <LightBullet emoji="📦" label={`موجودی فعلی ${def.nameFa}`} value={`${fa(r?.stock ?? 0)} ${def.unitFa}`} />
-            <LightBullet emoji="🏷️" label={`قیمت هر ${def.unitFa}`} value={`${fa(def.market)} سکه`} />
-            <LightBullet emoji="🚚" label="هزینه حمل" value={`${fa(IMPORT_SHIPPING_FEE)} سکه`} />
-            <LightBullet emoji="🏦" label="موجودی خزانه" value={`${fa(treasury)} سکه`} />
+            <LightBullet emoji="🏷️" label={`قیمت هر ${def.unitFa}`} value={`${fa(def.market)}$`} />
+            <LightBullet emoji="🚚" label="هزینه حمل" value={`${fa(IMPORT_SHIPPING_FEE)}$`} />
+            <LightBullet emoji="🏦" label="موجودی خزانه" value={`${fa(treasury)}$`} />
           </LightCard>
 
           <div className="mt-4">
@@ -274,15 +274,15 @@ export function ImportDetailPage({ resourceKey }: { resourceKey: string }) {
           <LightCard className="mt-4 text-[12px] leading-8 text-[#374151]">
             <div className="mb-1 text-[10px] font-extrabold text-[#16a34a]">مثال معامله</div>
             <div>مقدار خرید: {fa(amount || 5_000)} {def.unitFa}</div>
-            <div>قیمت خرید: {fa(Math.floor((amount || 5_000) * def.market))} سکه</div>
-            <div>هزینه حمل: {fa(IMPORT_SHIPPING_FEE)} سکه</div>
-            <div className="font-extrabold text-[#111827]">مبلغ نهایی: {fa(Math.floor((amount || 5_000) * def.market) + IMPORT_SHIPPING_FEE)} سکه</div>
+            <div>قیمت خرید: {fa(Math.floor((amount || 5_000) * def.market))}$</div>
+            <div>هزینه حمل: {fa(IMPORT_SHIPPING_FEE)}$</div>
+            <div className="font-extrabold text-[#111827]">مبلغ نهایی: {fa(Math.floor((amount || 5_000) * def.market) + IMPORT_SHIPPING_FEE)}$</div>
             {selectedPartner ? <div className="mt-1 border-t border-black/5 pt-1 text-[11px]">فروشنده: {selectedPartner.flag} {selectedPartner.nameFa}</div> : null}
           </LightCard>
 
           <div className="mt-3">
             <LightGreenButton loading={busy} disabled={amount <= 0 || !partner || treasury < total} onClick={() => void confirm()}>
-              ✅ تأیید خرید {def.nameFa} {amount > 0 ? `— ${fa(total)} سکه` : ''}
+              ✅ تأیید خرید {def.nameFa} {amount > 0 ? `— ${fa(total)}$` : ''}
             </LightGreenButton>
           </div>
           {amount > 0 && treasury < total ? <p className="mt-2 text-center text-[11px] font-bold text-red-500">موجودی خزانه برای این خرید کافی نیست.</p> : null}
@@ -310,7 +310,7 @@ export function TradeHistoryList() {
             <span className="block font-extrabold text-[#111827]">{row.kindLabelFa} {row.partnerFlag} {row.partnerLabelFa}</span>
             <span className="block tabular-nums text-[#6b7280]">{fa(row.quantity)} واحد · {row.createdAt.slice(0, 10)}</span>
           </span>
-          <b className="shrink-0 tabular-nums text-[#111827]">{fa(row.total)} سکه</b>
+          <b className="shrink-0 tabular-nums text-[#111827]">{fa(row.total)}$</b>
         </div>
       ))}
     </div>
