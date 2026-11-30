@@ -69,6 +69,10 @@ authRoutes.get('/me', async (c) => {
   const nationId = user.activeNationId;
   const nationRow = nationId ? await db.first<NationRow>(sql`SELECT * FROM nations WHERE id = ${nationId}`) : null;
   const view = nationRow ? await buildNationView(db, nationRow, settings) : null;
+  const needsNationReset = await db
+    .first<{ needs_nation_reset: number }>(sql`SELECT needs_nation_reset FROM users WHERE id = ${user.userId}`)
+    .then((r) => Number(r?.needs_nation_reset ?? 0) === 1)
+    .catch(() => false);
   return c.json({
     userId: user.userId,
     telegramId: user.telegramId,
@@ -80,6 +84,7 @@ authRoutes.get('/me', async (c) => {
     activeNationId: user.activeNationId,
     isAdmin: user.role === 'admin' || user.role === 'super_admin',
     isPrimaryAdmin: user.isPrimaryAdmin,
+    needsNationReset,
     features: settings.features,
     branding: { gameName: settings.branding.gameName, welcomeTitle: settings.branding.welcomeTitle },
     view,

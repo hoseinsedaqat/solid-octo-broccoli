@@ -161,11 +161,37 @@ export async function ensureNationExt(db: Db, nationId: number) {
     stability: number;
     last_disaster_at: number | null;
     last_disaster_type: string | null;
+    population_lost_total: number;
   }>(
     sql`SELECT nation_id, police, border_level, infra_level, education_level, housing_level, hospital_level,
-               fuel_level, ammo_level, equipment_health, satisfaction, stability, last_disaster_at, last_disaster_type
+               fuel_level, ammo_level, equipment_health, satisfaction, stability, last_disaster_at, last_disaster_type,
+               population_lost_total
           FROM nation_state_ext WHERE nation_id = ${nationId}`,
-  );
+  ).catch(async () => {
+    // ستون population_lost_total فقط بعد از مایگریشن 0016 وجود دارد — پیش از اعمال آن، رفتار قدیمی حفظ شود
+    return db.first<{
+      nation_id: number;
+      police: number;
+      border_level: number;
+      infra_level: number;
+      education_level: number;
+      housing_level: number;
+      hospital_level: number;
+      fuel_level: number;
+      ammo_level: number;
+      equipment_health: number;
+      satisfaction: number;
+      stability: number;
+      last_disaster_at: number | null;
+      last_disaster_type: string | null;
+      population_lost_total: number;
+    }>(
+      sql`SELECT nation_id, police, border_level, infra_level, education_level, housing_level, hospital_level,
+                 fuel_level, ammo_level, equipment_health, satisfaction, stability, last_disaster_at, last_disaster_type,
+                 0 AS population_lost_total
+            FROM nation_state_ext WHERE nation_id = ${nationId}`,
+    );
+  });
 }
 
 /** per-template incomes (factories honor nation_factory_levels) + null-income counts for the flat starter rate */

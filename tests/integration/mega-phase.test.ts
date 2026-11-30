@@ -206,7 +206,7 @@ describe('🌪️ پنل مدیریت (بلایای ادمین، دو مرحله
     expect(sentTexts().some((t) => t.includes('شدت خسارت'))).toBe(true);
 
     world.sent.length = 0;
-    await botText(world, TID_ADMIN, '60');
+    await botText(world, TID_ADMIN, '5');
     expect(sentTexts().some((t) => t.includes('تأیید عملیات'))).toBe(true);
 
     world.sent.length = 0;
@@ -219,7 +219,7 @@ describe('🌪️ پنل مدیریت (بلایای ادمین، دو مرحله
     );
     expect(disaster).toBeTruthy();
     expect(String(disaster!.type)).toBe('earthquake');
-    expect(Number(disaster!.severity_percent)).toBe(60);
+    expect(Number(disaster!.severity_percent)).toBe(5);
     expect(Number(disaster!.nation_id)).toBe(nationB);
 
     const after = await first<{ treasury: number }>(world.db, `SELECT treasury FROM nations WHERE id = ?`, nationB);

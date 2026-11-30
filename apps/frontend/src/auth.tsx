@@ -15,6 +15,8 @@ export interface SessionMe {
   activeNationId: number | null;
   features: Record<string, boolean>;
   branding: { gameName: string; welcomeTitle: string };
+  /** مدیرِ قبلیِ کشورِ حذف‌شده — تا انتخاب کشور/گروهک جدید، بازی برای او قفل است */
+  needsNationReset?: boolean;
   view: any;
 }
 

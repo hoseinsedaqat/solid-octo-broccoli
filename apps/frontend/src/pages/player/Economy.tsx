@@ -5,6 +5,7 @@ import { useRouter } from '../../router';
 import { Badge, Btn, Card, Empty, ErrorBox, Grid, Loading, Stat, Tabs, fa, faDateTime, faDuration, faMoney } from '../../ui';
 import { api } from '../../api';
 import { ECONOMY_NOTE, NAV_TITLES, TX_TONES } from './meta';
+import { TRANSACTION_TYPE_LABELS_FA } from '@ww/shared';
 
 export function EconomyPage() {
   const [tab, setTab] = useState<'chart' | 'ledger'>('chart');
@@ -81,7 +82,7 @@ export function EconomyPage() {
             <div className="space-y-4">
               <TreasuryChart history={eco.data.history} />
               <div className="grid gap-2 sm:grid-cols-2">
-                <Stat label="بیشترین خزانه" value={faMoney(Math.max(...eco.data.history.map((h) => Number(h.treasury))))} tone="ok" />
+                <Stat label="بیشترین خزانه" value={faMoney(Math.max(...eco.data.history.map((h) => Number(h.treasury) || 0)))} tone="ok" />
                 <Stat label="کمترین خزانه" value={faMoney(Math.min(...eco.data.history.map((h) => Number(h.treasury))))} tone="warn" />
               </div>
               <PowerChart history={eco.data.history} />
@@ -98,7 +99,9 @@ export function EconomyPage() {
 }
 
 export function TreasuryChart({ history }: { history: { day: string; treasury: number }[] }) {
-  const data = history.map((h) => ({ label: String(h.day).slice(5), treasury: Number(h.treasury) }));
+  const data = history
+    .map((h) => ({ label: String(h.day).slice(5), treasury: Number(h.treasury) }))
+    .filter((h) => Number.isFinite(h.treasury));
   return (
     <div dir="ltr" className="h-48 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -125,7 +128,9 @@ export function TreasuryChart({ history }: { history: { day: string; treasury: n
 }
 
 function PowerChart({ history }: { history: { day: string; power?: number; income?: number; equipment?: number }[] }) {
-  const data = history.map((h) => ({ label: String(h.day).slice(5), power: Number(h.power ?? 0), income: Number(h.income ?? 0) }));
+  const data = history
+    .map((h) => ({ label: String(h.day).slice(5), power: Number(h.power ?? 0), income: Number(h.income ?? 0) }))
+    .filter((h) => Number.isFinite(h.power) && Number.isFinite(h.income));
   return (
     <div dir="ltr" className="h-40 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -164,7 +169,7 @@ export function Ledger({ pageSize = 20 }: { pageSize?: number }) {
           { k: 'revenue', t: 'درآمد' },
           { k: 'purchase', t: 'خرید' },
           { k: 'war_indemnity', t: 'غرامت جنگ' },
-          { k: 'war_loss', t: 'زیان جنگ' },
+          { k: 'battle_loss_compensation', t: 'جبران خسارت' },
           { k: 'tax', t: 'مالیات' },
           { k: 'admin_credit', t: 'اعتبار مدیر' },
           { k: 'admin_debit', t: 'کسر مدیر' },
@@ -190,7 +195,7 @@ export function Ledger({ pageSize = 20 }: { pageSize?: number }) {
           <div key={t.id} className="rounded-xl border border-white/10 bg-white/5 p-2">
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 text-[11px] text-slate-300">
-                <Badge tone={TX_TONES[t.type] ?? 'neutral'}>{t.typeLabelFa}</Badge>
+                <Badge tone={TX_TONES[t.type] ?? 'neutral'}>{TRANSACTION_TYPE_LABELS_FA[t.type as keyof typeof TRANSACTION_TYPE_LABELS_FA] ?? t.type}</Badge>
                 <span className="truncate">{t.reason ?? ''}</span>
               </span>
               <span className={`text-sm font-bold ${t.amount >= 0 ? 'text-ok' : 'text-danger'}`}>

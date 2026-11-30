@@ -25,6 +25,7 @@ import { listRankings } from '../services/newsService';
 import { configureTelegramApiBase, TelegramApi, escapeHtml, coins, type TgCallbackQuery, type TgMessage, type TgUpdate, type InlineKeyboardButton, type KeyboardRow } from './telegram';
 import { backButton, CATEGORY_BACK_TEXT, CATEGORY_TO_KEY, CATEGORY_KEYPAD, CATEGORY_ENTRY_TEXT, formatNumber, formatNumber as fmt, mainMenu, moreMenu, pager as pagerRows, percent, REPLY_MENU, REPLY_TO_LABEL, statLine, yesNoRows } from './ui';
 import { sendTierPicker, sendTierList, sendPickInfo, sendVipPurchase, claimAndReply } from './catalog';
+import { NEEDS_NATION_RESET_TEXT, needsNationReset, clearNeedsNationReset, clearNeedsNationResetIfOwnsNation } from '../services/nationResetService';
 import { sendManageMenu, sendAssetsCardFor, renderManageSection } from './manage';
 import { sendCurrencyHome, sendCurrencyRates, sendCurrencyPick, sendCurrencyPageFor, fxConfirmRows, fxPerform } from './fx';
 import { sendAttackIntro, sendDiplomacyMenuFor, sendReligionMenu, sendGovernmentMenu, setReligion, setGovernment, applyReligion, applyGovernment, sendPeaceList, doPeace, sendDeclareTargets, pendingStrikesCard } from './warOps';
@@ -101,6 +102,14 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
   if (await botMaintenanceEnabled(ctx.db) && !isAdmin(identity.role)) {
     await ctx.tg.sendMessage(message.chat.id, '🔴 ربات موقتاً غیرفعال است! مدیریت بازی در حال انجام تغییرات و به‌روزرسانی است. ⏳ لطفاً بعداً دوباره تلاش کنید.');
     return { handled: 'maintenance_blocked' };
+  }
+  if (!isAdmin(identity.role) && await needsNationReset(ctx.db, identity.userId)) {
+    if (await clearNeedsNationResetIfOwnsNation(ctx.db, identity.userId)) {
+      // پرچم کهنه بود (کشور دوباره انتخاب شده) → مسیر عادی باز است
+    } else {
+      await ctx.tg.sendMessage(message.chat.id, NEEDS_NATION_RESET_TEXT, { inline: [[{ text: '🏳️ انتخاب کشور / گروهک', callback_data: 'new' }]] });
+      return { handled: 'needs_nation_reset' };
+    }
   }
   const flow = await ctx.db.first<{ state: string; data: string | null }>(
     sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${identity.userId} AND (expires_at IS NULL OR expires_at > ${nowSeconds()})`,
@@ -263,7 +272,7 @@ const ADMIN_STEP_PROMPTS: Record<string, string> = {
   factory_qty: '🏭 تعداد واحد اضافه‌شده را وارد کنید:',
   mine_qty: '⛏️ تعداد واحد اضافه‌شده را وارد کنید:',
   disaster_nation: '🆔 شناسهٔ کشور هدف را ارسال کنید:',
-  disaster_severity: '⚠️ شدت خسارت را بین ۱ تا ۱۰۰ وارد کنید:',
+  disaster_severity: '⚠️ شدت خسارت را بین ۴ تا ۷ وارد کنید:',
   reward_nation: '🎁 <b>ارسال جایزه</b>\n\n🆔 شناسهٔ کشور موردنظر را ارسال کنید:',
   reward_amount: '🎁 مبلغ جایزه را به$ وارد کنید:',
   rename_nation: '✏️ <b>تغییر نام کشور</b>\n\n🆔 شناسهٔ کشور موردنظر را ارسال کنید:',
@@ -354,7 +363,7 @@ async function handleWDeclFlowMessage(
   await ctx.tg.sendMessage(
     chatId,
     [
-      '⚔️ <b>پیش‌نمایش اعلام جنگ</b>',
+      '⚔️ <b>پیش‌نمایش اعلام جنگ (گام ۳/۳ — تأیید نهایی)</b>',
       '',
       `${nation.flag} ${escapeHtml(nation.name)} به ${target?.flag ?? ''} <b>${escapeHtml(target?.name ?? '?')}</b>`,
       '',
@@ -424,6 +433,15 @@ async function handleCommand(ctx: BotCtx, message: TgMessage, updateId: number):
   if (await botMaintenanceEnabled(ctx.db) && !isAdmin(identity.role)) {
     await ctx.tg.sendMessage(message.chat.id, '🔴 ربات موقتاً غیرفعال است! مدیریت بازی در حال انجام تغییرات و به‌روزرسانی است. ⏳ لطفاً بعداً دوباره تلاش کنید.');
     return { handled: 'maintenance_blocked' };
+  }
+
+  if (!isAdmin(identity.role) && await needsNationReset(ctx.db, identity.userId)) {
+    if (await clearNeedsNationResetIfOwnsNation(ctx.db, identity.userId)) {
+      // پرچم کهنه بود (کشور دوباره انتخاب شده) → مسیر عادی باز است
+    } else if (!['/start', '/menu', '/id', '/myid', '/help'].includes(cmd)) {
+      await ctx.tg.sendMessage(message.chat.id, NEEDS_NATION_RESET_TEXT, { inline: [[{ text: '🏳️ انتخاب کشور / گروهک', callback_data: 'new' }]] });
+      return { handled: 'needs_nation_reset' };
+    }
   }
 
   const nations = await ctx.db.all<{ id: number }>(sql`SELECT id FROM nations WHERE owner_user_id = ${identity.userId} AND status <> 'dissolved'`);
@@ -614,6 +632,19 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
 
   const [head, ...rest] = data.split(':');
 
+  // «حذف کامل کشور» → مدیر قبلی تا انتخاب کشور/گروهک جدید به بازی دسترسی ندارد (فقط همین بازیکن)
+  if (!isAdmin(identity.role) && await needsNationReset(ctx.db, identity.userId)) {
+    if (await clearNeedsNationResetIfOwnsNation(ctx.db, identity.userId)) {
+      // پرچم کهنه بود (کشور دوباره انتخاب شده) → مسیر عادی باز است
+    } else {
+      const allowedHeads = new Set(['new', 'tier', 'pick', 'vipbuy', 'claim', 'noop']);
+      if (!allowedHeads.has(head ?? '')) {
+        await answer(NEEDS_NATION_RESET_TEXT, true);
+        return { handled: 'needs_nation_reset' };
+      }
+    }
+  }
+
   try {
     switch (head) {
       case 'noop':
@@ -667,6 +698,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
       case 'claim': {
         const existing = await currentNation(ctx, identity.userId);
         if (existing) {
+          await clearNeedsNationReset(ctx.db, identity.userId);
           await answer('شما قبلاً کشور/گروهک دارید.', true);
           return { handled: 'claim:already_owned' };
         }
@@ -1529,7 +1561,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           await ctx.tg.editMessageText(
             chatId,
             messageId,
-            '⚔️ کشور هدف انتخاب شد!\n\n📝 لطفاً شرح اعلام جنگ خود را بنویسید:',
+            '⚔️ <b>مراحل اعلام جنگ (۲/۳ — انتخاب هدف انجام شد)</b>\n\n📝 شرح اعلام جنگ خود را بنویسید:',
             [[{ text: '❌ انصراف', callback_data: 'flow:cancel' }]],
           );
           await answer();
@@ -1809,7 +1841,7 @@ async function renderFor(ctx: BotCtx, nation: NationRow, page: PlayerPage): Prom
           '🧾 آخرین تراکنش‌ها:',
           ...tx.rows.map((t) => `• ${txLabel(t.type)} — ${t.amount > 0 ? '+' : ''}${formatNumber(t.amount)}$`),
         ].join('\n'),
-        inline: [[{ text: '🖥️ نمودارها (Mini App)', url: ctx.webAppUrl + '#/economy' }], ...backButton()],
+        inline: [[{ text: '🖥️ نمودارها (Mini App)', url: ctx.webAppUrl + '#/app/player/economy' }], ...backButton()],
       };
     }
     case 'military': {
@@ -1833,7 +1865,7 @@ async function renderFor(ctx: BotCtx, nation: NationRow, page: PlayerPage): Prom
       const buttons = cats.map((c) => ({ text: `${c.emoji} ${c.shopLabelFa}`, callback_data: `cat:${c.key}:0` }));
       const rows: KeyboardRow<InlineKeyboardButton>[] = [];
       for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
-      rows.push([{ text: '🖥️ فروشگاه کامل', url: ctx.webAppUrl + '#/marketplace' }]);
+      rows.push([{ text: '🖥️ فروشگاه کامل', url: ctx.webAppUrl + '#/app/shop' }]);
       rows.push([{ text: '⬅️ بازگشت به منوی اصلی', callback_data: 'm' }]);
       return {
         text: [
@@ -1861,7 +1893,7 @@ async function renderFor(ctx: BotCtx, nation: NationRow, page: PlayerPage): Prom
           '',
           statLine('محدودیت تغییر نام', view.history.cooldowns.renameSecondsLeft ? `${Math.ceil(view.history.cooldowns.renameSecondsLeft / 3600)} ساعت` : 'آزاد'),
         ].join('\n'),
-        inline: [[{ text: '✏️ تغییر مشخصات در Mini App', url: ctx.webAppUrl + '#/country' }], ...backButton()],
+        inline: [[{ text: '✏️ تغییر مشخصات در Mini App', url: ctx.webAppUrl + '#/app/player/nation' }], ...backButton()],
       };
     }
     case 'defense':
@@ -1892,7 +1924,7 @@ async function renderFor(ctx: BotCtx, nation: NationRow, page: PlayerPage): Prom
         ].join('\n'),
         inline: [
           [{ text: '📥 درخواست‌ها', callback_data: 'd:in' }, { text: '🤝 روابط', callback_data: 'd:rel' }],
-          [{ text: '🖥️ پنل دیپلماسی', url: ctx.webAppUrl + '#/diplomacy' }],
+          [{ text: '🖥️ پنل دیپلماسی', url: ctx.webAppUrl + '#/app/friends' }],
           ...backButton(),
         ],
       };

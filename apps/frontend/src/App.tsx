@@ -5,6 +5,7 @@ import { tg } from './telegram';
 import { RouterProvider, useRouter } from './router';
 import { Loading, ToastProvider } from './ui';
 import { Shell } from './components/Shell';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Login } from './pages/Login';
 
 /**
@@ -169,9 +170,11 @@ export default function App() {
       <AuthProvider>
         <RouterProvider>
           <Shell>
-            <Suspense fallback={<Loading />}>
-              <Routes />
-            </Suspense>
+            <ErrorBoundary>
+              <Suspense fallback={<Loading />}>
+                <Routes />
+              </Suspense>
+            </ErrorBoundary>
           </Shell>
         </RouterProvider>
       </AuthProvider>
