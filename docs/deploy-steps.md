@@ -99,7 +99,7 @@ npx wrangler deploy --config apps/worker/wrangler.jsonc
 
 ```bash
 npx wrangler d1 migrations apply DB --remote --config apps/worker/wrangler.jsonc
-#   ✅ 0001_init.sql … 0017_reconstruction.sql
+#   ✅ 0001_init.sql … 0018_economy_rebalance.sql
 #   ⚠️ اگر قبلاً deploy داشتید، مایگریشن‌های زیر با همین دستور روی ریموت اعمال می‌شوند — بدون آن‌ها ربات و مینی‌اپ خطا می‌دهند:
 #      0011 (دین/حکومت، رضایت/ثبات، بازار ارز، missile_strikes، disasters، war_declarations)
 #      0013 (missile_strikes + wars.attack_type + تحریم/امداد/تجارت)
@@ -107,6 +107,7 @@ npx wrangler d1 migrations apply DB --remote --config apps/worker/wrangler.jsonc
 #      0015 (بازسازی transactions: nation_id → ON DELETE CASCADE + حذف تریگر append-only — لازم برای حذف کامل کشور)
 #      0016 (بلایای ۴–۷٪: population_lost_total + منابع کامل/تجهیزات تخریب‌شده در disasters)
 #      0017 (بازسازی کشور: nation_damage_sites (خسارت ساختاری واقعی از جنگ/فاجعه) + nation_repair_projects)
+#      0018 (تعادل جدید اقتصاد: قیمت‌گذاری دوبارهٔ همهٔ تجهیزات + درآمد پایه بر اساس نوع کشور + درآمد کارخانه/معدن)
 
 npx wrangler d1 execute DB --remote --file=apps/worker/seeds/seed.sql --config apps/worker/wrangler.jsonc
 #   🚣 بذر پایه (۴۰ آیتم، ۱۸ دسته، بسته اولیه)

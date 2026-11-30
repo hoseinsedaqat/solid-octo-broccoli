@@ -41,7 +41,7 @@ const revenueRows = async (nationId: number) =>
   );
 
 describe('claim-based income via «دریافت درآمد» (atomic + idempotent)', () => {
-  it('pays exactly the documented 80 000 per 24h cycle, and only for completed cycles', async () => {
+  it('pays exactly the base daily income (250 000 for regular) per 24h cycle, and only for completed cycles', async () => {
     const before = await treasury(nationA);
     // less than one cycle elapsed => nothing is due
     const early = await claim(tokenA);
@@ -56,8 +56,8 @@ describe('claim-based income via «دریافت درآمد» (atomic + idempoten
 
     const rows = await revenueRows(nationA);
     expect(rows).toHaveLength(1);
-    expect(Number(rows[0]!.amount)).toBe(STARTER_ECONOMY.factoryIncome + STARTER_ECONOMY.mineIncome);
-    expect(await treasury(nationA)).toBe(before + 80_000);
+    expect(Number(rows[0]!.amount)).toBe(250_000); // درآمد پایه کشور معمولی (تعادل جدید)
+    expect(await treasury(nationA)).toBe(before + 250_000);
     expect(Number(rows[0]!.balance_after)).toBe(await treasury(nationA));
     expect(rows[0]!.idempotency_key).toBe(`rev:${nationA}:0`);
   });
@@ -68,7 +68,7 @@ describe('claim-based income via «دریافت درآمد» (atomic + idempoten
       expect(res.json.cycles).toBe(0);
     }
     expect(await revenueRows(nationA)).toHaveLength(1);
-    expect(await treasury(nationA)).toBe(STARTER_ECONOMY.treasury + 80_000);
+    expect(await treasury(nationA)).toBe(STARTER_ECONOMY.treasury + 250_000);
   });
 
   it('a single claim collects every completed cycle (oldest first)', async () => {
@@ -76,12 +76,12 @@ describe('claim-based income via «دریافت درآمد» (atomic + idempoten
     const res = await claim(tokenB);
     expect(res.status).toBe(200);
     expect(res.json.cycles).toBe(3);
-    expect(res.json.total).toBe(240_000);
+    expect(res.json.total).toBe(750_000);
     const rows = await revenueRows(nationB);
     expect(rows.map((r) => r.idempotency_key)).toEqual([`rev:${nationB}:0`, `rev:${nationB}:1`, `rev:${nationB}:2`]);
     const cycles = await all<{ cycle_index: number }>(world.db, `SELECT cycle_index FROM revenue_cycles WHERE nation_id = ? ORDER BY cycle_index`, nationB);
     expect(cycles.map((c) => Number(c.cycle_index))).toEqual([0, 1, 2]);
-    expect(await treasury(nationB)).toBe(STARTER_ECONOMY.treasury + 240_000);
+    expect(await treasury(nationB)).toBe(STARTER_ECONOMY.treasury + 750_000);
   });
 
   it('keeps the ledger consistent: balance_after of every row matches the running total', async () => {
@@ -122,12 +122,12 @@ describe('economy rules & charts', () => {
     // restore the documented defaults BEFORE asserting, so a failure cannot leak settings into other tests
     const restore = await world.api('POST', '/api/admin/settings', { token: adminToken, body: { economy_rules: { taxRate: 0, maintenanceRate: 0 } } });
     expect(restore.status).toBe(200);
-    // gross 80 000 - 10% tax - 5% maintenance = 68 000
-    expect(Number(row.amount)).toBe(68_000);
+    // gross 250 000 - 10% tax - 5% maintenance = 212 500
+    expect(Number(row.amount)).toBe(212_500);
 
     await advanceTime(world.db, nationC, CYCLE + 60);
     await claim(tokenC);
-    expect(Number((await revenueRows(nationC)).at(-1)!.amount)).toBe(80_000);
+    expect(Number((await revenueRows(nationC)).at(-1)!.amount)).toBe(250_000);
   });
 
   it('exposes the series and the transaction list the dashboard charts need', async () => {

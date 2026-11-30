@@ -82,6 +82,7 @@ export async function determineCountry(
       { userId: user.id, telegramId: Number(user.telegram_user_id) },
       { name: countryName, leaderName, flag },
       settings,
+      { catalogKey: reservedKey },
     );
     nationId = result.nationId;
     if (reservedKey) {

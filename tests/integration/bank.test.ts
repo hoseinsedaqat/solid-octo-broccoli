@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { STARTER_ECONOMY } from '@ww/shared';
+import { STARTER_ECONOMY, TIER_BASE_DAILY_INCOME } from '@ww/shared';
 import { advanceTime, botCallback, botText, createWorld, first, onboardViaBot, type World } from '../helpers/harness';
 
 /** 🏦 بانک مرکزی — موجودی، درآمد «دریافت‌آمدنی» و وام بانکی (e2e از ربات و API) */
@@ -52,7 +52,7 @@ describe('بانک مرکزی — API', () => {
     await advanceTime(world.db, nation, CYCLE + 30);
     const res = await world.api('GET', '/api/player/bank', { token });
     expect(res.json.pendingIncome.cycles).toBe(1);
-    expect(res.json.pendingIncome.amount).toBe(STARTER_ECONOMY.factoryIncome + STARTER_ECONOMY.mineIncome);
+    expect(res.json.pendingIncome.amount).toBe(TIER_BASE_DAILY_INCOME.regular); // تعادل جدید: کشور معمولی ۲۵۰k/روز
   });
 
   it('grants the 10,000 loan, credits the treasury and records the ledger row', async () => {
@@ -144,7 +144,7 @@ describe('بانک مرکزی — ربات', () => {
     // one cycle has accrued since the «income accrued» API test — read the truth from the API, don't hardcode it
     const state = await world.api('GET', '/api/player/bank', { token });
     const pending = Number(state.json.pendingIncome.amount);
-    expect(pending).toBe(STARTER_ECONOMY.factoryIncome + STARTER_ECONOMY.mineIncome);
+    expect(pending).toBe(TIER_BASE_DAILY_INCOME.regular); // تعادل جدید: کشور معمولی ۲۵۰k/روز
 
     world.sent.length = 0;
     await botCallback(world, 880_001, 'bank:income');
