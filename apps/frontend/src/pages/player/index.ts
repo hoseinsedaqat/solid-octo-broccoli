@@ -7,6 +7,7 @@ export { RankingPage, FriendsPage, StatementsPage } from './Social';
 export { BankPage } from './Bank';
 export { FxPage } from './Fx';
 export { BuildingsPage } from './Buildings';
+export { RebuildPage } from './Rebuild';
 export { IndustriesPage } from './Industries';
 export { ArsenalPage } from './Arsenal';
 export { ArmyPage } from './Army';

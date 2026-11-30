@@ -27,6 +27,7 @@ import { backButton, CATEGORY_BACK_TEXT, CATEGORY_TO_KEY, CATEGORY_KEYPAD, CATEG
 import { sendTierPicker, sendTierList, sendPickInfo, sendVipPurchase, claimAndReply } from './catalog';
 import { NEEDS_NATION_RESET_TEXT, needsNationReset, clearNeedsNationReset, clearNeedsNationResetIfOwnsNation } from '../services/nationResetService';
 import { sendManageMenu, sendAssetsCardFor, renderManageSection } from './manage';
+import { sendReconstructionHome, sendReconstructionAsk, executeReconstructionGo } from './rebuild';
 import { sendCurrencyHome, sendCurrencyRates, sendCurrencyPick, sendCurrencyPageFor, fxConfirmRows, fxPerform } from './fx';
 import { sendAttackIntro, sendDiplomacyMenuFor, sendReligionMenu, sendGovernmentMenu, setReligion, setGovernment, applyReligion, applyGovernment, sendPeaceList, doPeace, sendDeclareTargets, pendingStrikesCard } from './warOps';
 import { sendAttackTypeMenu, sendAttackTargetGrid, sendAttackTargetConfirm, sendAttackDescription } from './attackTypes';
@@ -1068,6 +1069,31 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         await answer('دستور ناشناخته', true);
         return { handled: 'build:unknown' };
       }
+      case 'rcb': {
+        const nation = await currentNation(ctx, identity.userId);
+        if (!nation) {
+          await answer('ابتدا کشور بسازید.', true);
+          return { handled: 'rcb:no_nation' };
+        }
+        const sub = rest[0];
+        if (sub === 'home') {
+          await sendReconstructionHome(ctx, chatId, nation, { editMessageId: messageId });
+          await answer();
+          return { handled: 'rcb:home' };
+        }
+        if (sub === 'ask') {
+          await sendReconstructionAsk(ctx, chatId, messageId, nation, String(rest[1] ?? ''));
+          await answer();
+          return { handled: 'rcb:ask' };
+        }
+        if (sub === 'go') {
+          await executeReconstructionGo(ctx, chatId, messageId, identity.userId, String(rest[1] ?? ''));
+          await answer('انجام شد');
+          return { handled: 'rcb:go' };
+        }
+        await answer('دستور ناشناخته', true);
+        return { handled: 'rcb:unknown' };
+      }
       case 'rank': {
         const metric = (['military', 'economic', 'global', 'development'].includes(String(rest[1] ?? '')) ? String(rest[1]) : 'global') as 'military' | 'economic' | 'global' | 'development';
         if (rest[0] === 'tab') {
@@ -1413,6 +1439,12 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           if (nation) await sendBuildingsHome(ctx, chatId, nation);
           await answer();
           return { handled: 'mgr:build' };
+        }
+        if (sub === 'rebuild') {
+          const nation = await currentNation(ctx, identity.userId);
+          if (nation) await sendReconstructionHome(ctx, chatId, nation, { editMessageId: messageId });
+          await answer();
+          return { handled: 'mgr:rebuild' };
         }
         const key = ({ economy: 'economy', resources: 'resources', industries: 'industries', army: 'army', arsenal: 'arsenal', population: 'population', security: 'security', social: 'social', history: 'history' } as Record<string, string>)[sub];
         if (key) {

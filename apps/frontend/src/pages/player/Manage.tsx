@@ -3,7 +3,7 @@ import { LightBackButton, LightShell, LightTile } from '../../components/Light';
 
 /**
  * «🏛️ مدیریت کشور» — the country-management hub from the reference screenshots.
- * Eight tiles, each leading to a real screen (or an honest «به‌زودی» placeholder).
+ * Nine tiles, each leading to a real screen (or an honest «به‌زودی» placeholder).
  */
 export function ManagePage() {
   const { navigate } = useRouter();
@@ -12,6 +12,7 @@ export function ManagePage() {
     { emoji: '🛢️', label: 'منابع کشور', to: '/app/resources' },
     { emoji: '🏭', label: 'صنایع و تولید', to: '/app/industries' },
     { emoji: '🏗️', label: 'ساخت‌وساز', to: '/app/build' },
+    { emoji: '🏗️', label: 'بازسازی کشور', to: '/app/rebuild' },
     { emoji: '🪖', label: 'مدیریت ارتش', to: '/app/army' },
     { emoji: '📦', label: 'انبار تجهیزات', to: '/app/arsenal' },
     { emoji: '👥', label: 'مدیریت جمعیت', to: '/app/population' },

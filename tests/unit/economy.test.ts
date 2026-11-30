@@ -107,3 +107,30 @@ describe('income cycle math (cron idempotency foundation)', () => {
     expect(completedCycleIndex(anchor, 0, anchor + 1e9)).toBe(-1);
   });
 });
+
+describe('damage income factor (reconstruction)', () => {
+  it('returns 1 for healthy nations and ignores unknown categories', async () => {
+    const { incomeFactorFromDamage } = await import('../../apps/worker/src/game-engine/economy');
+    expect(incomeFactorFromDamage([])).toBe(1);
+    expect(incomeFactorFromDamage([{ category: 'unknown', damage_percent: 100 }])).toBe(1);
+  });
+
+  it('scales income down with structural damage but never below 50%', async () => {
+    const { incomeFactorFromDamage } = await import('../../apps/worker/src/game-engine/economy');
+    expect(incomeFactorFromDamage([{ category: 'factories', damage_percent: 100 }])).toBeCloseTo(1 - 0.14, 5);
+    expect(incomeFactorFromDamage([{ category: 'factories', damage_percent: 20 }])).toBeCloseTo(1 - 0.14 * 0.2, 5);
+    // مجموع وزن همهٔ دسته‌ها = ۰٫۵ → حداقل ضریب ۰٫۵
+    const full = ['cities', 'hospitals', 'factories', 'roads', 'power_plants', 'farmland', 'infrastructure'].map((category) => ({ category, damage_percent: 100 }));
+    expect(incomeFactorFromDamage(full)).toBeCloseTo(0.5, 5);
+    // درصدهای نامعتبر ایمن clamp می‌شوند
+    expect(incomeFactorFromDamage([{ category: 'factories', damage_percent: 999 }])).toBeCloseTo(1 - 0.14, 5);
+  });
+
+  it('computeCycleIncome applies the damage factor to both income streams', () => {
+    const healthy = computeCycleIncome(starterSnapshot(), rules);
+    const damaged = computeCycleIncome(starterSnapshot({ incomeFactor: 0.5 }), rules);
+    expect(damaged.factoryIncomeEffective).toBe(Math.round(healthy.factoryIncomeEffective * 0.5));
+    expect(damaged.mineIncomeEffective).toBe(Math.round(healthy.mineIncomeEffective * 0.5));
+    expect(damaged.grossIncome).toBe(damaged.factoryIncomeEffective + damaged.mineIncomeEffective);
+  });
+});

@@ -8,6 +8,7 @@ import { mulberry32 } from '../game-engine/battle';
 import { publishToChannel } from './channelService';
 import { populationState } from './populationService';
 import { audit } from './auditService';
+import { applyStructuralDamage } from './reconstructionService';
 import type { Env } from '../types';
 
 export interface DisasterTypeDef {
@@ -212,6 +213,22 @@ export async function applyDisaster(
          RETURNING id`,
   );
   const id = Number(row?.id ?? 0);
+
+  // خسارت ساختاری برای «بازسازی کشور» — همین خسارت واقعی است که بخش بازسازی را فعال می‌کند
+  const structural = [
+    { category: 'factories', percent: infrastructurePct * 3 },
+    { category: 'infrastructure', percent: infrastructurePct * 2.2 },
+    { category: 'roads', percent: infrastructurePct * 1.6 },
+    { category: 'power_plants', percent: infrastructurePct * 2 },
+    { category: 'hospitals', percent: infrastructurePct * 1.5 },
+    { category: 'cities', percent: infrastructurePct * 2 },
+    { category: 'farmland', percent: infrastructurePct * 1.5 },
+  ];
+  try {
+    await applyStructuralDamage(db, nation.id, structural, 'disaster', id > 0 ? String(id) : def.type, at);
+  } catch (err) {
+    console.error('[disaster] ثبت خسارت ساختاری (بازسازی کشور) ناموفق بود:', err instanceof Error ? err.message : err);
+  }
 
   await audit(db, {
     actor: opts.createdByUserId != null ? { userId: opts.createdByUserId, telegramId: 0 } : null,
