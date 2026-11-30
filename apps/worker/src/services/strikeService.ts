@@ -191,6 +191,11 @@ export async function reactToStrike(db: Db, env: Env, strikeId: number, ownerNat
   if (strike.defender_nation_id !== ownerNationId) throw ApiError.forbidden('فقط صاحب کشور هدف می‌تواند واکنش نشان دهد.');
   if (strike.status !== 'pending') throw ApiError.conflict('این حمله قبلاً محاسبه شده است.');
   if (!REACTION_LABEL[reaction]) throw ApiError.validation('واکنش نامعتبر است.');
+  if (nowSeconds() >= strike.reaction_deadline) {
+    // مهلت ۴۰ دقیقه‌ای به پایان رسیده — واکنش پذیرفته نمی‌شود؛ نتیجه بر اساس تجهیزات/پدافند موجود محاسبه می‌شود
+    const auto = await resolveStrike(db, env, strikeId);
+    return { ...auto, alreadyResolved: true as const, lateAutoResolved: true as const };
+  }
   return resolveStrike(db, env, strikeId, reaction);
 }
 

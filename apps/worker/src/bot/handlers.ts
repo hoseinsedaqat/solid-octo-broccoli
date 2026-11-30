@@ -1633,7 +1633,14 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           const strikeId = Number(rest[1]);
           const reaction = String(rest[2] ?? 'none');
           const result = await reactToStrike(ctx.db, ctx.env, strikeId, nation.id, reaction as never);
-          await answer(result.alreadyResolved ? 'این حمله قبلاً محاسبه شده است.' : 'واکنش شما ثبت شد؛ نتیجه در کانال منتشر شد ✅', true);
+          await answer(
+            ('lateAutoResolved' in result && result.lateAutoResolved)
+              ? 'مهلت ۴۰ دقیقه‌ای دفاع به پایان رسیده بود؛ نتیجه بر اساس تجهیزات و پدافند موجود خودکار محاسبه شد.'
+              : result.alreadyResolved
+                ? 'این حمله قبلاً محاسبه شده است.'
+                : 'واکنش شما ثبت شد؛ نتیجه در کانال منتشر شد ✅',
+            true,
+          );
           return { handled: 'strike:react' };
         }
         if (rest[0] === 'tick') {
