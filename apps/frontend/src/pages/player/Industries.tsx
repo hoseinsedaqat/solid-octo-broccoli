@@ -157,7 +157,7 @@ export function IndustriesPage() {
                         </div>
                         <div className="mt-0.5 text-[10px] text-[#6b7280]">
                           ×{fa(f.quantity)} عدد · سطح <b className="text-[#111827]">{fa(f.level)}</b> · درآمد روزانه{' '}
-                          <b className="tabular-nums text-[#16a34a]">{fa(f.incomePerDay)}</b> سکه
+                          <b className="tabular-nums text-[#16a34a]">{fa(f.incomePerDay)}</b>$
                         </div>
                       </div>
                       {f.atMaxLevel ? (
@@ -210,10 +210,10 @@ export function IndustriesPage() {
                   >
                     <span className="min-w-0">
                       <b className="block truncate text-[12px]">{t.nameFa}</b>
-                      <span className="text-[9px] text-[#6b7280]">قیمت فروش: {t.price === null ? '—' : `${fa(t.price)} سکه`}</span>
+                      <span className="text-[9px] text-[#6b7280]">قیمت فروش: {t.price === null ? '—' : `${fa(t.price)}$`}</span>
                     </span>
                     <span className="shrink-0 rounded-xl bg-[#111111] px-2.5 py-1.5 text-[10px] font-bold text-white tabular-nums">
-                      {fa(t.unitCost)} سکه / واحد
+                      {fa(t.unitCost)}$ / واحد
                     </span>
                   </button>
                 ))}
@@ -289,7 +289,7 @@ export function IndustriesPage() {
           <div className="space-y-3 text-[12px] text-[#374151]">
             <div className="flex items-center justify-between rounded-xl bg-black/5 px-3 py-2">
               <span>هزینهٔ هر واحد</span>
-              <b className="tabular-nums">{fa(selected.unitCost)} سکه</b>
+              <b className="tabular-nums">{fa(selected.unitCost)}$</b>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="shrink-0">تعداد</span>
@@ -297,7 +297,7 @@ export function IndustriesPage() {
             </div>
             <div className="flex items-center justify-between rounded-xl bg-black/5 px-3 py-2">
               <span>هزینهٔ کل</span>
-              <b className={`tabular-nums ${data && data.treasury < totalCost ? 'text-red-500' : ''}`}>{fa(totalCost)} سکه</b>
+              <b className={`tabular-nums ${data && data.treasury < totalCost ? 'text-red-500' : ''}`}>{fa(totalCost)}$</b>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-black/5 px-3 py-2">
               <span>زمان تولید</span>
@@ -305,7 +305,7 @@ export function IndustriesPage() {
             </div>
             <div className="flex items-center justify-between rounded-xl bg-black/5 px-3 py-2">
               <span>خزانهٔ شما پس از سفارش</span>
-              <b className="tabular-nums">{fa((data?.treasury ?? 0) - totalCost)} سکه</b>
+              <b className="tabular-nums">{fa((data?.treasury ?? 0) - totalCost)}$</b>
             </div>
             {data && data.treasury < totalCost ? <p className="text-[11px] font-bold text-red-500">موجودی خزانه ناکافی است.</p> : null}
             <p className="text-[10px] text-[#9ca3af]">حداکثر ظرفیت هر سفارش = مجموع (تعداد × سطح) کارخانه‌های شما: {fa(data?.productionCapacity)} واحد.</p>

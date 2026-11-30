@@ -222,7 +222,7 @@ export async function purchase(
   const totalCost = unitPrice * input.quantity;
   if (totalCost > nation.treasury) {
     throw ApiError.insufficientFunds(
-      `موجودی خزانه کافی نیست. هزینه: ${totalCost.toLocaleString('en-US')} سکه — موجودی: ${nation.treasury.toLocaleString('en-US')} سکه.`,
+      `موجودی خزانه کافی نیست. هزینه: ${totalCost.toLocaleString('en-US')}$ — موجودی: ${nation.treasury.toLocaleString('en-US')}$.`,
       { required: totalCost, available: nation.treasury },
     );
   }
@@ -300,8 +300,8 @@ export async function purchase(
     nationId: nation.id,
     kind: 'purchase',
     title: '✅ خرید انجام شد',
-    body: `${input.quantity.toLocaleString('en-US')} × ${tpl.name_fa} برای ${nation.name} خریداری شد (${totalCost.toLocaleString('en-US')} سکه).`,
-    telegram: botToken ? { botToken, chatId: actor.telegramId, text: `✅ خرید موفق\n${input.quantity} عدد ${tpl.name_fa}\nهزینه: ${totalCost.toLocaleString('en-US')} سکه` } : null,
+    body: `${input.quantity.toLocaleString('en-US')} × ${tpl.name_fa} برای ${nation.name} خریداری شد (${totalCost.toLocaleString('en-US')}$).`,
+    telegram: botToken ? { botToken, chatId: actor.telegramId, text: `✅ خرید موفق\n${input.quantity} عدد ${tpl.name_fa}\nهزینه: ${totalCost.toLocaleString('en-US')}$` } : null,
   });
 
   return {

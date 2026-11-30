@@ -50,8 +50,8 @@ const PRIZES: PrizeDef[] = [
   { key: 'su57_5', emoji: '✈️', labelFa: '۵ جنگنده SU-57', weight: WEIGHTS.su57_5, kind: 'equipment', qty: 5, templateCode: 'su57' },
   { key: 'nimitz_1', emoji: '🚢', labelFa: '۱ ناو هواپیمابر Nimitz', weight: WEIGHTS.nimitz_1, kind: 'equipment', qty: 1, templateCode: 'nimitz' },
   { key: 'df41_2', emoji: '🚀', labelFa: '۲ موشک DF-41', weight: WEIGHTS.df41_2, kind: 'equipment', qty: 2, templateCode: 'df41' },
-  { key: 'coins_5000', emoji: '💰', labelFa: '۵۰۰۰ سکه', weight: WEIGHTS.coins_5000, kind: 'coins', amount: 5000 },
-  { key: 'coins_800', emoji: '💰', labelFa: '۸۰۰ سکه', weight: WEIGHTS.coins_800, kind: 'coins', amount: 800 },
+  { key: 'coins_5000', emoji: '💰', labelFa: '۵۰۰۰$', weight: WEIGHTS.coins_5000, kind: 'coins', amount: 5000 },
+  { key: 'coins_800', emoji: '💰', labelFa: '۸۰۰$', weight: WEIGHTS.coins_800, kind: 'coins', amount: 800 },
 ];
 
 export interface DailyPrizeView {

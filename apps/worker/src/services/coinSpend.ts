@@ -6,7 +6,7 @@ import { uuid } from '../core/ids';
 import type { NationRow } from '../db/queries';
 
 /**
- * کسر سکه از خزانه + ثبت در دفتر کل + total_spent، همه در یک batch اتمیک.
+ * کسر$ از خزانه + ثبت در دفتر کل + total_spent، همه در یک batch اتمیک.
  * تمام دکمه‌های خرج‌دار بازی دقیقاً از همین مسیر رد می‌شوند تا دفتر مالی همیشه کامل باشد.
  */
 export async function spendTreasury(

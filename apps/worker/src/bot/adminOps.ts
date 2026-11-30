@@ -6,7 +6,8 @@ import type { InlineKeyboardButton, KeyboardRow } from './telegram';
 import { escapeHtml, coins } from './telegram';
 import { backButton, formatNumber, pager, yesNoRows } from './ui';
 import { spendTreasury, creditTreasury } from '../services/coinSpend';
-import { determineCountry } from '../services/assignCountryService';
+import { determineCountry, assignExistingNation } from '../services/assignCountryService';
+import { setFxSpreadPct } from '../services/currencyService';
 import { setUserStatus, adminAdjustInventory, adminUpdateNation, adminListEquipment } from '../services/adminService';
 import { recomputeRankings } from '../db/queries';
 import { publishRankingsToChannel } from './warOps';
@@ -37,21 +38,25 @@ export async function isPrimaryAdmin(ctx: OpsCtx, db: Db, telegramId: number): P
   return Number(row?.is_primary_admin ?? 0) === 1;
 }
 
-export function adminPanelRows(): KeyboardRow<InlineKeyboardButton>[] {
+/** ردیف‌های پنل — دکمهٔ جدید «💱 کنترل بازار ارز» و «🗑️ حذف کشور» طبق مشخصات اضافه شد */
+export function adminPanelRows(primary = true): KeyboardRow<InlineKeyboardButton>[] {
   const btn = (label: string, data: string) => M(label, data);
-  return [
+  const rows: KeyboardRow<InlineKeyboardButton>[] = [
     [btn('👤 مدیریت بازیکنان', 'adm:players'), btn('🌍 مدیریت کشورها', 'adm:nations')],
-    [btn('💰 افزایش موجودی', 'adm:flow:credit_nation'), btn('💸 کاهش موجودی', 'adm:flow:debit_nation')],
-    [btn('📦 افزودن تجهیزات', 'adm:flow:give_nation'), btn('🗑️ حذف تجهیزات', 'adm:flow:take_nation')],
+    [btn('💰 افزایش موجودی', 'adm:pickflow:credit'), btn('💸 کاهش موجودی', 'adm:pickflow:debit')],
+    [btn('📦 افزودن تجهیزات', 'adm:pickflow:give'), btn('🗑️ حذف تجهیزات', 'adm:pickflow:take')],
     [btn('🏭 افزودن کارخانه', 'adm:factory'), btn('⛏️ افزودن معدن', 'adm:mine')],
     [btn('🔓 رفع مسدودیت بازیکن', 'adm:unblock'), btn('🚫 مسدود کردن بازیکن', 'adm:block')],
-    [btn('🏴 تعیین کشور بازیکن', 'adm:flow:assign_telegram'), btn('✏️ تغییر نام کشور', 'adm:flow:rename_nation')],
-    [btn('🎁 ارسال جایزه', 'adm:flow:reward_nation'), btn('🏳️ تغییر پرچم کشور', 'adm:flow:flag_nation')],
+    [btn('🏴 تعیین کشور بازیکن', 'adm:assignstart'), btn('✏️ تغییر نام کشور', 'adm:pickflow:rename')],
+    [btn('🎁 ارسال جایزه', 'adm:pickflow:reward'), btn('🏳️ تغییر پرچم کشور', 'adm:pickflow:flag')],
+    [M('💱 کنترل بازار ارز', 'adm:fx'), btn('🗑️ حذف کشور', 'adm:pickflow:delete')],
     [btn('📰 اخبار جهان', 'adm:flow:news_text'), btn('📢 ارسال پیام همگانی', 'adm:flow:broadcast_text')],
     [btn('⚔️ مدیریت جنگ‌ها', 'adm:wars'), btn('🏆 مدیریت رتبه‌بندی', 'adm:rankings')],
     [btn('🌪️ مدیریت خسارات', 'adm:disasters'), btn('⚙️ تنظیمات بازی', 'adm:settings')],
-    [M('🏠 بازگشت به منوی اصلی', 'm')],
   ];
+  if (primary) rows.push([btn('🟢 روشن کردن ربات', 'adm:bot:on'), btn('🔴 خاموش کردن ربات', 'adm:bot:off')]);
+  rows.push([M('🏠 بازگشت به منوی اصلی', 'm')]);
+  return rows;
 }
 
 export const ADMIN_WELCOME = [
@@ -60,14 +65,15 @@ export const ADMIN_WELCOME = [
   'در این بخش، شما به ابزارهای مدیریتی ربات دسترسی دارید و می‌توانید تمام بخش‌های بازی را کنترل و مدیریت کنید.',
   '',
   '⚙️ <b>امکانات مدیریتی پنل:</b>',
-  'مدیریت بازیکنان و کشورها، افزایش/کاهش موجودی، افزودن/حذف تجهیزات، افزودن کارخانه و معدن، مسدودسازی، تعیین کشور بازیکن، تغییر نام و پرچم، ارسال جایزه، اخبار جهان، پیام همگانی، مدیریت جنگ‌ها، رتبه‌بندی، خسارات و تنظیمات — همه در همین چت.',
+  'مدیریت بازیکنان و کشورها، افزایش/کاهش موجودی، افزودن/حذف تجهیزات، افزودن کارخانه و معدن، مسدودسازی، تعیین کشور بازیکن، تغییر نام و پرچم، ارسال جایزه، اخبار جهان، پیام همگانی، مدیریت جنگ‌ها، رتبه‌بندی، خسارات، بازار ارز، حذف کشور و تنظیمات — همه در همین چت.',
   '',
   '⚠️ تمام عملیات حساس قبل از اعمال، از شما تأیید می‌گیرند.',
 ].join('\n');
 
-export async function sendAdminPanel(ctx: OpsCtx, chatId: number, opts: { editMessageId?: number } = {}) {
-  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, ADMIN_WELCOME, adminPanelRows());
-  else await ctx.tg.sendMessage(chatId, ADMIN_WELCOME, { inline: adminPanelRows() });
+export async function sendAdminPanel(ctx: OpsCtx, chatId: number, opts: { editMessageId?: number; primary?: boolean } = {}) {
+  const rows = adminPanelRows(opts.primary !== false);
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, ADMIN_WELCOME, rows);
+  else await ctx.tg.sendMessage(chatId, ADMIN_WELCOME, { inline: rows });
 }
 
 /* ------------------------------- بازیکنان ------------------------------- */
@@ -108,7 +114,7 @@ export async function renderAdminNations(ctx: OpsCtx, chatId: number, messageId:
   const text = [
     '🌍 <b>مدیریت کشورها</b>',
     '',
-    ...rows.map((n) => `#${n.id} ${n.flag} <b>${escapeHtml(n.name)}</b> — ${fmt(n.treasury)} سکه — ${n.status}`),
+    ...rows.map((n) => `#${n.id} ${n.flag} <b>${escapeHtml(n.name)}</b> — ${fmt(n.treasury)}$ — ${n.status}`),
   ].join('\n');
   const inline: KeyboardRow<InlineKeyboardButton>[] = [[M('🏴 تعیین کشور بازیکن', 'adm:flow:assign_telegram')], [M('⬅️ بازگشت به پنل', 'adm:home')]];
   await deliver(ctx, chatId, messageId, text, inline);
@@ -128,7 +134,8 @@ export type AdminStep =
   | 'flag_nation' | 'flag_value'
   | 'assign_telegram' | 'assign_name'
   | 'disaster_nation' | 'disaster_severity'
-  | 'news_text' | 'broadcast_text';
+  | 'news_text' | 'broadcast_text'
+  | 'fxspread';
 
 export interface AdminFlowData {
   step: AdminStep;
@@ -186,12 +193,12 @@ export async function handleAdminFlowText(
     case 'credit_amount': {
       const amount = money(text);
       if (amount === null) return { state: 'error', message: 'مبلغ معتبر نیست (عدد بزرگ‌تر از صفر).' };
-      return { state: 'confirm', data: { action: 'credit', nationId: flow.nationId, amount }, summary: `💰 افزودن <b>${fmt(amount)}</b> سکه به خزانهٔ کشور #${flow.nationId}` };
+      return { state: 'confirm', data: { action: 'credit', nationId: flow.nationId, amount }, summary: `💰 افزودن <b>${fmt(amount)}</b>$ به خزانهٔ کشور #${flow.nationId}` };
     }
     case 'debit_amount': {
       const amount = money(text);
       if (amount === null) return { state: 'error', message: 'مبلغ معتبر نیست.' };
-      return { state: 'confirm', data: { action: 'debit', nationId: flow.nationId, amount }, summary: `💸 کسر <b>${fmt(amount)}</b> سکه از خزانهٔ کشور #${flow.nationId}` };
+      return { state: 'confirm', data: { action: 'debit', nationId: flow.nationId, amount }, summary: `💸 کسر <b>${fmt(amount)}</b>$ از خزانهٔ کشور #${flow.nationId}` };
     }
     case 'give_nation': {
       const id = nationId(text);
@@ -250,7 +257,7 @@ export async function handleAdminFlowText(
     case 'reward_amount': {
       const amount = money(text);
       if (amount === null) return { state: 'error', message: 'مبلغ معتبر نیست.' };
-      return { state: 'confirm', data: { action: 'reward', nationId: flow.nationId, amount }, summary: `🎁 ارسال جایزهٔ <b>${fmt(amount)}</b> سکه به کشور #${flow.nationId}` };
+      return { state: 'confirm', data: { action: 'reward', nationId: flow.nationId, amount }, summary: `🎁 ارسال جایزهٔ <b>${fmt(amount)}</b>$ به کشور #${flow.nationId}` };
     }
     case 'rename_nation': {
       const id = nationId(text);
@@ -281,6 +288,12 @@ export async function handleAdminFlowText(
       const name = text.trim().slice(0, 30);
       if (name.length < 3) return { state: 'error', message: 'نام کشور حداقل ۳ نویسه باشد.' };
       return { state: 'confirm', data: { action: 'assign', telegramId: flow.telegramId, name }, summary: `🏴 تعیین/ساخت کشور «<b>${escapeHtml(name)}</b>» برای تلگرام <code>${flow.telegramId}</code>` };
+    }
+    case 'fxspread': {
+      const pct = Number(String(text).replace('٪', '%').replace('%', '').trim());
+      if (!Number.isFinite(pct) || pct < 0.5 || pct > 10) return { state: 'error', message: 'گستردگی باید عددی بین ۰.۵ تا ۱۰ باشد.' };
+      await setFxSpreadPct(ctx.db, pct);
+      return { state: 'done', message: `✅ گستردگی خرید/فروش بازار ارز روی <b>${pct}٪</b> تنظیم شد.` };
     }
     case 'disaster_nation': {
       const id = nationId(text);
@@ -337,16 +350,16 @@ export async function dispatchAdminConfirm(
       const amount = Number(data.amount);
       await creditTreasury(ctx.db, n, { amount, referenceType: 'admin_credit', reason: 'افزایش موجودی توسط مدیر', idempotencyPrefix: 'admin' });
       await audit(ctx.db, { actor, action: 'nation.admin_credit', targetType: 'nation', targetId: n.id, after: { amount } });
-      await notify(ctx.db, { nationId: n.id, kind: 'admin', title: '💰 افزایش موجودی', body: `${fmt(amount)} سکه توسط مدیریت به خزانهٔ کشور اضافه شد.` });
-      return `✅ ${fmt(amount)} سکه به خزانهٔ «${escapeHtml(n.name)}» واریز شد.`;
+      await notify(ctx.db, { nationId: n.id, kind: 'admin', title: '💰 افزایش موجودی', body: `${fmt(amount)}$ توسط مدیریت به خزانهٔ کشور اضافه شد.` });
+      return `✅ ${fmt(amount)}$ به خزانهٔ «${escapeHtml(n.name)}» واریز شد.`;
     }
     case 'debit': {
       const n = await nation();
       const amount = Number(data.amount);
       await spendTreasury(ctx.db, n, { amount, referenceType: 'admin_debit', reason: 'کاهش موجودی توسط مدیر', idempotencyPrefix: 'admin' });
       await audit(ctx.db, { actor, action: 'nation.admin_debit', targetType: 'nation', targetId: n.id, after: { amount } });
-      await notify(ctx.db, { nationId: n.id, kind: 'admin', title: '💸 کاهش موجودی', body: `${fmt(amount)} سکه توسط مدیریت از خزانهٔ کشور کسر شد.` });
-      return `✅ ${fmt(amount)} سکه از خزانهٔ «${escapeHtml(n.name)}» کسر شد.`;
+      await notify(ctx.db, { nationId: n.id, kind: 'admin', title: '💸 کاهش موجودی', body: `${fmt(amount)}$ توسط مدیریت از خزانهٔ کشور کسر شد.` });
+      return `✅ ${fmt(amount)}$ از خزانهٔ «${escapeHtml(n.name)}» کسر شد.`;
     }
     case 'give':
     case 'take': {
@@ -366,8 +379,8 @@ export async function dispatchAdminConfirm(
       const amount = Number(data.amount);
       await creditTreasury(ctx.db, n, { amount, referenceType: 'admin_credit', reason: 'جایزهٔ ارسالی مدیر', idempotencyPrefix: 'admin' });
       await audit(ctx.db, { actor, action: 'nation.admin_prize', targetType: 'nation', targetId: n.id, after: { amount } });
-      await notify(ctx.db, { nationId: n.id, kind: 'admin', title: '🎁 جایزهٔ مدیریتی', body: `${fmt(amount)} سکه جایزه از طرف مدیریت به کشور شما تعلق گرفت. 🎉` });
-      return `✅ جایزهٔ ${fmt(amount)} سکه‌ای به «${escapeHtml(n.name)}» داده شد.`;
+      await notify(ctx.db, { nationId: n.id, kind: 'admin', title: '🎁 جایزهٔ مدیریتی', body: `${fmt(amount)}$ جایزه از طرف مدیریت به کشور شما تعلق گرفت. 🎉` });
+      return `✅ جایزهٔ ${fmt(amount)}$‌ای به «${escapeHtml(n.name)}» داده شد.`;
     }
     case 'rename': {
       const res = await adminUpdateNation(ctx.db, nationId, { name: String(data.name) }, 'تغییر نام توسط مدیر', actor, ctx.settings);
@@ -383,6 +396,10 @@ export async function dispatchAdminConfirm(
         ? `✅ کشور «${escapeHtml(res.nationName)}» برای تلگرام <code>${data.telegramId}</code> ساخته و ثبت شد (#${res.nationId}).`
         : `✅ نام کشور بازیکن (تلگرام <code>${data.telegramId}</code>) به «${escapeHtml(res.nationName)}» تغییر کرد (#${res.nationId}).`;
     }
+    case 'assignnation': {
+      const res = await assignExistingNation(ctx.db, actor, { telegramId: Number(data.telegramId), nationId: Number(data.nationId) }, ctx.env);
+      return `✅ کشور ${res.flag} <b>${escapeHtml(res.nationName)}</b> (#${res.nationId}) به بازیکن تلگرام <code>${data.telegramId}</code> تعیین شد.`;
+    }
     case 'disaster': {
       const n = await nation();
       const res = await applyDisaster(ctx.db, ctx.env, n, {
@@ -391,7 +408,7 @@ export async function dispatchAdminConfirm(
         isManual: true,
         createdByUserId: actor.userId,
       });
-      return `✅ «${res.nameFa}» با شدت ${Math.round(res.severityPercent)}٪ روی کشور #${n.id} اعمال شد (خسارت: ${fmt(res.cashLost)} سکه + منابع).`;
+      return `✅ «${res.nameFa}» با شدت ${Math.round(res.severityPercent)}٪ روی کشور #${n.id} اعمال شد (خسارت: ${fmt(res.cashLost)}$ + منابع).`;
     }
     case 'news': {
       await publishToChannel(ctx.db, ctx.env, { kind: 'news', title: '📰 اخبار جهان', body: escapeHtml(String(data.text)) });

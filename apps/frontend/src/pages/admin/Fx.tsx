@@ -62,7 +62,7 @@ export function AdminFxPage() {
     <div className="space-y-3">
       <h1 className="text-base font-extrabold">💱 نرخ بازار جهانی ارز</h1>
       <p className="text-[11px] leading-6 text-slate-400">
-        نرخ‌ها به سکهٔ بازی محاسبه می‌شود و بلافاصله در بازار ارز ربات و Mini App اعمال می‌شود. هیچ مقداری هاردکد نیست؛ برای تغییر بنویسید و ذخیره کنید.
+        نرخ‌ها به$ٔ بازی محاسبه می‌شود و بلافاصله در بازار ارز ربات و Mini App اعمال می‌شود. هیچ مقداری هاردکد نیست؛ برای تغییر بنویسید و ذخیره کنید.
       </p>
 
       {data.data!.rates.map((r) => {
@@ -82,7 +82,7 @@ export function AdminFxPage() {
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
               <label className="space-y-1">
-                <span className="text-slate-400">نرخ خرید (سکه)</span>
+                <span className="text-slate-400">نرخ خرید ($)</span>
                 <input
                   className="ww-input w-full text-left tabular-nums"
                   inputMode="numeric"
@@ -92,7 +92,7 @@ export function AdminFxPage() {
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-400">نرخ فروش (سکه)</span>
+                <span className="text-slate-400">نرخ فروش ($)</span>
                 <input
                   className="ww-input w-full text-left tabular-nums"
                   inputMode="numeric"

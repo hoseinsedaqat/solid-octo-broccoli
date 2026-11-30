@@ -188,7 +188,7 @@ export function formatDisasterChannel(
     'بخش‌هایی از زیرساخت اقتصادی این کشور در این حادثه آسیب دید.',
     '',
     '💥 جزئیات خسارت:',
-    `💵 پول نقد ازدست‌رفته: <b>${dmg.cashLost.toLocaleString('en-US')} سکه</b>`,
+    `💵 پول نقد ازدست‌رفته: <b>${dmg.cashLost.toLocaleString('en-US')}$</b>`,
     `🛢 نفت ازدست‌رفته: <b>${Math.round(dmg.oilLost).toLocaleString('en-US')} بشکه</b>`,
     `🔨 آهن ازدست‌رفته: <b>${Math.round(dmg.ironLost).toLocaleString('en-US')} تن</b>`,
     `🥇 طلا ازدست‌رفته: <b>${Math.round(dmg.goldLost).toLocaleString('en-US')} کیلوگرم</b>`,

@@ -32,7 +32,7 @@ export function currencyPickRows(side: 'buy' | 'sell', rates: CurrencyRateRow[])
 async function ratesText(ctx: OpsCtx) {
   const rates = await listCurrencyRates(ctx.db);
   const lines = [
-    '📊 <b>نرخ ارزها (سکه به ازای هر واحد)</b>',
+    '📊 <b>نرخ ارزها ($ به ازای هر واحد)</b>',
     '',
     ...rates.map((r) => `${r.emoji} <b>${r.name_fa}</b>\n   نرخ خرید: <b>${formatNumber(r.buy_rate)}</b> | نرخ فروش: <b>${formatNumber(r.sell_rate)}</b>`),
     '',
@@ -81,8 +81,8 @@ export async function sendCurrencyPageFor(
   const text = [
     `${rate.emoji} <b>بازار ${escapeHtml(rate.name_fa)}</b>`,
     '',
-    statLineC('نرخ خرید هر واحد', `${formatNumber(rate.buy_rate)} سکه`),
-    statLineC('نرخ فروش هر واحد', `${formatNumber(rate.sell_rate)} سکه`),
+    statLineC('نرخ خرید هر واحد', `${formatNumber(rate.buy_rate)}$`),
+    statLineC('نرخ فروش هر واحد', `${formatNumber(rate.sell_rate)}$`),
     nation ? statLineC('موجودی خزانه کشور', coins(nation.treasury)) : '',
     statLineC('دارایی ارزی شما', `${formatNumber(owned)} واحد`),
     '',
@@ -130,7 +130,7 @@ export async function fxPerform(
         `✅ <b>معامله انجام شد</b>`,
         '',
         `${res.rate.emoji} <b>${formatNumber(res.qty)} واحد ${escapeHtml(res.rate.name_fa)}</b> ${verb}.`,
-        statLineC('مبلغ کل', `${formatNumber(res.total)} سکه`),
+        statLineC('مبلغ کل', `${formatNumber(res.total)}$`),
         statLineC('موجودی خزانه', coins(res.treasuryAfter)),
       ].join('\n'),
       { inline: [[M('💱 بازار ارز', 'fx:home'), M('🏠 منو', 'm')]] },

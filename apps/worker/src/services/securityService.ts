@@ -94,7 +94,7 @@ export async function securityState(db: Db, nation: NationRow) {
     alerts.push({ key: 'assets', severity: 'warn', title: 'هیچ مرکز مهمی محافظت نشده', hint: 'کارخانه‌ها و معادن در بحران‌ها بی‌دفاع می‌مانند.', actionLabel: 'حفاظت از مراکز', actionRoute: '/app/security' });
   }
   if (nation.treasury < 150_000) {
-    alerts.push({ key: 'budget', severity: 'warn', title: 'خزانه در تنش است', hint: `موجودی خزانه ${nation.treasury.toLocaleString('en-US')} سکه.`, actionLabel: 'دفتر مالی', actionRoute: '/app/economy/treasury' });
+    alerts.push({ key: 'budget', severity: 'warn', title: 'خزانه در تنش است', hint: `موجودی خزانه ${nation.treasury.toLocaleString('en-US')}$.`, actionLabel: 'دفتر مالی', actionRoute: '/app/economy/treasury' });
   }
 
   const hasCritical = alerts.some((a) => a.severity === 'critical');

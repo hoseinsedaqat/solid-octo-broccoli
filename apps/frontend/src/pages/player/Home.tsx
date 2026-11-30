@@ -51,7 +51,7 @@ export function PlayerHome() {
         <button onClick={() => navigate('/app/bank')} className="group mt-3 flex w-full items-center justify-between rounded-2xl border border-gold/25 bg-gold/10 px-3 py-2.5 text-right transition hover:border-gold/40 hover:bg-gold/15 active:scale-[0.99]">
           <span className="text-xs text-slate-300">🏦 درآمد آماده دریافت</span>
           <span className="text-sm font-black text-gold-soft">
-            {faMoney(Number(econ.pendingIncome ?? 0))} سکه
+            {faMoney(Number(econ.pendingIncome ?? 0))}$
             {econ.cycleSeconds ? <span className="ml-1 text-[11px] font-normal text-slate-400">هر {faDuration(econ.cycleSeconds)}</span> : null}
             <span className="mr-1 inline-block transition-transform group-hover:-translate-x-0.5">⬅</span>
           </span>

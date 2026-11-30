@@ -484,7 +484,7 @@ export async function proposeWar(
   const kickoff = [
     sql`INSERT INTO diplomatic_requests (kind, status, from_nation_id, to_nation_id, message, expires_at, created_at, handled_at)
          VALUES ('war', 'accepted', ${attacker.id}, ${targetNationId},
-                 ${`حمله با پیشنهاد غرامت ${indemnity.toLocaleString('en-US')} سکه`},
+                 ${`حمله با پیشنهاد غرامت ${indemnity.toLocaleString('en-US')}$`},
                  ${at + settings.diplomacy.requestExpirySeconds}, ${at}, ${at})
          ON CONFLICT DO NOTHING`,
     sql`UPDATE diplomatic_relations SET status = 'enemy', updated_at = ${at}
@@ -828,7 +828,7 @@ export async function finalizeWar(db: Db, warId: number, settings: SettingsBundl
          VALUES ('war', 'پایان جنگ', ${
            winnerSide === 'draw'
              ? `🤝 جنگ ${war.attacker_name} و ${war.defender_name} با تساوی پایان یافت.`
-             : `🏁 ${winner.flag} ${winner.name} پیروز نبرد با ${loser.flag} ${loser.name} شد (غرامت: ${indemnity.toLocaleString('en-US')} سکه).`
+             : `🏁 ${winner.flag} ${winner.name} پیروز نبرد با ${loser.flag} ${loser.name} شد (غرامت: ${indemnity.toLocaleString('en-US')}$).`
          }, 'global', ${winner.id}, ${at})`,
   );
   await db.batch(stmts);

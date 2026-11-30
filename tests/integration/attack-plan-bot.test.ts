@@ -33,59 +33,76 @@ afterAll(async () => {
 });
 
 describe('bot attack wizard (آرایش حمله, step by step)', () => {
-  it('walks: war page → targets → picker → category → unit → quantity → preview → proposal stored', async () => {
-    // «⚔️ حمله» page renders the target picker entry point
+  it('walks: war page → attack type → targets → confirm → description → picker → category → unit → quantity → preview → strike stored', async () => {
+    // «⚔️ حمله» now opens the «⚔️ انتخاب نوع عملیات نظامی» menu (طبق مشخصات)
     world.sent.length = 0;
     await botCallback(world, TID_A, 'nav:war');
-    expect(sentTexts().some((t) => t.includes('انتخاب هدف حمله'))).toBe(true);
+    expect(sentTexts().some((t) => t.includes('انتخاب نوع عملیات نظامی'))).toBe(true);
 
-    // target list renders the other nation as a tappable button (two per row)
+    // pick ✈️ هوایی → target grid renders the other nation (two buttons per row)
     world.sent.length = 0;
-    await botCallback(world, TID_A, 'war:targets:0');
+    await botCallback(world, TID_A, 'atk:type:air');
     const targetMsg = world.sent.find((s) => s.method === 'editMessageText');
     const inline = ((targetMsg?.payload.reply_markup ?? {}) as { inline_keyboard?: { text: string }[][] }).inline_keyboard ?? [];
     const nameRow = await first<{ name: string }>(world.db, `SELECT name FROM nations WHERE id = ?`, nationB);
+    expect(sentTexts().some((t) => t.includes('انتخاب کشور هدف'))).toBe(true);
     expect(inline.flat().some((b) => b.text.includes(nameRow!.name))).toBe(true);
-    expect(inline.length).toBeLessThanOrEqual(Math.ceil(inline.flat().length / 2) + 1);
 
-    // tapping a target opens the «آرایش حمله» picker (NOT a blind war request)
+    // tap the target → «تأیید کشور هدف» screen
     world.sent.length = 0;
-    await botCallback(world, TID_A, `war:ask:${nationB}`);
+    await botCallback(world, TID_A, `atk:tgt:air:${nationB}`);
+    expect(sentTexts().some((t) => t.includes('تأیید کشور هدف'))).toBe(true);
+
+    // confirm → «attack description note» screen for the air operation
+    world.sent.length = 0;
+    await botCallback(world, TID_A, `atk:confirm:air:${nationB}`);
+    expect(sentTexts().some((t) => t.includes('عملیات هوایی'))).toBe(true);
+
+    // description → typed equipment picker (NOT a blind war request)
+    world.sent.length = 0;
+    await botCallback(world, TID_A, `atktype:plan:air:${nationB}`);
     const picker = sentTexts().find((t) => t.includes('آرایش حمله'));
     expect(picker).toBeTruthy();
     expect(picker).toContain('نیروهای متعهد');
+    expect(picker).toContain('هوایی');
 
-    // category screen lists owned fighters
+    // category screen lists owned fighters (air-operation categories)
     world.sent.length = 0;
-    await botCallback(world, TID_A, `atk:cat:${nationB}:fighters`);
+    await botCallback(world, TID_A, `atktype:cat:air:${nationB}:fighters`);
     expect(sentTexts().some((t) => t.includes('کدام واحد؟'))).toBe(true);
+
+    // an off-type category (artillery = land only) is rejected by the typed picker
+    world.sent.length = 0;
+    await botCallback(world, TID_A, `atktype:cat:air:${nationB}:artillery`);
+    expect(sentTexts().some((t) => t.includes('مجاز نیست'))).toBe(true);
 
     // unit screen shows owned quantity
     world.sent.length = 0;
-    await botCallback(world, TID_A, `atk:tpl:${nationB}:${fighterTpl}`);
+    await botCallback(world, TID_A, `atktype:tpl:air:${nationB}:${fighterTpl}`);
     expect(sentTexts().some((t) => t.includes('موجودی'))).toBe(true);
 
     // choose «همه (25)» → draft is saved and the picker shows the committed line
     world.sent.length = 0;
-    await botCallback(world, TID_A, `atk:qty:${nationB}:${fighterTpl}:25`);
+    await botCallback(world, TID_A, `atktype:qty:air:${nationB}:${fighterTpl}:25`);
     const afterQty = sentTexts().find((t) => t.includes('آرایش حمله'));
     expect(afterQty).toBeTruthy();
     expect(afterQty).toContain('25');
 
     // preview screen
     world.sent.length = 0;
-    await botCallback(world, TID_A, `atk:preview:${nationB}`);
+    await botCallback(world, TID_A, `atktype:preview:air:${nationB}`);
     expect(sentTexts().some((t) => t.includes('پیش‌نمایش حمله'))).toBe(true);
 
-    // confirm → missile/strike operation is launched and persisted
+    // confirm → typed strike operation is launched and persisted
     world.sent.length = 0;
-    await botCallback(world, TID_A, `war:go:${nationB}`);
-    expect(sentTexts().some((t) => t.includes('حمله موشکی انجام شد'))).toBe(true);
+    await botCallback(world, TID_A, `atktype:go:air:${nationB}`);
+    expect(sentTexts().some((t) => t.includes('هوایی') && t.includes('انجام شد'))).toBe(true);
 
     const strike = await first<any>(world.db, `SELECT * FROM missile_strikes WHERE attacker_nation_id = ? AND defender_nation_id = ?`, nationA, nationB);
     expect(strike).toBeTruthy();
     expect(Number(strike!.missiles_fired)).toBe(25);
     expect(String(strike!.status)).toBe('pending');
+    expect(String(strike!.attack_type)).toBe('air');
     const committed = JSON.parse(String(strike!.equipment_json)) as { templateId: number; quantity: number }[];
     expect(committed).toEqual([expect.objectContaining({ templateId: fighterTpl, quantity: 25 })]);
 

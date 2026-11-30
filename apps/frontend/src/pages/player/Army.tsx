@@ -67,7 +67,7 @@ export function ArmyPage() {
             </div>
             <div className="mt-2 flex items-center justify-center gap-4 text-[10px] text-[#6b7280]">
               <span>👥 نیرو: <b className="tabular-nums text-[#111827]">{fa(data.troops)}</b></span>
-              <span>💰 جیره روزانه: <b className="tabular-nums text-[#111827]">{fa(data.soldierUpkeepPerDay)}</b> سکه</span>
+              <span>💰 جیره روزانه: <b className="tabular-nums text-[#111827]">{fa(data.soldierUpkeepPerDay)}</b>$</span>
             </div>
           </LightCard>
 
@@ -99,7 +99,7 @@ export function ArmyPage() {
             >
               <div className="text-xl">🔧</div>
               <div className="mt-0.5 text-[9px] font-bold leading-4">تعمیر تجهیزات</div>
-              <div className="text-[9px] tabular-nums text-[#6b7280]">{fa(data.repairCost)} سکه</div>
+              <div className="text-[9px] tabular-nums text-[#6b7280]">{fa(data.repairCost)}$</div>
             </button>
             <button
               onClick={() => act('fuel')}
@@ -108,7 +108,7 @@ export function ArmyPage() {
             >
               <div className="text-xl">⛽</div>
               <div className="mt-0.5 text-[9px] font-bold leading-4">تأمین سوخت</div>
-              <div className="text-[9px] tabular-nums text-[#6b7280]">{fa(data.fuelCost)} سکه</div>
+              <div className="text-[9px] tabular-nums text-[#6b7280]">{fa(data.fuelCost)}$</div>
             </button>
             <button
               onClick={() => act('ammo')}
@@ -117,7 +117,7 @@ export function ArmyPage() {
             >
               <div className="text-xl">🧨</div>
               <div className="mt-0.5 text-[9px] font-bold leading-4">تأمین مهمات</div>
-              <div className="text-[9px] tabular-nums text-[#6b7280]">{fa(data.ammoCost)} سکه</div>
+              <div className="text-[9px] tabular-nums text-[#6b7280]">{fa(data.ammoCost)}$</div>
             </button>
           </div>
 

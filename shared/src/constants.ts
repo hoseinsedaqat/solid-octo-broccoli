@@ -8,7 +8,7 @@
  *  - Initial nation data below is taken verbatim from the game design document.
  */
 
-export const COIN = 'سکه';
+export const COIN = '$';
 export const CURRENCY_CODE = 'coin';
 
 /** BC-based ordering used by the UI for the 18 required categories. */
@@ -608,7 +608,7 @@ export const DAILY_PRIZES = [
   { key: 'su57_5', emoji: '✈️', labelFa: '۵ جنگنده SU-57', kind: 'equipment' },
   { key: 'nimitz_1', emoji: '🚢', labelFa: '۱ ناو هواپیمابر Nimitz', kind: 'equipment' },
   { key: 'df41_2', emoji: '🚀', labelFa: '۲ موشک DF-41', kind: 'equipment' },
-  { key: 'coins_5000', emoji: '💰', labelFa: '۵۰۰۰ سکه', kind: 'coins' },
-  { key: 'coins_800', emoji: '💰', labelFa: '۸۰۰ سکه', kind: 'coins' },
+  { key: 'coins_5000', emoji: '💰', labelFa: '۵۰۰۰$', kind: 'coins' },
+  { key: 'coins_800', emoji: '💰', labelFa: '۸۰۰$', kind: 'coins' },
 ] as const;
 export type DailyPrizeKey = (typeof DAILY_PRIZES)[number]['key'];

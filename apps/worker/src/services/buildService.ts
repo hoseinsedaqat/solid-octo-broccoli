@@ -86,7 +86,7 @@ async function announceProjectCompletion(
     const body = [
       `کشور ${nation.flag} <b>${escapeHtml(nation.name)}</b> پروژه‌ی «${escapeHtml(projectTitle)}» (${categoryFa}) را با موفقیت به بهره‌برداری رساند.`,
       '',
-      `${project.kind === 'build' ? 'هزینه ساخت' : 'هزینه پروژه'}: ${Number(project.cost).toLocaleString('en-US')} سکه`,
+      `${project.kind === 'build' ? 'هزینه ساخت' : 'هزینه پروژه'}: ${Number(project.cost).toLocaleString('en-US')}$`,
       ...(effectLine ? [effectLine] : []),
       '',
       'اقتصاد این کشور در حال رونق‌گیری است!',
@@ -371,7 +371,7 @@ export async function construct(
       nationId: nation.id,
       kind: 'build',
       title: kind === 'build' ? '🏗️ پروژه ساخت آغاز شد' : '⏫ ارتقای سازه آغاز شد',
-      body: `${building.emoji} ${building.nameFa} — آماده‌سازی ${humanDuration(durationSeconds)} دیگر. هزینه ${cost.toLocaleString('en-US')} سکه از خزانه کسر شد.`,
+      body: `${building.emoji} ${building.nameFa} — آماده‌سازی ${humanDuration(durationSeconds)} دیگر. هزینه ${cost.toLocaleString('en-US')}$ از خزانه کسر شد.`,
     });
   }
 

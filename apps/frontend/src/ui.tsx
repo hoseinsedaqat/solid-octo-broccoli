@@ -15,7 +15,7 @@ export function faMoney(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';
   const n = Number(value);
   const sign = n < 0 ? '−' : '';
-  return `${sign}${faNumber.format(Math.abs(Math.round(n)))} سکه`;
+  return `${sign}${faNumber.format(Math.abs(Math.round(n)))}$`;
 }
 
 export function faPercent(value: number | null | undefined): string {

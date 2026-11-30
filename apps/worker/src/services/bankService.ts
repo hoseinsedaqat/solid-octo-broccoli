@@ -136,7 +136,7 @@ export async function takeLoan(db: Db, nation: NationRow, principal: number, now
            VALUES (${uuid()}, ${nation.id}, 'loan_disbursement', ${allowed}, ${nation.treasury}, ${nation.treasury + allowed}, 'coin',
                    ${idempotencyKey}, 'nation_loan',
                    (SELECT id FROM nation_loans WHERE nation_id = ${nation.id} AND status = 'active' ORDER BY id DESC LIMIT 1),
-                   ${`دریافت وام بانکی ${allowed.toLocaleString('en-US')} سکه‌ای`},
+                   ${`دریافت وام بانکی ${allowed.toLocaleString('en-US')}$‌ای`},
                    ${JSON.stringify({ principal: allowed, interestRate: BANK_LOAN.interestRate, repayAmount, dueAt })}, ${at})`,
       sql`INSERT INTO nation_stat_history (nation_id, day, treasury, income, power, equipment, created_at)
            VALUES (${nation.id}, ${dayKey(at)},
@@ -166,7 +166,7 @@ export async function takeLoan(db: Db, nation: NationRow, principal: number, now
     nationId: nation.id,
     kind: 'bank',
     title: 'وام بانکی دریافت شد',
-    body: `وام ${allowed.toLocaleString('en-US')} سکه‌ای به خزانه واریز شد. مبلغ بازپرداخت ${repayAmount.toLocaleString('en-US')} سکه (سود ۱۰٪) تا ${new Date(dueAt * 1000).toISOString().slice(0, 10)}.`,
+    body: `وام ${allowed.toLocaleString('en-US')}$‌ای به خزانه واریز شد. مبلغ بازپرداخت ${repayAmount.toLocaleString('en-US')}$ (سود ۱۰٪) تا ${new Date(dueAt * 1000).toISOString().slice(0, 10)}.`,
   });
   return { principal: allowed, repayAmount, dueAt, treasury: Number(after?.treasury ?? nation.treasury + allowed) };
 }
@@ -181,7 +181,7 @@ export async function repayLoan(db: Db, nation: NationRow, now = nowSeconds(), p
   if (!Number.isFinite(repayAmount) || repayAmount <= 0) throw ApiError.validation('مبلغ بازپرداخت نامعتبر است.');
   if (repayAmount > fullAmount) throw ApiError.validation('مبلغ بازپرداخت بیشتر از باقی‌ماندهٔ بدهی است.');
   if (nation.treasury < repayAmount) {
-    throw ApiError.validation(`موجودی خزانه (${nation.treasury.toLocaleString('en-US')} سکه) برای بازپرداخت وام (${repayAmount.toLocaleString('en-US')} سکه) کافی نیست.`);
+    throw ApiError.validation(`موجودی خزانه (${nation.treasury.toLocaleString('en-US')}$) برای بازپرداخت وام (${repayAmount.toLocaleString('en-US')}$) کافی نیست.`);
   }
   const isPartial = repayAmount < fullAmount;
   const at = now;
@@ -196,7 +196,7 @@ export async function repayLoan(db: Db, nation: NationRow, now = nowSeconds(), p
                                     idempotency_key, reference_type, reference_id, reason, meta, created_at)
            VALUES (${uuid()}, ${nation.id}, 'loan_repayment', ${-repayAmount}, ${nation.treasury}, ${nation.treasury - repayAmount}, 'coin',
                    ${idempotencyKey}, 'nation_loan', ${loan.id},
-                   ${`تسویه وام بانکی ${Number(loan.principal).toLocaleString('en-US')} سکه‌ای (سود ۱۰٪)`},
+                   ${`تسویه وام بانکی ${Number(loan.principal).toLocaleString('en-US')}$‌ای (سود ۱۰٪)`},
                    ${JSON.stringify({ principal: Number(loan.principal), interestRate: Number(loan.interest_rate), repayAmount })}, ${at})`,
       sql`INSERT INTO nation_stat_history (nation_id, day, treasury, income, power, equipment, created_at)
            VALUES (${nation.id}, ${dayKey(at)},
