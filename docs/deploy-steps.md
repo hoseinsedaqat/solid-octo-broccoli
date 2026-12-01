@@ -99,7 +99,7 @@ npx wrangler deploy --config apps/worker/wrangler.jsonc
 
 ```bash
 npx wrangler d1 migrations apply DB --remote --config apps/worker/wrangler.jsonc
-#   ✅ 0001_init.sql … 0019_equipment_tiers.sql
+#   ✅ 0001_init.sql … 0020_cities_economic_media.sql
 #   ⚠️ اگر قبلاً deploy داشتید، مایگریشن‌های زیر با همین دستور روی ریموت اعمال می‌شوند — بدون آن‌ها ربات و مینی‌اپ خطا می‌دهند:
 #      0011 (دین/حکومت، رضایت/ثبات، بازار ارز، missile_strikes، disasters، war_declarations)
 #      0013 (missile_strikes + wars.attack_type + تحریم/امداد/تجارت)
@@ -111,6 +111,8 @@ npx wrangler d1 migrations apply DB --remote --config apps/worker/wrangler.jsonc
 #            ⚠️ 0018 «در محل» ویرایش شد (قبل از merge) — اگر قبلاً نسخهٔ قدیمی 0018 را زده‌اید، همین دستور دوباره اجرا شود (مطلق/idempotent است)
 #      0019 (⭐ سطوح VIP فروشگاه: ALTER TABLE equipment_templates ADD COLUMN min_tier + قفل tier روی ۳۷۴ قلم تجهیزات + سینک feature_flags)
 #            ⚠️ 0019 حتماً «قبل از deploy» اعمال شود — بدون آن ستون min_tier وجود ندارد و فروشگاه خطا می‌دهد
+#      0020 (🏙️ شهر اختصاصی: جدول nation_cities — وضعیت building/active، نام یکتا برای هر کشور)
+#            ⚠️ بدون 0020، ساخت‌وساز/اقتصاد/دارایی/کرون «city_sweep» و پیام «شهر جدید ساخته شد!» کار نمی‌کنند
 
 npx wrangler d1 execute DB --remote --file=apps/worker/seeds/seed.sql --config apps/worker/wrangler.jsonc
 #   🚣 بذر پایه (۴۰ آیتم، ۱۸ دسته، بسته اولیه)

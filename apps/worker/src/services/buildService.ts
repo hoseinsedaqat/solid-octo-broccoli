@@ -1,4 +1,4 @@
-import { BUILDINGS, BUILDING_MAX_LEVEL, BUILDING_UPGRADE_COST_FACTOR, MAX_CONCURRENT_PROJECTS, type BuildingKey } from '@ww/shared';
+import { BUILDINGS, BUILDING_MAX_LEVEL, BUILDING_UPGRADE_COST_FACTOR, MAX_CONCURRENT_PROJECTS, ECONOMIC_PROJECTS, type BuildingKey, type EconomicProjectDef } from '@ww/shared';
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
@@ -9,6 +9,7 @@ import { audit } from './auditService';
 import { notify } from './notificationService';
 import { publishToChannel } from './channelService';
 import { escapeHtml } from '../bot/telegram';
+import { citySummary } from './cityService';
 import type { Env } from '../types';
 
 export interface BuildingView {
@@ -30,6 +31,8 @@ export interface BuildingView {
   capacityAfter: number | null;
   /** پروژۀ باز برای همین ساختمان (اگر در حال ساخت/ارتقاست) */
   activeProjectId: string | null;
+  /** درآمد روزانه (فقط پروژه‌های درآمدزا؛ null برای سازه‌های عادی) */
+  dailyIncome: number | null;
 }
 
 export interface BuildProjectView {
@@ -56,6 +59,12 @@ export function buildSpeed(env: { BUILD_SPEED?: string | undefined } | null | un
 }
 
 const BUILDING_BY_KEY = new Map(BUILDINGS.map((b) => [b.key, b] as const));
+const ECONOMIC_BY_KEY = new Map(ECONOMIC_PROJECTS.map((b) => [b.key, b] as const));
+type AnyBuildDef = (typeof BUILDINGS)[number] | EconomicProjectDef;
+const lookupDef = (key: string): AnyBuildDef | undefined => BUILDING_BY_KEY.get(key as BuildingKey) ?? ECONOMIC_BY_KEY.get(key);
+/** برای ربات/مینی‌اپ: تعریف سازه/پروژه را بر اساس کلید برمی‌گرداند (یا undefined) */
+export const lookupBuildDef = lookupDef;
+const isEconomicDef = (d: AnyBuildDef): d is EconomicProjectDef => 'dailyIncome' in d;
 
 /** اعلام «پروژهٔ جدید تکمیل شد!» در کانال رسمی — فقط پس از ثبت موفق پروژه در دیتابیس */
 async function announceProjectCompletion(
@@ -72,11 +81,13 @@ async function announceProjectCompletion(
       sql`SELECT id, name, flag FROM nations WHERE id = ${nationId}`,
     );
     if (!nation) return;
-    const def = BUILDING_BY_KEY.get(project.building_key as BuildingKey);
+    const def = lookupDef(project.building_key);
     let effectLine = '';
-    if (def?.grant.kind === 'fortification') {
+    if (def && isEconomicDef(def)) {
+      effectLine = `درآمد روزانه: <b>+${def.dailyIncome.toLocaleString('en-US')}$</b> (از این پس به درآمد ملی افزوده می‌شود)`;
+    } else if (def && def.grant.kind === 'fortification') {
       effectLine = `اثر پروژه: <b>+${def.grant.quantity}</b> سطح استحکامات`;
-    } else if (def?.grant.kind === 'units') {
+    } else if (def && def.grant.kind === 'units') {
       const t = await db.first<{ name_fa: string }>(
         sql`SELECT name_fa FROM equipment_templates WHERE code = ${def.grant.templateCode ?? ''}`,
       );
@@ -127,7 +138,7 @@ export async function sweepBuildProjects(db: Db, nationId: number, now = nowSeco
          ORDER BY completes_at ASC`,
   );
   for (const project of due) {
-    const building = BUILDING_BY_KEY.get(project.building_key as BuildingKey);
+    const building = lookupDef(project.building_key);
     if (!building) {
       // unknown building in a project: remove the project so it can't wedge the pipeline, but never grant effects for it
       await db.run(sql`DELETE FROM nation_build_projects WHERE id = ${project.id}`);
@@ -140,7 +151,9 @@ export async function sweepBuildProjects(db: Db, nationId: number, now = nowSeco
            ON CONFLICT (nation_id, building_key) DO UPDATE SET level = ${project.level}`,
       sql`DELETE FROM nation_build_projects WHERE id = ${project.id}`,
     ];
-    if (building.grant.kind === 'units') {
+    if (isEconomicDef(building)) {
+      // income is derived from the nation_buildings row at income time — no grant statements needed
+    } else if (building.grant.kind === 'units') {
       const template = await db.first<{ id: number }>(
         sql`SELECT id FROM equipment_templates WHERE code = ${building.grant.templateCode}`,
       );
@@ -206,6 +219,31 @@ export async function buildState(db: Db, nation: NationRow, now = nowSeconds(), 
   const built = new Map(rows.map((r) => [String(r.building_key), { builtAt: Number(r.built_at), level: Number(r.level) || 1 }]));
   const projectByKey = new Map(projects.map((p) => [p.building_key, p]));
 
+  const economicViews: BuildingView[] = ECONOMIC_PROJECTS.map((p) => {
+    const row = built.get(p.key);
+    const proj = projectByKey.get(p.key);
+    const isBuilt = Boolean(row);
+    return {
+      key: p.key,
+      emoji: p.emoji,
+      nameFa: p.nameFa,
+      descFa: p.descFa,
+      cost: p.cost,
+      built: isBuilt,
+      builtAt: row ? toIso(row.builtAt) : null,
+      level: isBuilt ? 1 : 0,
+      nextAction: 'max' as const, // وقتی ساخته شد، دیگر ارتقا ندارد
+      nextCost: 0,
+      nextDurationSeconds: p.durationSeconds,
+      upgradeCost: 0,
+      grant: { kind: 'income', quantity: p.dailyIncome },
+      capacityNow: null,
+      capacityAfter: null,
+      activeProjectId: proj?.id ?? null,
+      dailyIncome: p.dailyIncome,
+    };
+  }).map((v) => (v.built ? v : { ...v, nextAction: 'build' as const, nextCost: v.cost }));
+
   const buildings: BuildingView[] = BUILDINGS.map((b) => {
     const row = built.get(b.key);
     const level = row?.level ?? 0;
@@ -234,11 +272,13 @@ export async function buildState(db: Db, nation: NationRow, now = nowSeconds(), 
       capacityNow: b.key === 'barracks' ? barracksCapacity(level) : null,
       capacityAfter: b.key === 'barracks' ? barracksCapacity(level + 1) : null,
       activeProjectId: proj?.id ?? null,
+      dailyIncome: null,
     };
   });
+  buildings.push(...economicViews);
 
   const projectViews: BuildProjectView[] = projects.map((p) => {
-    const b = BUILDING_BY_KEY.get(p.building_key as BuildingKey);
+    const b = lookupDef(p.building_key);
     const total = Math.max(1, p.completes_at - p.started_at);
     const progress = Math.min(100, Math.max(0, Math.floor(((now - p.started_at) / total) * 100)));
     const remaining = Math.max(0, p.completes_at - now);
@@ -259,6 +299,13 @@ export async function buildState(db: Db, nation: NationRow, now = nowSeconds(), 
     };
   });
 
+  let cities: Awaited<ReturnType<typeof citySummary>> | null = null;
+  try {
+    cities = await citySummary(db, nation.id, now, env);
+  } catch (err) {
+    console.error('[build] خوانش شهرها ناموفق بود (مایگریشن 0020؟):', err instanceof Error ? err.message : err);
+  }
+
   return {
     treasury: nation.treasury,
     buildings,
@@ -268,6 +315,7 @@ export async function buildState(db: Db, nation: NationRow, now = nowSeconds(), 
     maxConcurrent: MAX_CONCURRENT_PROJECTS,
     activeProjectCount: projectViews.length,
     maxLevel: BUILDING_MAX_LEVEL,
+    cities,
   };
 }
 
@@ -296,8 +344,9 @@ export async function construct(
   speed = 1,
   env?: Partial<Env>,
 ): Promise<ConstructResult> {
-  const building = BUILDING_BY_KEY.get(key as BuildingKey);
+  const building = lookupDef(key);
   if (!building) throw ApiError.validation('سازهٔ انتخاب‌شده معتبر نیست.');
+  const isEconomic = isEconomicDef(building);
 
   await sweepBuildProjects(db, nation.id, now, env);
 
@@ -307,6 +356,9 @@ export async function construct(
   const active = await db.all<{ id: string }>(
     sql`SELECT id FROM nation_build_projects WHERE nation_id = ${nation.id}`,
   );
+  if (isEconomic && existing) {
+    throw ApiError.conflict('این پروژهٔ ملی قبلاً تکمیل شده است.');
+  }
   const kind: 'build' | 'upgrade' = existing ? 'upgrade' : 'build';
   const currentLevel = Number(existing?.level ?? 0);
   if (kind === 'upgrade' && currentLevel >= BUILDING_MAX_LEVEL) {

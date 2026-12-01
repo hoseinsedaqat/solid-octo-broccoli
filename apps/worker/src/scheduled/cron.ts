@@ -9,6 +9,7 @@ import { purgeExpiredSessions } from '../services/authService';
 import { isCronPaused, markJob, record, snapshotQuota, flushQuota } from '../services/quotaService';
 import { autoResolveDueStrikes } from '../services/strikeService';
 import { sweepBuildProjects } from '../services/buildService';
+import { sweepCities } from '../services/cityService';
 import { sweepRepairProjects } from '../services/reconstructionService';
 import { autoDisasterJob } from '../services/disasterService';
 import { publishToChannel } from '../services/channelService';
@@ -78,6 +79,7 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   await run('war_expiry', () => warExpiryJob(db, settings, now));
   await run('strikes', () => strikeJob(db, env, now));
   await run('build_sweep', () => buildSweepJob(db, env, now));
+  await run('city_sweep', () => citySweepJob(db, env, now));
   await run('repair_sweep', () => repairSweepJob(db, env, now));
   if (paused) {
     push({ job: 'ranking', processed: 0, ok: true, detail: 'skipped:quota-guard' });
@@ -103,6 +105,18 @@ async function buildSweepJob(db: Db, env: Env, now: number): Promise<JobOutput> 
   let done = 0;
   for (const r of rows) {
     done += await sweepBuildProjects(db, Number(r.nation_id), now, env);
+  }
+  return { processed: done, detail: String(done) };
+}
+
+/** شهرهای اختصاصیِ سررسیده را تکمیل می‌کند و خبر تکمیل را منتشر می‌کند */
+async function citySweepJob(db: Db, env: Env, now: number): Promise<JobOutput> {
+  const rows = await db.all<{ nation_id: number }>(
+    sql`SELECT DISTINCT nation_id FROM nation_cities WHERE status = 'building' AND completes_at <= ${now} LIMIT 25`,
+  );
+  let done = 0;
+  for (const r of rows) {
+    done += await sweepCities(db, Number(r.nation_id), now, env);
   }
   return { processed: done, detail: String(done) };
 }
@@ -255,6 +269,9 @@ export async function triggerJobsManually(env: Env, db: Db, jobs: string[]): Pro
         break;
       case 'build_sweep':
         await runOne(job, () => buildSweepJob(db, env, now));
+        break;
+      case 'city_sweep':
+        await runOne(job, () => citySweepJob(db, env, now));
         break;
       case 'repair_sweep':
         await runOne(job, () => repairSweepJob(db, env, now));

@@ -102,6 +102,7 @@ export function PlayerHome() {
           <Stat label="بردها" value={fa(nation.winsCount)} />
         </Grid>
         <div className="mt-2 flex flex-wrap gap-1 text-[11px] text-slate-400">
+          <span className="rounded-full bg-white/5 px-2 py-1">🏙️ شهرها: {fa(view?.cities?.count ?? 0)}{view?.cities?.cities?.length ? ` — ${view.cities.cities.map((c: any) => c.name).join('، ')}` : ''}</span>
           {['tanks', 'fighters', 'missiles', 'radars', 'soldiers'].map((k) => (
             <span key={k} className="rounded-full bg-white/5 px-2 py-1">
               {categoryLabel(k)}

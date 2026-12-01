@@ -27,7 +27,7 @@ function reconstructionDurationSeconds(fullDurationSeconds, damagePercent, speed
   if (factor === 0) return 0;
   return Math.max(120, Math.round(fullDurationSeconds * pct * factor / 100));
 }
-var EQUIPMENT_CATEGORIES, STARTER_PACK, TIER_BASE_DAILY_INCOME, STARTER_ECONOMY, TIER_STARTER_TREASURY, TIER_RANK, TIER_LABEL_FA, FACTORY_COUNT_IN_STARTER, MINE_COUNT_IN_STARTER, DERIVED_FACTORY_INCOME_PER_UNIT, DERIVED_MINE_INCOME_PER_UNIT, RELATION_STATUSES, RELATION_LABELS_FA, ROLES, RESOURCES, RESOURCE_KEYS, REFINED_PRODUCTS, REFINERY_RECIPES, TRADE_PARTNERS, IMPORT_SHIPPING_FEE, CONTRACT_TERM_DAYS, CONTRACT_TYPES, BUDGET_POTS, BUILDINGS, BUILDING_UPGRADE_COST_FACTOR, BUILDING_MAX_LEVEL, MAX_CONCURRENT_PROJECTS, BUILDING_KEYS, RECONSTRUCTION_MAX_INCOME_LOSS, RECONSTRUCTION_CATEGORIES, RECONSTRUCTION_DEFS, BANK_LOAN, TRANSACTION_TYPE_LABELS_FA, WAR_STATUS_LABELS_FA, DIPLOMACY_REQUEST_KINDS, STATEMENT_STATUS_LABELS_FA, RANKING_METRICS, DEFAULT_RANKING_WEIGHTS, DEFAULT_BATTLE_PARAMS, DEFAULT_PROFILE_RULES, DEFAULT_DIPLOMACY_RULES, DEFAULT_ECONOMY_RULES, FEATURE_FLAGS, GAME_SETTING_KEYS, DEFAULT_BRANDING, DEFAULT_QUOTA_GUARD, ROUTES, PLAYER_PAGES, PLAYER_PAGE_META, ADMIN_SECTIONS, MAX_STATEMENT_CHARS, MIN_STATEMENT_CHARS, DEFENSE_ARRANGEMENT, DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN, DAILY_PRIZES;
+var EQUIPMENT_CATEGORIES, STARTER_PACK, TIER_BASE_DAILY_INCOME, STARTER_ECONOMY, TIER_STARTER_TREASURY, TIER_RANK, TIER_LABEL_FA, FACTORY_COUNT_IN_STARTER, MINE_COUNT_IN_STARTER, DERIVED_FACTORY_INCOME_PER_UNIT, DERIVED_MINE_INCOME_PER_UNIT, RELATION_STATUSES, RELATION_LABELS_FA, ROLES, RESOURCES, RESOURCE_KEYS, REFINED_PRODUCTS, REFINERY_RECIPES, TRADE_PARTNERS, IMPORT_SHIPPING_FEE, CONTRACT_TERM_DAYS, CONTRACT_TYPES, BUDGET_POTS, BUILDINGS, BUILDING_UPGRADE_COST_FACTOR, BUILDING_MAX_LEVEL, MAX_CONCURRENT_PROJECTS, BUILDING_KEYS, RECONSTRUCTION_MAX_INCOME_LOSS, RECONSTRUCTION_CATEGORIES, RECONSTRUCTION_DEFS, BANK_LOAN, TRANSACTION_TYPE_LABELS_FA, WAR_STATUS_LABELS_FA, DIPLOMACY_REQUEST_KINDS, STATEMENT_STATUS_LABELS_FA, RANKING_METRICS, DEFAULT_RANKING_WEIGHTS, DEFAULT_BATTLE_PARAMS, DEFAULT_PROFILE_RULES, DEFAULT_DIPLOMACY_RULES, DEFAULT_ECONOMY_RULES, FEATURE_FLAGS, GAME_SETTING_KEYS, DEFAULT_BRANDING, DEFAULT_QUOTA_GUARD, ROUTES, PLAYER_PAGES, PLAYER_PAGE_META, ADMIN_SECTIONS, MAX_STATEMENT_CHARS, MIN_STATEMENT_CHARS, DEFENSE_ARRANGEMENT, DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN, DAILY_PRIZES, ECONOMIC_PROJECTS, ECONOMIC_PROJECT_KEYS, CITY_CAPACITY_RAILWAY_KEY, CITY_COST, CITY_DAILY_INCOME, CITY_BUILD_SECONDS, CITY_BASE_CAPACITY, CITY_NAME_MIN, CITY_NAME_MAX;
 var init_constants = __esm({
   "shared/src/constants.ts"() {
     "use strict";
@@ -466,11 +466,29 @@ var init_constants = __esm({
       { key: "coins_5000", emoji: "\u{1F4B0}", labelFa: "\u06F5\u06F0\u06F0\u06F0$", kind: "coins" },
       { key: "coins_800", emoji: "\u{1F4B0}", labelFa: "\u06F8\u06F0\u06F0$", kind: "coins" }
     ];
+    ECONOMIC_PROJECTS = [
+      { key: "airport", emoji: "\u2708\uFE0F", nameFa: "\u0641\u0631\u0648\u062F\u06AF\u0627\u0647 \u0628\u06CC\u0646\u200C\u0627\u0644\u0645\u0644\u0644\u06CC", descFa: "\u0627\u062A\u0635\u0627\u0644 \u06A9\u0634\u0648\u0631 \u0628\u0647 \u0634\u0631\u06CC\u0627\u0646\u200C\u0647\u0627\u06CC \u0647\u0648\u0627\u06CC\u06CC \u062C\u0647\u0627\u0646", cost: 7e5, durationSeconds: 21600, dailyIncome: 1e6, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u0654 \u0645\u0644\u06CC" },
+      { key: "seaport", emoji: "\u{1F6A2}", nameFa: "\u0628\u0646\u062F\u0631 \u062A\u062C\u0627\u0631\u06CC", descFa: "\u062F\u0631\u0648\u0627\u0632\u0647\u0654 \u0645\u0628\u0627\u062F\u0644\u0627\u062A \u062A\u062C\u0627\u0631\u06CC \u0648 \u062F\u0631\u06CC\u0627\u06CC\u06CC", cost: 9e5, durationSeconds: 21600, dailyIncome: 12e5, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u0654 \u0645\u0644\u06CC" },
+      { key: "university", emoji: "\u{1F393}", nameFa: "\u062F\u0627\u0646\u0634\u06AF\u0627\u0647 \u0645\u0644\u06CC", descFa: "\u0646\u06CC\u0631\u0648\u06CC \u0627\u0646\u0633\u0627\u0646\u06CC \u0645\u062A\u062E\u0635\u0635 \u0648 \u062F\u0627\u0646\u0634\u200C\u0628\u0646\u06CC\u0627\u0646", cost: 5e5, durationSeconds: 21600, dailyIncome: 9e5, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u0654 \u0645\u0644\u06CC" },
+      { key: "tech_center", emoji: "\u{1F4BB}", nameFa: "\u0645\u0631\u06A9\u0632 \u0641\u0646\u0627\u0648\u0631\u06CC", descFa: "\u0642\u0637\u0628 \u0641\u0646\u0627\u0648\u0631\u06CC \u0648 \u0627\u0642\u062A\u0635\u0627\u062F \u062F\u06CC\u062C\u06CC\u062A\u0627\u0644", cost: 8e5, durationSeconds: 21600, dailyIncome: 14e5, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u0654 \u0645\u0644\u06CC" },
+      { key: "mall", emoji: "\u{1F3EC}", nameFa: "\u0645\u0631\u06A9\u0632 \u062E\u0631\u06CC\u062F \u0628\u0632\u0631\u06AF", descFa: "\u0645\u0648\u062A\u0648\u0631 \u062A\u062C\u0627\u0631\u062A \u0648 \u0645\u0635\u0631\u0641 \u062F\u0627\u062E\u0644\u06CC", cost: 4e5, durationSeconds: 21600, dailyIncome: 9e5, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u0654 \u0645\u0644\u06CC" },
+      { key: "hydro_dam", emoji: "\u26A1", nameFa: "\u0633\u062F \u0648 \u0646\u06CC\u0631\u0648\u06AF\u0627\u0647 \u0628\u0631\u0642\u200C\u0622\u0628\u06CC", descFa: "\u0627\u0646\u0631\u0698\u06CC \u067E\u0627\u06A9 \u0648 \u067E\u0627\u06CC\u062F\u0627\u0631 \u0645\u0644\u06CC", cost: 7e5, durationSeconds: 21600, dailyIncome: 11e5, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u0654 \u0645\u0644\u06CC" },
+      { key: "hotel", emoji: "\u{1F3E8}", nameFa: "\u0647\u062A\u0644 \u0628\u06CC\u0646\u200C\u0627\u0644\u0645\u0644\u0644\u06CC", descFa: "\u06AF\u0631\u062F\u0634\u06AF\u0631\u06CC \u0644\u0648\u06A9\u0633 \u0648 \u0648\u0631\u0648\u062F \u0627\u0631\u0632", cost: 35e4, durationSeconds: 21600, dailyIncome: 9e5, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u0654 \u0645\u0644\u06CC" },
+      { key: "hsr", emoji: "\u{1F684}", nameFa: "\u0631\u0627\u0647\u200C\u0622\u0647\u0646 \u0633\u0631\u06CC\u0639\u200C\u0627\u0644\u0633\u06CC\u0631", descFa: "\u0627\u062A\u0635\u0627\u0644 \u0633\u0631\u06CC\u0639 \u0645\u0631\u0627\u06A9\u0632 \u062C\u0645\u0639\u06CC\u062A\u06CC\u061B \u0638\u0631\u0641\u06CC\u062A \u0634\u0647\u0631 \u0631\u0627 +\u06F1 \u0645\u06CC\u200C\u06A9\u0646\u062F", cost: 6e5, durationSeconds: 21600, dailyIncome: 1e6, categoryFa: "\u067E\u0631\u0648\u0698\u0647\u0654 \u0645\u0644\u06CC" }
+    ];
+    ECONOMIC_PROJECT_KEYS = ECONOMIC_PROJECTS.map((p) => p.key);
+    CITY_CAPACITY_RAILWAY_KEY = "hsr";
+    CITY_COST = 1e6;
+    CITY_DAILY_INCOME = 9e5;
+    CITY_BUILD_SECONDS = 86400;
+    CITY_BASE_CAPACITY = 1;
+    CITY_NAME_MIN = 2;
+    CITY_NAME_MAX = 40;
   }
 });
 
 // shared/src/attack.ts
-var ATTACK_CATEGORY_MAP, ATTACK_TYPE_MULTIPLIER, normalizeAttackType, attackCategoryAllowed, typeMultiplier;
+var ATTACK_CATEGORY_MAP, ATTACK_TYPE_MULTIPLIER, normalizeAttackType, attackCategoryAllowed, typeMultiplier, attackTypeLabelFa, attackTypeNameFa, ATTACK_MEDIA, CITY_PREVIEW_MEDIA;
 var init_attack = __esm({
   "shared/src/attack.ts"() {
     "use strict";
@@ -491,6 +509,14 @@ var init_attack = __esm({
       if (!t || !categoryKey) return 1;
       return ATTACK_TYPE_MULTIPLIER[t][categoryKey] ?? 1;
     };
+    attackTypeLabelFa = (type) => normalizeAttackType(type) === "land" ? "\u{1FA96} \u0632\u0645\u06CC\u0646\u06CC" : normalizeAttackType(type) === "naval" ? "\u{1F6A2} \u062F\u0631\u06CC\u0627\u06CC\u06CC" : "\u2708\uFE0F \u0647\u0648\u0627\u06CC\u06CC";
+    attackTypeNameFa = (type) => normalizeAttackType(type) === "land" ? "\u0632\u0645\u06CC\u0646\u06CC" : normalizeAttackType(type) === "naval" ? "\u062F\u0631\u06CC\u0627\u06CC\u06CC" : "\u0647\u0648\u0627\u06CC\u06CC";
+    ATTACK_MEDIA = {
+      land: { scene: "/media/attack-ground.jpg", advance: "/media/soldier-advance.jpg" },
+      air: { scene: "/media/attack-air.jpg", advance: "/media/soldier-advance.jpg" },
+      naval: { scene: "/media/attack-naval.jpg", advance: "/media/soldier-advance.jpg" }
+    };
+    CITY_PREVIEW_MEDIA = "/media/city-preview.jpg";
   }
 });
 
@@ -5016,6 +5042,9 @@ var init_telegram_auth = __esm({
 });
 
 // apps/worker/src/core/format.ts
+function faNum(n) {
+  return Math.trunc(Number(n) || 0).toLocaleString("fa-IR");
+}
 function formatNumber(value, digits = 0) {
   return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
@@ -5044,6 +5073,12 @@ function humanDuration(seconds) {
 }
 function truncate(text, max = 4e3) {
   return text.length <= max ? text : `${text.slice(0, max - 1)}\u2026`;
+}
+function faDateLong(at) {
+  return new Date(at * 1e3).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" });
+}
+function faTimeShort(at) {
+  return new Date(at * 1e3).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
 }
 var init_format = __esm({
   "apps/worker/src/core/format.ts"() {
@@ -5223,6 +5258,48 @@ var init_telegram = __esm({
           disable_web_page_preview: opts.disablePreview !== false,
           ...Object.keys(reply_markup).length ? { reply_markup } : {}
         });
+      }
+      /**
+       * ارسال عکس از طریق Bot API — `photo` می‌تواند URL عمومی باشد (تلگرام خودش دانلود می‌کند).
+       * کپشن حداکثر ۱۰۲۴ نویسه (محدودیت تلگرام) — truncate امن اعمال می‌شود.
+       */
+      async sendPhoto(chatId, photo, caption, opts = {}) {
+        const reply_markup = opts.inline?.length ? { inline_keyboard: opts.inline } : void 0;
+        return this.call("sendPhoto", {
+          chat_id: chatId,
+          photo,
+          ...caption ? { caption: truncate(caption, 1024), parse_mode: "HTML" } : {},
+          ...reply_markup ? { reply_markup } : {}
+        });
+      }
+      /** ارسال فایل انیمیشن (GIF/MP4) — `animation` می‌تواند URL عمومی باشد */
+      async sendAnimation(chatId, animation, caption, opts = {}) {
+        const reply_markup = opts.inline?.length ? { inline_keyboard: opts.inline } : void 0;
+        return this.call("sendAnimation", {
+          chat_id: chatId,
+          animation,
+          ...caption ? { caption: truncate(caption, 1024), parse_mode: "HTML" } : {},
+          ...reply_markup ? { reply_markup } : {}
+        });
+      }
+      /** آلبوم رسانه (۲ تا ۱۰ عکس/فایل)؛ کپشن فقط روی اولین آیتم — parse_mode HTML */
+      async sendMediaGroup(chatId, media) {
+        if (!media.length) throw new Error("sendMediaGroup: media is empty");
+        if (media.length === 1) {
+          const only = media[0];
+          return only.type === "animation" ? [await this.sendAnimation(chatId, only.media, only.caption)] : [await this.sendPhoto(chatId, only.media, only.caption)];
+        }
+        return this.call(
+          "sendMediaGroup",
+          {
+            chat_id: chatId,
+            media: media.slice(0, 10).map((m, i) => ({
+              type: m.type,
+              media: m.media,
+              ...i === 0 && m.caption ? { caption: truncate(m.caption, 1024), parse_mode: "HTML" } : {}
+            }))
+          }
+        );
       }
       async editMessageText(chatId, messageId, text, inline) {
         try {
@@ -5540,6 +5617,7 @@ function incomeFactorFromDamage(rows) {
 function computeCycleIncome(snap, rules) {
   const multiplier = clamp(rules.globalMultiplier, 0, 100);
   const damageFactor = clamp(snap.incomeFactor ?? 1, 0, 1);
+  const cycleSeconds = Math.max(60, snap.cycleSecondsOverride ?? rules.incomeCycleSeconds);
   const flatFactories = snap.nullIncomeFactories ?? snap.factoryCount;
   const flatMines = snap.nullIncomeMines ?? snap.mineCount;
   const starterFlatFactories = snap.starterFlatFactories ?? snap.starterFactoryCount;
@@ -5560,13 +5638,14 @@ function computeCycleIncome(snap, rules) {
     0,
     Math.round((baseMineIncome + rules.mineIncomePerUnit * extraMines + templateMineIncome) * multiplier * damageFactor)
   );
-  const grossIncome = Math.max(0, factoryIncomeEffective + mineIncomeEffective);
+  const projectDailyIncome = Math.max(0, snap.projectDailyIncome ?? 0);
+  const projectIncomeEffective = projectDailyIncome > 0 ? Math.max(0, Math.round(projectDailyIncome * cycleSeconds / 86400 * multiplier * damageFactor)) : 0;
+  const grossIncome = Math.max(0, factoryIncomeEffective + mineIncomeEffective + projectIncomeEffective);
   const taxRate = clamp(snap.taxRateOverride ?? rules.taxRate, 0, 0.95);
   const taxCost = Math.floor(grossIncome * taxRate);
   const maintenanceCost = Math.floor(grossIncome * clamp(rules.maintenanceRate, 0, 0.95)) + Math.max(0, snap.upkeepBase) + Math.max(0, snap.perUnitMaintenance) + Math.max(0, snap.policeUpkeep ?? 0);
   const netIncome = grossIncome - taxCost - maintenanceCost;
-  const cycleSeconds = Math.max(60, snap.cycleSecondsOverride ?? rules.incomeCycleSeconds);
-  return { factoryIncomeEffective, mineIncomeEffective, grossIncome, taxCost, maintenanceCost, netIncome, cycleSeconds };
+  return { factoryIncomeEffective, mineIncomeEffective, projectIncomeEffective, grossIncome, taxCost, maintenanceCost, netIncome, cycleSeconds };
 }
 function clamp(v, min, max) {
   if (!Number.isFinite(v)) return min;
@@ -5742,6 +5821,20 @@ async function computeNation(db, nation, settings, opts = {}) {
   } catch (err) {
     console.error("[economy] \u062E\u0648\u0627\u0646\u062F\u0646 \u062E\u0633\u0627\u0631\u062A \u0633\u0627\u062E\u062A\u0627\u0631\u06CC \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F (\u0622\u06CC\u0627 \u0645\u0627\u06CC\u06AF\u0631\u06CC\u0634\u0646 0017 \u0627\u0639\u0645\u0627\u0644 \u0634\u062F\u0647\u061F):", err instanceof Error ? err.message : err);
   }
+  let projectDailyIncome = 0;
+  try {
+    const built = await db.all(
+      sql`SELECT building_key FROM nation_buildings WHERE nation_id = ${nation.id}`
+    );
+    const incomeByKey = new Map(ECONOMIC_PROJECTS.map((p) => [p.key, p.dailyIncome]));
+    for (const row of built) projectDailyIncome += incomeByKey.get(String(row.building_key)) ?? 0;
+    const cityRow = await db.first(
+      sql`SELECT COUNT(*) AS c FROM nation_cities WHERE nation_id = ${nation.id} AND status = 'active'`
+    );
+    projectDailyIncome += Number(cityRow?.c ?? 0) * CITY_DAILY_INCOME;
+  } catch (err) {
+    console.error("[economy] \u062E\u0648\u0627\u0646\u062F\u0646 \u067E\u0631\u0648\u0698\u0647\u200C\u0647\u0627\u06CC \u062F\u0631\u0622\u0645\u062F\u0632\u0627/\u0634\u0647\u0631\u0647\u0627 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F (\u0645\u0627\u06CC\u06AF\u0631\u06CC\u0634\u0646 0020\u061F):", err instanceof Error ? err.message : err);
+  }
   const snap = {
     factoryIncome: Number(economyRow?.factory_income ?? 0),
     mineIncome: Number(economyRow?.mine_income ?? 0),
@@ -5760,7 +5853,8 @@ async function computeNation(db, nation, settings, opts = {}) {
     policeUpkeep: Math.max(0, Number(ext?.police ?? 0) * POLICE_UPKEEP_PER_DAY),
     starterFlatFactories: economyRow?.starter_flat_factories ?? null,
     starterFlatMines: economyRow?.starter_flat_mines ?? null,
-    incomeFactor
+    incomeFactor,
+    projectDailyIncome
   };
   const income = computeCycleIncome(snap, settings.economy);
   const power = computePower(inventory, weights, {
@@ -6237,6 +6331,457 @@ var init_financeService = __esm({
   }
 });
 
+// apps/worker/src/services/newsService.ts
+async function publish(db, input, isActive = true) {
+  const at = nowSeconds();
+  const row = await db.first(
+    sql`INSERT INTO announcements (kind, title, body, audience, nation_id, target_nation_id, statement_id, war_id, is_active, created_at)
+         VALUES (${input.kind}, ${input.title.slice(0, 120)}, ${input.body.slice(0, 1200)},
+                 ${input.targetNationId ? "nation" : "global"}, ${input.nationId ?? null}, ${input.targetNationId ?? null},
+                 ${input.statementId ?? null}, ${input.warId ?? null}, ${isActive ? 1 : 0}, ${at})
+         RETURNING id`
+  );
+  return Number(row?.id ?? 0);
+}
+async function adminBroadcast(db, input, actor, botToken) {
+  if (!input.title.trim() || !input.body.trim()) throw ApiError.validation("\u0639\u0646\u0648\u0627\u0646 \u0648 \u0645\u062A\u0646 \u0627\u0637\u0644\u0627\u0639\u06CC\u0647 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A.");
+  const id = await publish(db, {
+    kind: "admin",
+    title: input.title.trim(),
+    body: input.body.trim(),
+    targetNationId: input.targetNationId ?? null
+  });
+  if (input.targetNationId) {
+    await notify(db, {
+      nationId: input.targetNationId,
+      kind: "admin",
+      title: `\u{1F4E2} ${input.title.trim()}`,
+      body: input.body.trim()
+    });
+  }
+  await audit(db, { actor, action: "announcement.publish", targetType: "announcement", targetId: id, after: input });
+  return { id, audience: input.targetNationId ? "nation" : "global", botTokenProvided: Boolean(botToken) };
+}
+async function listRankings(db, settings, opts = {}) {
+  const limit = Math.min(100, Math.max(1, opts.limit ?? 20));
+  if (opts.metric === "development") {
+    const devRows = await db.all(
+      sql`SELECT n.id, n.name, n.flag, n.leader_name, n.treasury, n.military_power, n.economic_score,
+                 n.equipment_count, n.wins_count, COALESCE(e.net_income, 0) AS net_income,
+                 COALESCE(b.c, 0) AS development
+            FROM nations n
+            LEFT JOIN nation_economy e ON e.nation_id = n.id
+            LEFT JOIN (SELECT nation_id, COUNT(*) AS c FROM nation_buildings GROUP BY nation_id) b ON b.nation_id = n.id
+           WHERE n.status <> 'dissolved'
+           ORDER BY development DESC, n.total_score DESC
+           LIMIT 500`
+    );
+    return devRows.map((r, i) => ({
+      rank: i + 1,
+      nationId: Number(r.id),
+      name: String(r.name),
+      flag: String(r.flag),
+      leaderName: String(r.leader_name),
+      score: Number(r.development),
+      metrics: { development: Number(r.development) },
+      raw: {
+        treasury: Number(r.treasury),
+        income: Number(r.net_income),
+        militaryPower: Number(r.military_power),
+        equipmentCount: Number(r.equipment_count),
+        warWins: Number(r.wins_count),
+        economicScore: Number(r.economic_score),
+        development: Number(r.development)
+      }
+    })).slice(0, limit);
+  }
+  const rows = await db.all(
+    sql`SELECT n.id, n.name, n.flag, n.leader_name, n.treasury, n.military_power, n.economic_score,
+               n.equipment_count, n.wins_count, COALESCE(e.net_income, 0) AS net_income
+          FROM nations n LEFT JOIN nation_economy e ON e.nation_id = n.id
+         WHERE n.status <> 'dissolved'
+         ORDER BY n.military_power DESC LIMIT 500`
+  );
+  const byPower = [...rows].sort(
+    (a, b) => Number(b.military_power) - Number(a.military_power) || Number(b.wins_count) - Number(a.wins_count) || Number(b.equipment_count) - Number(a.equipment_count) || Number(a.id) - Number(b.id)
+  );
+  const powerRank = new Map(byPower.map((r, i) => [Number(r.id), i + 1]));
+  const metric = opts.metric ?? "military_power";
+  const ordered = metric === "military_power" ? byPower : [...rows].sort((a, b) => metricValue(b, metric) - metricValue(a, metric) || powerRank.get(Number(a.id)) - powerRank.get(Number(b.id)));
+  return ordered.slice(0, limit).map((r) => ({
+    rank: powerRank.get(Number(r.id)),
+    nationId: Number(r.id),
+    name: String(r.name),
+    flag: String(r.flag),
+    leaderName: String(r.leader_name),
+    score: metricValue(r, metric),
+    metrics: { [metric]: metricValue(r, metric), militaryPower: Number(r.military_power) },
+    raw: {
+      treasury: Number(r.treasury),
+      income: Number(r.net_income),
+      militaryPower: Number(r.military_power),
+      equipmentCount: Number(r.equipment_count),
+      warWins: Number(r.wins_count),
+      economicScore: Number(r.economic_score)
+    }
+  }));
+}
+function metricValue(r, metric) {
+  switch (metric) {
+    case "treasury":
+      return Number(r.treasury);
+    case "military_power":
+      return Number(r.military_power);
+    case "income":
+      return Number(r.net_income);
+    case "equipment_count":
+      return Number(r.equipment_count);
+    case "war_wins":
+      return Number(r.wins_count);
+    case "economic_score":
+      return Number(r.economic_score);
+    default:
+      return Number(r.military_power);
+  }
+}
+var init_newsService = __esm({
+  "apps/worker/src/services/newsService.ts"() {
+    "use strict";
+    init_sql();
+    init_format();
+    init_errors2();
+    init_auditService();
+    init_notificationService();
+  }
+});
+
+// apps/worker/src/services/channelService.ts
+var channelService_exports = {};
+__export(channelService_exports, {
+  CHANNEL_TAGLINE: () => CHANNEL_TAGLINE,
+  DEFENSE_WINDOW_SECONDS: () => DEFENSE_WINDOW_SECONDS,
+  channelIdOf: () => channelIdOf,
+  nowSec: () => nowSec,
+  publishToChannel: () => publishToChannel
+});
+function channelIdOf(env) {
+  return (env.TELEGRAM_CHANNEL_ID || "@Worldwar140").trim();
+}
+async function publishToChannel(db, env, input) {
+  const announcementId = await publish(db, {
+    kind: input.kind,
+    title: input.title,
+    body: input.body,
+    nationId: input.nationId ?? null,
+    targetNationId: input.targetNationId ?? null,
+    warId: input.warId ?? null,
+    statementId: input.statementId ?? null
+  });
+  if (!env.BOT_TOKEN) return { announcementId, messageId: null, delivered: false };
+  const channel = channelIdOf(env);
+  if (!channel) return { announcementId, messageId: null, delivered: false };
+  const tg = new TelegramApi(env.BOT_TOKEN, env.TELEGRAM_API_BASE);
+  const text = [`<b>${escapeHtml(input.title)}</b>`, "", input.body, "", CHANNEL_TAGLINE].join("\n");
+  try {
+    if (input.media && input.media.urls.length > 0) {
+      const caption = text.length <= 1024 ? text : truncate(text, 1024);
+      try {
+        if (input.media.kind === "photo" || input.media.urls.length === 1) {
+          const msg2 = await tg.sendPhoto(channel, input.media.urls[0], caption);
+          return { announcementId, messageId: msg2?.message_id ?? null, delivered: true };
+        }
+        const msgs = await tg.sendMediaGroup(
+          channel,
+          input.media.urls.slice(0, 10).map((u, i) => ({ type: "photo", media: u, ...i === 0 ? { caption } : {} }))
+        );
+        return { announcementId, messageId: msgs?.[0]?.message_id ?? null, delivered: true };
+      } catch (err) {
+        console.error("[channel] \u0627\u0631\u0633\u0627\u0644 \u0631\u0633\u0627\u0646\u0647 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F\u061B \u0627\u0631\u0633\u0627\u0644 \u0645\u062A\u0646\u06CC \u062C\u0627\u06CC\u06AF\u0632\u06CC\u0646 \u0645\u06CC\u200C\u0634\u0648\u062F:", err instanceof Error ? err.message : err);
+      }
+    }
+    const msg = await tg.sendMessage(channel, text, { disablePreview: true });
+    return { announcementId, messageId: msg?.message_id ?? null, delivered: true };
+  } catch (err) {
+    console.error("[channel] \u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u06A9\u0627\u0646\u0627\u0644 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
+    return { announcementId, messageId: null, delivered: false };
+  }
+}
+function nowSec() {
+  return nowSeconds();
+}
+var CHANNEL_TAGLINE, DEFENSE_WINDOW_SECONDS;
+var init_channelService = __esm({
+  "apps/worker/src/services/channelService.ts"() {
+    "use strict";
+    init_format();
+    init_telegram();
+    init_newsService();
+    CHANNEL_TAGLINE = "\u{1F310} \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC World War";
+    DEFENSE_WINDOW_SECONDS = 40 * 60;
+  }
+});
+
+// apps/worker/src/services/mediaService.ts
+function mediaBaseUrl(env) {
+  const raw2 = (env?.MEDIA_BASE_URL || env?.PUBLIC_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (!raw2) return null;
+  if (!/^https?:\/\//.test(raw2)) return null;
+  if (raw2.includes("SUBDOMAIN")) return null;
+  return raw2;
+}
+function join(base, path) {
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+function attackMediaUrls(env, type) {
+  const base = mediaBaseUrl(env);
+  if (!base) return null;
+  const m = ATTACK_MEDIA[type] ?? ATTACK_MEDIA.air;
+  return [join(base, m.scene), join(base, m.advance)];
+}
+function cityPreviewUrl(env) {
+  const base = mediaBaseUrl(env);
+  if (!base) return null;
+  return join(base, CITY_PREVIEW_MEDIA);
+}
+var init_mediaService = __esm({
+  "apps/worker/src/services/mediaService.ts"() {
+    "use strict";
+    init_src();
+  }
+});
+
+// apps/worker/src/services/cityService.ts
+function completionTextFa(nation, cityName) {
+  return [
+    "\u{1F3D9}\uFE0F <b>\u0634\u0647\u0631 \u062C\u062F\u06CC\u062F \u0633\u0627\u062E\u062A\u0647 \u0634\u062F!</b>",
+    "",
+    `\u06A9\u0634\u0648\u0631: ${nation.flag} ${escapeHtml(nation.name)}`,
+    `\u0646\u0627\u0645 \u0634\u0647\u0631: \xAB${escapeHtml(cityName)}\xBB`,
+    "\u0648\u0636\u0639\u06CC\u062A: <b>\u062A\u06A9\u0645\u06CC\u0644\u200C\u0634\u062F\u0647</b>",
+    `\u0647\u0632\u06CC\u0646\u0647 \u0633\u0627\u062E\u062A: ${faNum(CITY_COST)}$`,
+    `\u062F\u0631\u0622\u0645\u062F \u0631\u0648\u0632\u0627\u0646\u0647: ${faNum(CITY_DAILY_INCOME)}$`,
+    "",
+    `\u06CC\u06A9 \u0634\u0647\u0631 \u062C\u062F\u06CC\u062F \u0628\u0647 \u0633\u0631\u0632\u0645\u06CC\u0646 ${escapeHtml(nation.name)} \u0627\u0636\u0627\u0641\u0647 \u0634\u062F!`
+  ].join("\n");
+}
+function validateCityName(raw2) {
+  const cleaned = (raw2 ?? "").replace(/[\r\n\t\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  if (cleaned.length < CITY_NAME_MIN) throw ApiError.validation(`\u0646\u0627\u0645 \u0634\u0647\u0631 \u0628\u0627\u06CC\u062F \u062D\u062F\u0627\u0642\u0644 ${CITY_NAME_MIN} \u0646\u0648\u06CC\u0633\u0647 \u0628\u0627\u0634\u062F.`);
+  if (cleaned.length > CITY_NAME_MAX) throw ApiError.validation(`\u0646\u0627\u0645 \u0634\u0647\u0631 \u062D\u062F\u0627\u06A9\u062B\u0631 ${CITY_NAME_MAX} \u0646\u0648\u06CC\u0633\u0647 \u0627\u0633\u062A.`);
+  return cleaned;
+}
+async function cityCapacity(db, nationId) {
+  try {
+    const row = await db.first(
+      sql`SELECT COALESCE(level, 1) AS level FROM nation_buildings WHERE nation_id = ${nationId} AND building_key = ${CITY_CAPACITY_RAILWAY_KEY}`
+    );
+    return CITY_BASE_CAPACITY + Math.max(0, Number(row?.level ?? 0));
+  } catch {
+    return CITY_BASE_CAPACITY;
+  }
+}
+async function listCities(db, nationId) {
+  const rows = await db.all(
+    sql`SELECT id, nation_id, name, status, created_at, completes_at, built_at FROM nation_cities
+         WHERE nation_id = ${nationId} ORDER BY id ASC`
+  );
+  return rows.map((r) => ({ ...r, id: Number(r.id), nation_id: Number(r.nation_id), completes_at: Number(r.completes_at), created_at: Number(r.created_at), built_at: r.built_at === null ? null : Number(r.built_at) }));
+}
+async function cityCountInFlight(db, nationId) {
+  const row = await db.first(
+    sql`SELECT COUNT(*) AS c FROM nation_cities WHERE nation_id = ${nationId} AND status IN ('building', 'active')`
+  );
+  return Number(row?.c ?? 0);
+}
+async function settlementState(db, nationId) {
+  const [cities, capacity] = await Promise.all([listCities(db, nationId), cityCapacity(db, nationId)]);
+  return { cities, used: cities.length, capacity };
+}
+async function citySummary(db, nationId, now = nowSeconds(), env) {
+  if (env?.BOT_TOKEN) {
+    try {
+      await sweepCities(db, nationId, now, env);
+    } catch (err) {
+      console.error("[cities] \u062A\u06A9\u0645\u06CC\u0644 \u062E\u0648\u062F\u06A9\u0627\u0631 \u0634\u0647\u0631\u0647\u0627 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
+    }
+  }
+  const { cities, capacity } = await settlementState(db, nationId);
+  return {
+    cities: cities.map((c) => ({
+      id: c.id,
+      name: c.name,
+      status: c.status,
+      remainingSeconds: c.status === "building" ? Math.max(0, Number(c.completes_at) - now) : 0,
+      remainingFa: c.status === "building" ? humanDuration(Math.max(0, Number(c.completes_at) - now)) : null,
+      builtAt: c.built_at ? toIso(Number(c.built_at)) : null
+    })),
+    count: cities.length,
+    used: cities.length,
+    capacity,
+    dailyIncome: cities.filter((c) => c.status === "active").length * CITY_DAILY_INCOME
+  };
+}
+async function cityAssetLines(db, nationId, now = nowSeconds()) {
+  try {
+    const s = await citySummary(db, nationId, now);
+    if (s.count === 0) {
+      return [`\u{1F3D9}\uFE0F \u0634\u0647\u0631\u0647\u0627: <b>\u06F0 \u0627\u0632 ${faNum(s.capacity)}</b> (\u0628\u0631\u0627\u06CC \u0633\u0627\u062E\u062A \xAB\u{1F3D9}\uFE0F \u0633\u0627\u062E\u062A \u0634\u0647\u0631 \u0627\u062E\u062A\u0635\u0627\u0635\u06CC\xBB \u062F\u0631 \u0633\u0627\u062E\u062A\u200C\u0648\u0633\u0627\u0632 \u0627\u0642\u062F\u0627\u0645 \u06A9\u0646\u06CC\u062F)`];
+    }
+    const names = s.cities.map((c) => c.status === "active" ? `${escapeHtml(c.name)} (\u0641\u0639\u0627\u0644)` : `${escapeHtml(c.name)} (\u062F\u0631 \u062D\u0627\u0644 \u0633\u0627\u062E\u062A \u2014 ${c.remainingFa} \u0628\u0627\u0642\u06CC\u200C\u0645\u0627\u0646\u062F\u0647)`);
+    return [
+      `\u{1F3D9}\uFE0F \u0634\u0647\u0631\u0647\u0627: <b>${faNum(s.count)} \u0627\u0632 ${faNum(s.capacity)}</b>`,
+      ...names.map((n) => `   \u2022 ${n}`),
+      `\u{1F4B5} \u062F\u0631\u0622\u0645\u062F \u0634\u0647\u0631\u0647\u0627: <b>${faNum(s.dailyIncome)}$</b> \u062F\u0631 \u0631\u0648\u0632`
+    ];
+  } catch (err) {
+    console.error("[cities] \u062E\u0644\u0627\u0635\u0647\u0654 \u0634\u0647\u0631\u0647\u0627 \u062E\u0648\u0627\u0646\u062F\u0647 \u0646\u0634\u062F (\u0645\u0627\u06CC\u06AF\u0631\u06CC\u0634\u0646 0020\u061F):", err instanceof Error ? err.message : err);
+    return [];
+  }
+}
+async function sweepCities(db, nationId, now = nowSeconds(), env) {
+  const due = await db.all(
+    sql`SELECT id, nation_id, name, status, created_at, completes_at, built_at FROM nation_cities
+         WHERE nation_id = ${nationId} AND status = 'building' AND completes_at <= ${now}`
+  );
+  for (const city of due) {
+    const nation = await db.first(
+      sql`SELECT id, name, flag FROM nations WHERE id = ${nationId}`
+    );
+    if (!nation) continue;
+    await db.run(sql`UPDATE nation_cities SET status = 'active', built_at = ${now}, updated_at = ${now} WHERE id = ${city.id}`);
+    const completion = completionTextFa(nation, city.name);
+    const owner = await db.first(
+      sql`SELECT u.telegram_user_id FROM nations n JOIN users u ON u.id = n.owner_user_id WHERE n.id = ${nationId}`
+    );
+    if (owner?.telegram_user_id && env?.BOT_TOKEN) {
+      try {
+        const { TelegramApi: TelegramApi2 } = await Promise.resolve().then(() => (init_telegram(), telegram_exports));
+        const photo = cityPreviewUrl(env);
+        if (photo) await new TelegramApi2(env.BOT_TOKEN, env.TELEGRAM_API_BASE).sendPhoto(Number(owner.telegram_user_id), photo, completion);
+        else await new TelegramApi2(env.BOT_TOKEN, env.TELEGRAM_API_BASE).sendMessage(Number(owner.telegram_user_id), completion);
+      } catch (err) {
+        console.error("[cities] \u067E\u06CC\u0627\u0645 \u062A\u06A9\u0645\u06CC\u0644 \u0634\u0647\u0631 \u0627\u0631\u0633\u0627\u0644 \u0646\u0634\u062F:", err instanceof Error ? err.message : err);
+      }
+    }
+    try {
+      const photo = cityPreviewUrl(env);
+      await publishToChannel(db, env ?? {}, {
+        kind: "news",
+        title: "\u{1F3D9}\uFE0F \u0634\u0647\u0631 \u062C\u062F\u06CC\u062F \u0633\u0627\u062E\u062A\u0647 \u0634\u062F!",
+        body: completion,
+        nationId: nation.id,
+        media: photo ? { kind: "photo", urls: [photo] } : null
+      });
+    } catch (err) {
+      console.error("[cities] \u0627\u0639\u0644\u0627\u0645 \u0634\u0647\u0631 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
+    }
+    await audit(db, { actor: null, action: "city.build_complete", targetType: "nation", targetId: nationId, after: { cityId: Number(city.id), name: city.name }, reason: `\u062A\u06A9\u0645\u06CC\u0644 \u0633\u0627\u062E\u062A \u0634\u0647\u0631 \xAB${city.name}\xBB` });
+    await notify(db, { nationId, kind: "build", title: "\u{1F3D9}\uFE0F \u0634\u0647\u0631 \u0633\u0627\u062E\u062A\u0647 \u0634\u062F", body: `\xAB${city.name}\xBB \u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u061B \u062F\u0631\u0622\u0645\u062F \u0631\u0648\u0632\u0627\u0646\u0647: ${faNum(CITY_DAILY_INCOME)}$` });
+  }
+  return due.length;
+}
+async function createCity(db, nation, rawName, now = nowSeconds(), buildSpeedMultiplier = 1, env) {
+  const name = validateCityName(rawName);
+  await sweepCities(db, nation.id, now, env);
+  const capacity = await cityCapacity(db, nation.id);
+  const used = await cityCountInFlight(db, nation.id);
+  if (used >= capacity) {
+    throw ApiError.conflict(`\u0638\u0631\u0641\u06CC\u062A \u0634\u0647\u0631\u0647\u0627\u06CC \u0634\u0645\u0627 \u062A\u06A9\u0645\u06CC\u0644 \u0627\u0633\u062A (${faNum(used)} \u0627\u0632 ${faNum(capacity)}). \u0628\u0627 \u0633\u0627\u062E\u062A \xAB\u{1F684} \u0631\u0627\u0647\u200C\u0622\u0647\u0646 \u0633\u0631\u06CC\u0639\u200C\u0627\u0644\u0633\u06CC\u0631\xBB \u0638\u0631\u0641\u06CC\u062A \u0631\u0627 \u0627\u0641\u0632\u0627\u06CC\u0634 \u062F\u0647\u06CC\u062F.`);
+  }
+  const dupe = await db.first(
+    sql`SELECT id FROM nation_cities WHERE nation_id = ${nation.id} AND name = ${name} COLLATE NOCASE`
+  );
+  if (dupe) throw ApiError.conflict("\u0634\u0647\u0631\u06CC \u0628\u0627 \u0627\u06CC\u0646 \u0646\u0627\u0645 \u062F\u0631 \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u0648\u062C\u0648\u062F \u062F\u0627\u0631\u062F.");
+  if (nation.treasury < CITY_COST) throw ApiError.validation("\u0645\u0648\u062C\u0648\u062F\u06CC \u0646\u0627\u06A9\u0627\u0641\u06CC \u0627\u0633\u062A.");
+  const durationSeconds = Math.max(0, Math.round(CITY_BUILD_SECONDS * Math.max(0, buildSpeedMultiplier)));
+  const completesAt = now + durationSeconds;
+  const txUuid = uuid();
+  try {
+    await db.batch([
+      sql`INSERT INTO nation_cities (nation_id, name, status, created_at, completes_at, updated_at)
+           VALUES (${nation.id}, ${name}, ${durationSeconds === 0 ? "active" : "building"}, ${now}, ${completesAt}, ${now})`,
+      sql`UPDATE nations SET treasury = treasury - ${CITY_COST}, updated_at = ${now} WHERE id = ${nation.id}`,
+      sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
+                                    idempotency_key, reference_type, reference_id, reason, meta, created_at)
+           VALUES (${txUuid}, ${nation.id}, 'purchase', ${-CITY_COST}, ${nation.treasury}, ${nation.treasury - CITY_COST}, 'coin',
+                   ${`city:${nation.id}:${name.toLowerCase()}`}, 'city', NULL,
+                   ${`\u{1F3D9}\uFE0F \u0633\u0627\u062E\u062A \u0634\u0647\u0631 \u0627\u062E\u062A\u0635\u0627\u0635\u06CC: ${name}`},
+                   ${JSON.stringify({ cityName: name, durationSeconds })}, ${now})`,
+      sql`UPDATE nation_economy SET total_spent = total_spent + ${CITY_COST}, updated_at = ${now} WHERE nation_id = ${nation.id}`
+    ]);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (/UNIQUE constraint failed: nation_cities/i.test(message)) {
+      throw ApiError.conflict("\u0634\u0647\u0631\u06CC \u0628\u0627 \u0627\u06CC\u0646 \u0646\u0627\u0645 \u062F\u0631 \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u0648\u062C\u0648\u062F \u062F\u0627\u0631\u062F.");
+    }
+    if (message.toLowerCase().includes("check constraint")) {
+      throw ApiError.validation("\u0645\u0648\u062C\u0648\u062F\u06CC \u0646\u0627\u06A9\u0627\u0641\u06CC \u0627\u0633\u062A.");
+    }
+    throw err;
+  }
+  const cityRow = await db.first(
+    sql`SELECT id FROM nation_cities WHERE nation_id = ${nation.id} AND name = ${name} COLLATE NOCASE ORDER BY id DESC LIMIT 1`
+  );
+  const cityId = Number(cityRow?.id ?? 0);
+  if (durationSeconds === 0) {
+    await db.run(sql`UPDATE nation_cities SET built_at = ${now} WHERE id = ${cityId}`);
+    await announceCityCompletedInline(db, nation, name, cityId, now, env);
+  } else {
+    await audit(db, { actor: null, action: "city.build_started", targetType: "nation", targetId: nation.id, before: { treasury: nation.treasury }, after: { treasury: nation.treasury - CITY_COST, city: name, durationSeconds }, reason: `\u0634\u0631\u0648\u0639 \u0633\u0627\u062E\u062A \u0634\u0647\u0631 \xAB${name}\xBB` });
+    await notify(db, { nationId: nation.id, kind: "build", title: "\u{1F3D9}\uFE0F \u0633\u0627\u062E\u062A \u0634\u0647\u0631 \u0622\u063A\u0627\u0632 \u0634\u062F", body: `\xAB${name}\xBB \u062F\u0631 \u062D\u0627\u0644 \u0633\u0627\u062E\u062A \u0627\u0633\u062A\u061B ${humanDuration(durationSeconds)} \u062A\u0627 \u062A\u06A9\u0645\u06CC\u0644 \u0628\u0627\u0642\u06CC \u0645\u0627\u0646\u062F\u0647. \u0647\u0632\u06CC\u0646\u0647: ${faNum(CITY_COST)}$` });
+  }
+  const after = await db.first(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
+  return {
+    cityId,
+    name,
+    completesAt: new Date(completesAt * 1e3).toISOString(),
+    durationSeconds,
+    cost: CITY_COST,
+    treasury: Number(after?.treasury ?? nation.treasury - CITY_COST),
+    completed: durationSeconds === 0
+  };
+}
+async function announceCityCompletedInline(db, nation, name, cityId, now, env) {
+  const completion = completionTextFa(nation, name);
+  try {
+    const photo = cityPreviewUrl(env);
+    await publishToChannel(db, env ?? {}, { kind: "news", title: "\u{1F3D9}\uFE0F \u0634\u0647\u0631 \u062C\u062F\u06CC\u062F \u0633\u0627\u062E\u062A\u0647 \u0634\u062F!", body: completion, nationId: nation.id, media: photo ? { kind: "photo", urls: [photo] } : null });
+  } catch (err) {
+    console.error("[cities] \u0627\u0639\u0644\u0627\u0645 \u0634\u0647\u0631 \u062F\u0631 \u06A9\u0627\u0646\u0627\u0644 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
+  }
+  await audit(db, { actor: null, action: "city.build_complete", targetType: "nation", targetId: nation.id, after: { cityId, name }, reason: `\u062A\u06A9\u0645\u06CC\u0644 \u0633\u0627\u062E\u062A \u0634\u0647\u0631 \xAB${name}\xBB` });
+  await notify(db, { nationId: nation.id, kind: "build", title: "\u{1F3D9}\uFE0F \u0634\u0647\u0631 \u0633\u0627\u062E\u062A\u0647 \u0634\u062F", body: `\xAB${name}\xBB \u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u061B \u062F\u0631\u0622\u0645\u062F \u0631\u0648\u0632\u0627\u0646\u0647: ${faNum(CITY_DAILY_INCOME)}$` });
+}
+async function renameCity(db, nationId, cityId, rawName, now = nowSeconds()) {
+  const name = validateCityName(rawName);
+  const existing = await db.first(
+    sql`SELECT id FROM nation_cities WHERE id = ${cityId} AND nation_id = ${nationId}`
+  );
+  if (!existing) throw ApiError.notFound("\u0634\u0647\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.");
+  const dupe = await db.first(
+    sql`SELECT id FROM nation_cities WHERE nation_id = ${nationId} AND name = ${name} COLLATE NOCASE AND id <> ${cityId}`
+  );
+  if (dupe) throw ApiError.conflict("\u0634\u0647\u0631\u06CC \u0628\u0627 \u0627\u06CC\u0646 \u0646\u0627\u0645 \u062F\u0631 \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627 \u0648\u062C\u0648\u062F \u062F\u0627\u0631\u062F.");
+  await db.run(sql`UPDATE nation_cities SET name = ${name}, updated_at = ${now} WHERE id = ${cityId}`);
+  await audit(db, { actor: null, action: "city.rename", targetType: "nation", targetId: nationId, after: { cityId, name }, reason: `\u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 \u0634\u0647\u0631 \u0628\u0647 \xAB${name}\xBB` });
+  return { id: cityId, name };
+}
+var init_cityService = __esm({
+  "apps/worker/src/services/cityService.ts"() {
+    "use strict";
+    init_src();
+    init_sql();
+    init_errors2();
+    init_format();
+    init_ids();
+    init_auditService();
+    init_notificationService();
+    init_channelService();
+    init_mediaService();
+    init_telegram();
+  }
+});
+
 // apps/worker/src/services/nationService.ts
 var nationService_exports = {};
 __export(nationService_exports, {
@@ -6448,7 +6993,20 @@ async function buildNationView(db, nation, settings, opts = {}) {
   const elapsed = nowSeconds() - nation.income_anchor_at;
   const completed = Math.max(0, Math.floor(elapsed / cycleSeconds));
   const nextIncomeIn = Math.max(0, (completed + 1) * cycleSeconds - elapsed);
+  let citiesView = { count: 0, capacity: 1, dailyIncome: 0, cities: [] };
+  try {
+    const cs = await citySummary(db, nation.id, nowSeconds(), opts.env);
+    citiesView = {
+      count: cs.count,
+      capacity: cs.capacity,
+      dailyIncome: cs.dailyIncome,
+      cities: cs.cities.map((c) => ({ id: c.id, name: c.name, status: c.status, remainingFa: c.remainingFa }))
+    };
+  } catch (err) {
+    console.error("[nation] \u062E\u0648\u0627\u0646\u0634 \u0634\u0647\u0631\u0647\u0627 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
+  }
   const view = {
+    cities: citiesView,
     nation: mapNationSummary(nation, { incomePerCycle: computed.income.netIncome, allies: rel.allies, enemies: rel.enemies }),
     economy: {
       treasury: nation.treasury,
@@ -6555,6 +7113,7 @@ var init_nationService = __esm({
     init_queries();
     init_auditService();
     init_financeService();
+    init_cityService();
   }
 });
 
@@ -6622,179 +7181,6 @@ var init_satisfactionService = __esm({
   }
 });
 
-// apps/worker/src/services/newsService.ts
-async function publish(db, input, isActive = true) {
-  const at = nowSeconds();
-  const row = await db.first(
-    sql`INSERT INTO announcements (kind, title, body, audience, nation_id, target_nation_id, statement_id, war_id, is_active, created_at)
-         VALUES (${input.kind}, ${input.title.slice(0, 120)}, ${input.body.slice(0, 1200)},
-                 ${input.targetNationId ? "nation" : "global"}, ${input.nationId ?? null}, ${input.targetNationId ?? null},
-                 ${input.statementId ?? null}, ${input.warId ?? null}, ${isActive ? 1 : 0}, ${at})
-         RETURNING id`
-  );
-  return Number(row?.id ?? 0);
-}
-async function adminBroadcast(db, input, actor, botToken) {
-  if (!input.title.trim() || !input.body.trim()) throw ApiError.validation("\u0639\u0646\u0648\u0627\u0646 \u0648 \u0645\u062A\u0646 \u0627\u0637\u0644\u0627\u0639\u06CC\u0647 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A.");
-  const id = await publish(db, {
-    kind: "admin",
-    title: input.title.trim(),
-    body: input.body.trim(),
-    targetNationId: input.targetNationId ?? null
-  });
-  if (input.targetNationId) {
-    await notify(db, {
-      nationId: input.targetNationId,
-      kind: "admin",
-      title: `\u{1F4E2} ${input.title.trim()}`,
-      body: input.body.trim()
-    });
-  }
-  await audit(db, { actor, action: "announcement.publish", targetType: "announcement", targetId: id, after: input });
-  return { id, audience: input.targetNationId ? "nation" : "global", botTokenProvided: Boolean(botToken) };
-}
-async function listRankings(db, settings, opts = {}) {
-  const limit = Math.min(100, Math.max(1, opts.limit ?? 20));
-  if (opts.metric === "development") {
-    const devRows = await db.all(
-      sql`SELECT n.id, n.name, n.flag, n.leader_name, n.treasury, n.military_power, n.economic_score,
-                 n.equipment_count, n.wins_count, COALESCE(e.net_income, 0) AS net_income,
-                 COALESCE(b.c, 0) AS development
-            FROM nations n
-            LEFT JOIN nation_economy e ON e.nation_id = n.id
-            LEFT JOIN (SELECT nation_id, COUNT(*) AS c FROM nation_buildings GROUP BY nation_id) b ON b.nation_id = n.id
-           WHERE n.status <> 'dissolved'
-           ORDER BY development DESC, n.total_score DESC
-           LIMIT 500`
-    );
-    return devRows.map((r, i) => ({
-      rank: i + 1,
-      nationId: Number(r.id),
-      name: String(r.name),
-      flag: String(r.flag),
-      leaderName: String(r.leader_name),
-      score: Number(r.development),
-      metrics: { development: Number(r.development) },
-      raw: {
-        treasury: Number(r.treasury),
-        income: Number(r.net_income),
-        militaryPower: Number(r.military_power),
-        equipmentCount: Number(r.equipment_count),
-        warWins: Number(r.wins_count),
-        economicScore: Number(r.economic_score),
-        development: Number(r.development)
-      }
-    })).slice(0, limit);
-  }
-  const rows = await db.all(
-    sql`SELECT n.id, n.name, n.flag, n.leader_name, n.treasury, n.military_power, n.economic_score,
-               n.equipment_count, n.wins_count, COALESCE(e.net_income, 0) AS net_income
-          FROM nations n LEFT JOIN nation_economy e ON e.nation_id = n.id
-         WHERE n.status <> 'dissolved'
-         ORDER BY n.military_power DESC LIMIT 500`
-  );
-  const byPower = [...rows].sort(
-    (a, b) => Number(b.military_power) - Number(a.military_power) || Number(b.wins_count) - Number(a.wins_count) || Number(b.equipment_count) - Number(a.equipment_count) || Number(a.id) - Number(b.id)
-  );
-  const powerRank = new Map(byPower.map((r, i) => [Number(r.id), i + 1]));
-  const metric = opts.metric ?? "military_power";
-  const ordered = metric === "military_power" ? byPower : [...rows].sort((a, b) => metricValue(b, metric) - metricValue(a, metric) || powerRank.get(Number(a.id)) - powerRank.get(Number(b.id)));
-  return ordered.slice(0, limit).map((r) => ({
-    rank: powerRank.get(Number(r.id)),
-    nationId: Number(r.id),
-    name: String(r.name),
-    flag: String(r.flag),
-    leaderName: String(r.leader_name),
-    score: metricValue(r, metric),
-    metrics: { [metric]: metricValue(r, metric), militaryPower: Number(r.military_power) },
-    raw: {
-      treasury: Number(r.treasury),
-      income: Number(r.net_income),
-      militaryPower: Number(r.military_power),
-      equipmentCount: Number(r.equipment_count),
-      warWins: Number(r.wins_count),
-      economicScore: Number(r.economic_score)
-    }
-  }));
-}
-function metricValue(r, metric) {
-  switch (metric) {
-    case "treasury":
-      return Number(r.treasury);
-    case "military_power":
-      return Number(r.military_power);
-    case "income":
-      return Number(r.net_income);
-    case "equipment_count":
-      return Number(r.equipment_count);
-    case "war_wins":
-      return Number(r.wins_count);
-    case "economic_score":
-      return Number(r.economic_score);
-    default:
-      return Number(r.military_power);
-  }
-}
-var init_newsService = __esm({
-  "apps/worker/src/services/newsService.ts"() {
-    "use strict";
-    init_sql();
-    init_format();
-    init_errors2();
-    init_auditService();
-    init_notificationService();
-  }
-});
-
-// apps/worker/src/services/channelService.ts
-var channelService_exports = {};
-__export(channelService_exports, {
-  CHANNEL_TAGLINE: () => CHANNEL_TAGLINE,
-  DEFENSE_WINDOW_SECONDS: () => DEFENSE_WINDOW_SECONDS,
-  channelIdOf: () => channelIdOf,
-  nowSec: () => nowSec,
-  publishToChannel: () => publishToChannel
-});
-function channelIdOf(env) {
-  return (env.TELEGRAM_CHANNEL_ID || "@Worldwar140").trim();
-}
-async function publishToChannel(db, env, input) {
-  const announcementId = await publish(db, {
-    kind: input.kind,
-    title: input.title,
-    body: input.body,
-    nationId: input.nationId ?? null,
-    targetNationId: input.targetNationId ?? null,
-    warId: input.warId ?? null,
-    statementId: input.statementId ?? null
-  });
-  if (!env.BOT_TOKEN) return { announcementId, messageId: null, delivered: false };
-  const channel = channelIdOf(env);
-  if (!channel) return { announcementId, messageId: null, delivered: false };
-  try {
-    const text = [`<b>${escapeHtml(input.title)}</b>`, "", input.body, "", CHANNEL_TAGLINE].join("\n");
-    const msg = await new TelegramApi(env.BOT_TOKEN, env.TELEGRAM_API_BASE).sendMessage(channel, text, { disablePreview: true });
-    return { announcementId, messageId: msg?.message_id ?? null, delivered: true };
-  } catch (err) {
-    console.error("[channel] \u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u06A9\u0627\u0646\u0627\u0644 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F:", err instanceof Error ? err.message : err);
-    return { announcementId, messageId: null, delivered: false };
-  }
-}
-function nowSec() {
-  return nowSeconds();
-}
-var CHANNEL_TAGLINE, DEFENSE_WINDOW_SECONDS;
-var init_channelService = __esm({
-  "apps/worker/src/services/channelService.ts"() {
-    "use strict";
-    init_format();
-    init_telegram();
-    init_newsService();
-    CHANNEL_TAGLINE = "\u{1F310} \u06A9\u0627\u0646\u0627\u0644 \u0631\u0633\u0645\u06CC World War";
-    DEFENSE_WINDOW_SECONDS = 40 * 60;
-  }
-});
-
 // apps/worker/src/services/buildService.ts
 function buildSpeed(env) {
   const raw2 = Number(env?.BUILD_SPEED ?? "1");
@@ -6807,11 +7193,13 @@ async function announceProjectCompletion(db, nationId, building, project, catego
       sql`SELECT id, name, flag FROM nations WHERE id = ${nationId}`
     );
     if (!nation) return;
-    const def = BUILDING_BY_KEY.get(project.building_key);
+    const def = lookupDef(project.building_key);
     let effectLine = "";
-    if (def?.grant.kind === "fortification") {
+    if (def && isEconomicDef(def)) {
+      effectLine = `\u062F\u0631\u0622\u0645\u062F \u0631\u0648\u0632\u0627\u0646\u0647: <b>+${def.dailyIncome.toLocaleString("en-US")}$</b> (\u0627\u0632 \u0627\u06CC\u0646 \u067E\u0633 \u0628\u0647 \u062F\u0631\u0622\u0645\u062F \u0645\u0644\u06CC \u0627\u0641\u0632\u0648\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F)`;
+    } else if (def && def.grant.kind === "fortification") {
       effectLine = `\u0627\u062B\u0631 \u067E\u0631\u0648\u0698\u0647: <b>+${def.grant.quantity}</b> \u0633\u0637\u062D \u0627\u0633\u062A\u062D\u06A9\u0627\u0645\u0627\u062A`;
-    } else if (def?.grant.kind === "units") {
+    } else if (def && def.grant.kind === "units") {
       const t = await db.first(
         sql`SELECT name_fa FROM equipment_templates WHERE code = ${def.grant.templateCode ?? ""}`
       );
@@ -6848,7 +7236,7 @@ async function sweepBuildProjects(db, nationId, now = nowSeconds(), env) {
          ORDER BY completes_at ASC`
   );
   for (const project of due) {
-    const building = BUILDING_BY_KEY.get(project.building_key);
+    const building = lookupDef(project.building_key);
     if (!building) {
       await db.run(sql`DELETE FROM nation_build_projects WHERE id = ${project.id}`);
       continue;
@@ -6860,7 +7248,8 @@ async function sweepBuildProjects(db, nationId, now = nowSeconds(), env) {
            ON CONFLICT (nation_id, building_key) DO UPDATE SET level = ${project.level}`,
       sql`DELETE FROM nation_build_projects WHERE id = ${project.id}`
     ];
-    if (building.grant.kind === "units") {
+    if (isEconomicDef(building)) {
+    } else if (building.grant.kind === "units") {
       const template = await db.first(
         sql`SELECT id FROM equipment_templates WHERE code = ${building.grant.templateCode}`
       );
@@ -6912,6 +7301,31 @@ async function buildState(db, nation, now = nowSeconds(), env) {
   ]);
   const built = new Map(rows.map((r) => [String(r.building_key), { builtAt: Number(r.built_at), level: Number(r.level) || 1 }]));
   const projectByKey = new Map(projects.map((p) => [p.building_key, p]));
+  const economicViews = ECONOMIC_PROJECTS.map((p) => {
+    const row = built.get(p.key);
+    const proj = projectByKey.get(p.key);
+    const isBuilt = Boolean(row);
+    return {
+      key: p.key,
+      emoji: p.emoji,
+      nameFa: p.nameFa,
+      descFa: p.descFa,
+      cost: p.cost,
+      built: isBuilt,
+      builtAt: row ? toIso(row.builtAt) : null,
+      level: isBuilt ? 1 : 0,
+      nextAction: "max",
+      // وقتی ساخته شد، دیگر ارتقا ندارد
+      nextCost: 0,
+      nextDurationSeconds: p.durationSeconds,
+      upgradeCost: 0,
+      grant: { kind: "income", quantity: p.dailyIncome },
+      capacityNow: null,
+      capacityAfter: null,
+      activeProjectId: proj?.id ?? null,
+      dailyIncome: p.dailyIncome
+    };
+  }).map((v) => v.built ? v : { ...v, nextAction: "build", nextCost: v.cost });
   const buildings = BUILDINGS.map((b) => {
     const row = built.get(b.key);
     const level = row?.level ?? 0;
@@ -6937,11 +7351,13 @@ async function buildState(db, nation, now = nowSeconds(), env) {
       grant: b.grant.kind === "units" ? { kind: "units", quantity: b.grant.quantity, templateCode: b.grant.templateCode } : { kind: "fortification", quantity: b.grant.quantity },
       capacityNow: b.key === "barracks" ? barracksCapacity(level) : null,
       capacityAfter: b.key === "barracks" ? barracksCapacity(level + 1) : null,
-      activeProjectId: proj?.id ?? null
+      activeProjectId: proj?.id ?? null,
+      dailyIncome: null
     };
   });
+  buildings.push(...economicViews);
   const projectViews = projects.map((p) => {
-    const b = BUILDING_BY_KEY.get(p.building_key);
+    const b = lookupDef(p.building_key);
     const total = Math.max(1, p.completes_at - p.started_at);
     const progress = Math.min(100, Math.max(0, Math.floor((now - p.started_at) / total * 100)));
     const remaining2 = Math.max(0, p.completes_at - now);
@@ -6961,6 +7377,12 @@ async function buildState(db, nation, now = nowSeconds(), env) {
       descFa: b?.descFa ?? ""
     };
   });
+  let cities = null;
+  try {
+    cities = await citySummary(db, nation.id, now, env);
+  } catch (err) {
+    console.error("[build] \u062E\u0648\u0627\u0646\u0634 \u0634\u0647\u0631\u0647\u0627 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F (\u0645\u0627\u06CC\u06AF\u0631\u06CC\u0634\u0646 0020\u061F):", err instanceof Error ? err.message : err);
+  }
   return {
     treasury: nation.treasury,
     buildings,
@@ -6969,12 +7391,14 @@ async function buildState(db, nation, now = nowSeconds(), env) {
     projects: projectViews,
     maxConcurrent: MAX_CONCURRENT_PROJECTS,
     activeProjectCount: projectViews.length,
-    maxLevel: BUILDING_MAX_LEVEL
+    maxLevel: BUILDING_MAX_LEVEL,
+    cities
   };
 }
 async function construct(db, nation, key, now = nowSeconds(), speed = 1, env) {
-  const building = BUILDING_BY_KEY.get(key);
+  const building = lookupDef(key);
   if (!building) throw ApiError.validation("\u0633\u0627\u0632\u0647\u0654 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A.");
+  const isEconomic = isEconomicDef(building);
   await sweepBuildProjects(db, nation.id, now, env);
   const existing = await db.first(
     sql`SELECT COALESCE(level, 1) AS level FROM nation_buildings WHERE nation_id = ${nation.id} AND building_key = ${building.key}`
@@ -6982,6 +7406,9 @@ async function construct(db, nation, key, now = nowSeconds(), speed = 1, env) {
   const active = await db.all(
     sql`SELECT id FROM nation_build_projects WHERE nation_id = ${nation.id}`
   );
+  if (isEconomic && existing) {
+    throw ApiError.conflict("\u0627\u06CC\u0646 \u067E\u0631\u0648\u0698\u0647\u0654 \u0645\u0644\u06CC \u0642\u0628\u0644\u0627\u064B \u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u0647 \u0627\u0633\u062A.");
+  }
   const kind = existing ? "upgrade" : "build";
   const currentLevel = Number(existing?.level ?? 0);
   if (kind === "upgrade" && currentLevel >= BUILDING_MAX_LEVEL) {
@@ -7056,7 +7483,7 @@ async function construct(db, nation, key, now = nowSeconds(), speed = 1, env) {
     completed: durationSeconds === 0
   };
 }
-var BUILDING_BY_KEY;
+var BUILDING_BY_KEY, ECONOMIC_BY_KEY, lookupDef, lookupBuildDef, isEconomicDef;
 var init_buildService = __esm({
   "apps/worker/src/services/buildService.ts"() {
     "use strict";
@@ -7069,7 +7496,12 @@ var init_buildService = __esm({
     init_notificationService();
     init_channelService();
     init_telegram();
+    init_cityService();
     BUILDING_BY_KEY = new Map(BUILDINGS.map((b) => [b.key, b]));
+    ECONOMIC_BY_KEY = new Map(ECONOMIC_PROJECTS.map((b) => [b.key, b]));
+    lookupDef = (key) => BUILDING_BY_KEY.get(key) ?? ECONOMIC_BY_KEY.get(key);
+    lookupBuildDef = lookupDef;
+    isEconomicDef = (d) => "dailyIncome" in d;
   }
 });
 
@@ -15773,7 +16205,7 @@ authRoutes.post("/session", async (c) => {
   if (user?.activeNationId) {
     const settings = await loadSettings(db);
     const nation = await db.first(sql`SELECT * FROM nations WHERE id = ${user.activeNationId}`);
-    if (nation) view = await buildNationView(db, nation, settings, { includeStarter: true });
+    if (nation) view = await buildNationView(db, nation, settings, { includeStarter: true, env: c.env });
   }
   return c.json({
     token: session.token,
@@ -15797,7 +16229,7 @@ authRoutes.get("/me", async (c) => {
   const settings = await loadSettings(db);
   const nationId = user.activeNationId;
   const nationRow = nationId ? await db.first(sql`SELECT * FROM nations WHERE id = ${nationId}`) : null;
-  const view = nationRow ? await buildNationView(db, nationRow, settings) : null;
+  const view = nationRow ? await buildNationView(db, nationRow, settings, { env: c.env }) : null;
   const needsNationReset2 = await db.first(sql`SELECT needs_nation_reset FROM users WHERE id = ${user.userId}`).then((r) => Number(r?.needs_nation_reset ?? 0) === 1).catch(() => false);
   return c.json({
     userId: user.userId,
@@ -17826,7 +18258,7 @@ function parse(schema, body) {
 playerRoutes.get("/nation", async (c) => {
   const db = c.get("db");
   const settings = await settingsFor(c);
-  const view = await buildNationView(db, c.get("nation"), settings, { includeStarter: true });
+  const view = await buildNationView(db, c.get("nation"), settings, { includeStarter: true, env: c.env });
   const unread = await unreadCount(db, c.get("user").nationIds);
   return c.json({ ...view, unreadNotifications: unread });
 });
@@ -17837,13 +18269,13 @@ playerRoutes.patch("/nation", async (c) => {
   const nation = c.get("nation");
   const changed = await updateNationProfile(db, nation, body, settings, actorOf(c.get("user")));
   const fresh = await db.first(sql`SELECT * FROM nations WHERE id = ${nation.id}`);
-  const view = fresh ? await buildNationView(db, fresh, settings) : null;
+  const view = fresh ? await buildNationView(db, fresh, settings, { env: c.env }) : null;
   return c.json({ changed, view });
 });
 playerRoutes.get("/economy", async (c) => {
   const db = c.get("db");
   const settings = await settingsFor(c);
-  const view = await buildNationView(db, c.get("nation"), settings);
+  const view = await buildNationView(db, c.get("nation"), settings, { env: c.env });
   const days = Math.min(180, Math.max(7, Number(c.req.query("days") ?? 30)));
   const history = await treasuryHistory(db, c.get("nation").id, days);
   return c.json({ economy: view.economy, history });
@@ -18459,6 +18891,25 @@ function validateStatement(text) {
   if (clean.length > MAX_STATEMENT_CHARS) throw ApiError.validation(`\u062D\u062F\u0627\u06A9\u062B\u0631 \u0637\u0648\u0644 \u0628\u06CC\u0627\u0646\u06CC\u0647 ${MAX_STATEMENT_CHARS} \u0646\u0648\u06CC\u0633\u0647 \u0627\u0633\u062A.`);
   return clean;
 }
+function statementTitleFa(flag, name) {
+  return `${flag} \u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC \u06A9\u0634\u0648\u0631 ${name}`;
+}
+function statementChannelBodyFa(nation, text, at) {
+  return [
+    `${nation.flag} <b>${escapeHtml2(nation.name)}</b> \u2014 ${escapeHtml2(nation.leader_name)}`,
+    `\u{1F4C5} \u062A\u0627\u0631\u06CC\u062E: ${faDateLong(at)} \xB7 \u23F0 \u0633\u0627\u0639\u062A: ${faTimeShort(at)}`,
+    "",
+    escapeHtml2(truncate(text, 900))
+  ].join("\n");
+}
+function statementFeedBodyFa(nation, text, at) {
+  return [
+    `${nation.flag} ${nation.name} \u2014 ${nation.leader_name}`,
+    `\u{1F4C5} \u062A\u0627\u0631\u06CC\u062E: ${faDateLong(at)} \xB7 \u23F0 \u0633\u0627\u0639\u062A: ${faTimeShort(at)}`,
+    "",
+    truncate(text, 900)
+  ].join("\n");
+}
 async function createStatement(db, nation, input, settings, actor, env) {
   if (!settings.features.statementsEnabled) throw ApiError.disabled("\u0628\u06CC\u0627\u0646\u06CC\u0647\u200C\u0647\u0627");
   if (nation.status === "banned" || nation.status === "frozen") throw ApiError.forbidden("\u0627\u0645\u06A9\u0627\u0646 \u0627\u0646\u062A\u0634\u0627\u0631 \u0628\u06CC\u0627\u0646\u06CC\u0647 \u0628\u0631\u0627\u06CC \u0627\u06CC\u0646 \u06A9\u0634\u0648\u0631 \u0648\u062C\u0648\u062F \u0646\u062F\u0627\u0631\u062F.");
@@ -18475,16 +18926,14 @@ async function createStatement(db, nation, input, settings, actor, env) {
   const statementId = Number(row?.id ?? 0);
   await db.run(
     sql`INSERT INTO announcements (kind, title, body, audience, nation_id, statement_id, is_active, created_at)
-         VALUES ('statement', ${`${nation.flag} \u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC ${nation.name}`}, ${truncate(text, 900)}, 'global', ${nation.id}, ${statementId}, ${status === "published" ? 1 : 0}, ${at})`
+         VALUES ('statement', ${statementTitleFa(nation.flag, nation.name).slice(0, 120)}, ${statementFeedBodyFa(nation, text, at).slice(0, 1200)}, 'global', ${nation.id}, ${statementId}, ${status === "published" ? 1 : 0}, ${at})`
   );
   if (status === "published" && env) {
     const { publishToChannel: publishToChannel2 } = await Promise.resolve().then(() => (init_channelService(), channelService_exports));
     await publishToChannel2(db, env, {
       kind: "statement",
-      title: `\u{1F4DC} \u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC ${nation.name}`,
-      body: `${nation.flag} <b>${escapeHtml2(nation.name)}</b> \u2014 ${escapeHtml2(nation.leader_name)}:
-
-${escapeHtml2(truncate(text, 900))}`,
+      title: statementTitleFa(nation.flag, nation.name),
+      body: statementChannelBodyFa(nation, text, at),
       nationId: nation.id,
       statementId
     }).catch((err) => console.error("[statement] channel publish failed", err));
@@ -18574,7 +19023,7 @@ async function adminReviewStatement(db, statementId, decision, note, actor, env)
   if (decision === "approve") {
     await db.batch([
       sql`UPDATE statements SET status = 'published', published_at = ${at}, review_note = ${note}, reviewed_by = ${actor.userId}, reviewed_at = ${at}, updated_at = ${at} WHERE id = ${statementId}`,
-      sql`UPDATE announcements SET is_active = 1, title = ${"\u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC"}, body = ${row.text.slice(0, 900)} WHERE statement_id = ${statementId}`
+      sql`UPDATE announcements SET is_active = 1, title = ${"\u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC"} WHERE statement_id = ${statementId}`
     ]);
     if (env) {
       const nation = await db.first(
@@ -18583,10 +19032,8 @@ async function adminReviewStatement(db, statementId, decision, note, actor, env)
       const { publishToChannel: publishToChannel2 } = await Promise.resolve().then(() => (init_channelService(), channelService_exports));
       await publishToChannel2(db, env, {
         kind: "statement",
-        title: `\u{1F4DC} \u0628\u06CC\u0627\u0646\u06CC\u0647 \u0631\u0633\u0645\u06CC ${nation?.name ?? ""}`,
-        body: `${nation?.flag ?? ""} <b>${escapeHtml2(nation?.name ?? "")}</b> \u2014 ${escapeHtml2(nation?.leader_name ?? "")}:
-
-${escapeHtml2(truncate(row.text, 900))}`,
+        title: statementTitleFa(nation?.flag ?? "", nation?.name ?? "").trim(),
+        body: statementChannelBodyFa({ flag: nation?.flag ?? "", name: nation?.name ?? "", leader_name: nation?.leader_name ?? "" }, row.text, at),
         nationId: row.nation_id,
         statementId
       }).catch((err) => console.error("[statement] channel publish failed", err));
@@ -19445,6 +19892,84 @@ init_queries();
 init_battle();
 init_warService();
 init_channelService();
+init_mediaService();
+
+// apps/worker/src/services/attackReport.ts
+init_src();
+init_telegram();
+var UNIT_GROUPS = {
+  land: [
+    { label: "\u{1FA96} \u062A\u0627\u0646\u06A9 \u0648 \u0646\u0641\u0631\u0628\u0631", cats: ["tanks", "apc"] },
+    { label: "\u{1F465} \u0646\u06CC\u0631\u0648\u06CC \u067E\u06CC\u0627\u062F\u0647", cats: ["soldiers"] },
+    { label: "\u{1F9E8} \u062A\u0648\u067E\u062E\u0627\u0646\u0647", cats: ["artillery"] },
+    { label: "\u{1F680} \u0631\u0627\u06A9\u062A", cats: ["rockets"] }
+  ],
+  air: [
+    { label: "\u2708\uFE0F \u062C\u0646\u06AF\u0646\u062F\u0647", cats: ["fighters"] },
+    { label: "\u{1F681} \u0628\u0627\u0644\u06AF\u0631\u062F", cats: ["helicopters"] },
+    { label: "\u{1F6F8} \u067E\u0647\u067E\u0627\u062F", cats: ["drones"] },
+    { label: "\u{1F680} \u0645\u0648\u0634\u06A9", cats: ["missiles"] }
+  ],
+  naval: [
+    { label: "\u{1F6A2} \u0646\u0627\u0648", cats: ["ships"] },
+    { label: "\u2693 \u0632\u06CC\u0631\u062F\u0631\u06CC\u0627\u06CC\u06CC", cats: ["submarines"] },
+    { label: "\u{1F680} \u0645\u0648\u0634\u06A9", cats: ["missiles"] }
+  ]
+};
+function unitBreakdownFa(type, equipment) {
+  const t = normalizeAttackType(type) ?? "air";
+  const sums = /* @__PURE__ */ new Map();
+  for (const e of equipment) {
+    const key = e.categoryKey ?? "";
+    sums.set(key, (sums.get(key) ?? 0) + (Number(e.quantity) || 0));
+  }
+  return UNIT_GROUPS[t].map((g) => ({ label: g.label, n: g.cats.reduce((s, c) => s + (sums.get(c) ?? 0), 0) })).filter((g) => g.n > 0).map((g) => `${g.label}: <b>${g.n.toLocaleString("en-US")}</b>`);
+}
+function buildAttackReport(input) {
+  const t = normalizeAttackType(input.type) ?? "air";
+  const label = attackTypeLabelFa(t);
+  const attacker = `${input.attacker.flag} <b>${escapeHtml(input.attacker.name)}</b>`;
+  const defender = `${input.defender.flag} <b>${escapeHtml(input.defender.name)}</b>`;
+  const breakdown = unitBreakdownFa(t, input.equipment);
+  const head = [
+    `\u2694\uFE0F <b>\u0645\u0647\u0627\u062C\u0645:</b> ${attacker}`,
+    `\u{1F6E1}\uFE0F <b>\u0647\u062F\u0641:</b> ${defender}`,
+    `\u0646\u0648\u0639 \u0639\u0645\u0644\u06CC\u0627\u062A: ${label}`,
+    "",
+    "\u{1FA96} <b>\u0646\u06CC\u0631\u0648\u0647\u0627\u06CC \u0628\u0647\u200C\u06A9\u0627\u0631\u0631\u0641\u062A\u0647:</b>",
+    ...breakdown.length ? breakdown : ["\u2014"]
+  ];
+  if (input.stage === "launch") {
+    return {
+      title: `\u{1F6A8} \u062D\u0645\u0644\u0647\u0654 ${attackTypeNameFa(t)} \u06AF\u0632\u0627\u0631\u0634 \u0634\u062F!`,
+      body: [
+        ...head,
+        "",
+        `\u{1F680} \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${input.fired.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
+        "\u{1F6E1}\uFE0F \u0648\u0636\u0639\u06CC\u062A \u062F\u0641\u0627\u0639: <b>\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0648\u0627\u06A9\u0646\u0634 \u0645\u062F\u0627\u0641\u0639</b>",
+        "",
+        "\u{1F4F0} \u0633\u0627\u0645\u0627\u0646\u0647\u0654 \u062F\u0641\u0627\u0639\u06CC \u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u0627\u0632 \u062D\u0645\u0644\u0647 \u0645\u0637\u0644\u0639 \u0634\u062F\u0647 \u0648 \u0641\u0631\u0635\u062A \u0648\u0627\u06A9\u0646\u0634 \u062F\u0627\u0631\u062F."
+      ].join("\n")
+    };
+  }
+  const fired = input.fired;
+  const intercepted = input.intercepted ?? 0;
+  const hit = input.hit ?? Math.max(0, fired - intercepted);
+  return {
+    title: "\u{1F680} \u06AF\u0632\u0627\u0631\u0634 \u0646\u0647\u0627\u06CC\u06CC \u0628\u0631\u062E\u0648\u0631\u062F \u0645\u0648\u0634\u06A9\u06CC",
+    body: [
+      ...head,
+      "",
+      `\u{1F4CA} \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${fired.toLocaleString("en-US")}</b> \xB7 \u{1F6AB} \u0631\u0647\u06AF\u06CC\u0631\u06CC: <b>${intercepted.toLocaleString("en-US")}</b> \xB7 \u{1F4A5} \u0627\u0635\u0627\u0628\u062A: <b>${hit.toLocaleString("en-US")}</b>`,
+      ...input.defenseLine ? [`\u{1F6E1}\uFE0F \u062F\u0641\u0627\u0639: ${input.defenseLine}`] : [],
+      "",
+      "\u{1F4A5} <b>\u062E\u0633\u0627\u0631\u0627\u062A \u0648\u0627\u0631\u062F\u0647:</b>",
+      ...input.damageLines ?? []
+    ].join("\n")
+  };
+}
+
+// apps/worker/src/services/strikeService.ts
 init_notificationService();
 init_telegram();
 init_queries();
@@ -19543,20 +20068,22 @@ async function createStrike(db, env, attacker, targetNationId, planRaw, actor, o
       console.error("[strike] \u067E\u06CC\u0627\u0645 \u062E\u0635\u0648\u0635\u06CC \u0645\u062F\u0627\u0641\u0639 \u0627\u0631\u0633\u0627\u0644 \u0646\u0634\u062F:", err instanceof Error ? err.message : err);
     }
   }
-  const equipmentList = resolved.map((r) => `${r.emoji} ${escapeHtml(r.nameFa)} \xD7 ${r.quantity.toLocaleString("en-US")}`).join("\n");
+  const report = buildAttackReport({
+    type: attackType,
+    stage: "launch",
+    fired,
+    attacker: { name: attacker.name, flag: attacker.flag },
+    defender: { name: target.name, flag: target.flag },
+    equipment: resolved
+  });
+  const media = attackMediaUrls(env, attackType);
   await publishToChannel(db, env, {
     kind: "war",
-    title: "\u{1F6A8} \u062D\u0645\u0644\u0647 \u0645\u0648\u0634\u06A9\u06CC \u06AF\u0632\u0627\u0631\u0634 \u0634\u062F!",
-    body: [
-      `\u06A9\u0634\u0648\u0631 ${attacker.flag} <b>${escapeHtml(attacker.name)}</b> \u0628\u0647 \u06A9\u0634\u0648\u0631 ${target.flag} <b>${escapeHtml(target.name)}</b> \u062D\u0645\u0644\u0647\u0654 ${attackType === "land" ? "\u{1FA96} \u0632\u0645\u06CC\u0646\u06CC" : attackType === "naval" ? "\u{1F6A2} \u062F\u0631\u06CC\u0627\u06CC\u06CC" : "\u2708\uFE0F \u0647\u0648\u0627\u06CC\u06CC"} \u0627\u0646\u062C\u0627\u0645 \u062F\u0627\u062F.`,
-      "",
-      `\u{1F680} \u062A\u0639\u062F\u0627\u062F \u0645\u0648\u0634\u06A9\u200C\u0647\u0627\u06CC \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${fired.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
-      "\u{1F6E1}\uFE0F \u0648\u0636\u0639\u06CC\u062A \u062F\u0641\u0627\u0639: <b>\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0648\u0627\u06A9\u0646\u0634 \u0645\u062F\u0627\u0641\u0639</b>",
-      "",
-      "\u{1F4F0} \u0633\u0627\u0645\u0627\u0646\u0647 \u062F\u0641\u0627\u0639\u06CC \u06A9\u0634\u0648\u0631 \u0647\u062F\u0641 \u0627\u0632 \u062D\u0645\u0644\u0647 \u0645\u0637\u0644\u0639 \u0634\u062F\u0647 \u0648 \u0641\u0631\u0635\u062A \u0648\u0627\u06A9\u0646\u0634 \u062F\u0627\u0631\u062F."
-    ].join("\n"),
+    title: report.title,
+    body: report.body,
     nationId: attacker.id,
-    targetNationId: target.id
+    targetNationId: target.id,
+    media: media ? { kind: "media_group", urls: media } : null
   });
   await audit(db, { actor, action: "strike.launch", targetType: "strike", targetId: strikeId, after: { attackerId: attacker.id, targetId: target.id, fired } });
   return { strikeId, fired, deadline };
@@ -19708,36 +20235,31 @@ async function resolveStrike(db, env, strikeId, forcedReaction) {
   };
   await notifyOwner(defenderNation.id, "\u{1F6A8} \u0646\u062A\u06CC\u062C\u0647 \u062D\u0645\u0644\u0647 \u0628\u0647 \u06A9\u0634\u0648\u0631 \u0634\u0645\u0627");
   await notifyOwner(attackerNation.id, "\u{1F4CA} \u0646\u062A\u06CC\u062C\u0647 \u0639\u0645\u0644\u06CC\u0627\u062A \u0634\u0645\u0627");
-  const equipmentText = equipment.map((e) => `${e.emoji} ${escapeHtml(e.nameFa)} \xD7 ${e.quantity.toLocaleString("en-US")}`).join("\n");
+  const reactionLabel = REACTION_LABEL[reaction].replace(/^\S+\s/, "");
+  const resultReport = buildAttackReport({
+    type: strike.attack_type ?? "air",
+    stage: "result",
+    fired,
+    intercepted,
+    hit,
+    attacker: { name: attackerNation.name, flag: attackerNation.flag },
+    defender: { name: defenderNation.name, flag: defenderNation.flag },
+    equipment,
+    defenseLine: `${reactionLabel} \u2014 ${defenseReport}${reaction === "none" ? " (\xAB\u0628\u062F\u0648\u0646 \u062F\u0641\u0627\u0639\xBB \u062B\u0628\u062A \u0634\u062F)" : ""}`,
+    damageLines: [
+      `\u{1F4B0} \u067E\u0648\u0644 \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${cashLost.toLocaleString("en-US")}$</b>`,
+      `\u{1F6E2} \u0646\u0641\u062A: <b>${Math.round(oilLost).toLocaleString("en-US")}</b> \xB7 \u{1F528} \u0622\u0647\u0646: <b>${Math.round(ironLost).toLocaleString("en-US")}</b> \xB7 \u{1F947} \u0637\u0644\u0627: <b>${Math.round(goldLost).toLocaleString("en-US")}</b>`,
+      `\u{1F3ED} \u062E\u0633\u0627\u0631\u062A \u0632\u06CC\u0631\u0633\u0627\u062E\u062A\u06CC: <b>${Math.round(infraDamage * 100)}\u066A</b> \xB7 \u26B0\uFE0F \u062A\u0644\u0641\u0627\u062A: <b>${populationLost.toLocaleString("en-US")} \u0646\u0641\u0631</b>`
+    ]
+  });
+  const resultMedia = attackMediaUrls(env, strike.attack_type === "land" || strike.attack_type === "naval" ? strike.attack_type : "air");
   await publishToChannel(db, env, {
     kind: "war",
-    title: "\u{1F680} \u06AF\u0632\u0627\u0631\u0634 \u0646\u0647\u0627\u06CC\u06CC \u0628\u0631\u062E\u0648\u0631\u062F \u0645\u0648\u0634\u06A9\u06CC",
-    body: [
-      `\u2694\uFE0F \u0645\u0647\u0627\u062C\u0645: ${attackerNation.flag} ${escapeHtml(attackerNation.name)}`,
-      `\u{1F6E1} \u0647\u062F\u0641: ${defenderNation.flag} ${escapeHtml(defenderNation.name)}`,
-      `\u{1F6E1} \u0644\u0627\u06CC\u0647 \u062F\u0641\u0627\u0639\u06CC \u062F\u0631\u06AF\u06CC\u0631: <b>${REACTION_LABEL[reaction].replace(/^\S+\s/, "")}</b>${reaction === "none" ? " (\xAB\u0628\u062F\u0648\u0646 \u062F\u0641\u0627\u0639\xBB \u062B\u0628\u062A \u0634\u062F)" : ""}`,
-      ``,
-      `\u{1F4CA} \u0622\u0645\u0627\u0631 \u0639\u0645\u0644\u06CC\u0627\u062A:`,
-      `\u{1F680} \u0634\u0644\u06CC\u06A9\u200C\u0634\u062F\u0647: <b>${fired.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
-      `\u{1F6AB} \u0631\u0647\u06AF\u06CC\u0631\u06CC\u200C\u0634\u062F\u0647: <b>${intercepted.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
-      `\u{1F4A5} \u0627\u0635\u0627\u0628\u062A \u0645\u0648\u0641\u0642: <b>${hit.toLocaleString("en-US")} \u0641\u0631\u0648\u0646\u062F</b>`,
-      ``,
-      `\u{1F9E8} \u062A\u062C\u0647\u06CC\u0632\u0627\u062A \u0627\u0633\u062A\u0641\u0627\u062F\u0647\u200C\u0634\u062F\u0647:`,
-      equipmentText,
-      ``,
-      `\u{1F6E1} \u0639\u0645\u0644\u06A9\u0631\u062F \u062F\u0641\u0627\u0639\u06CC:`,
-      defenseReport,
-      ``,
-      `\u{1F4A5} \u062E\u0633\u0627\u0631\u0627\u062A \u0648\u0627\u0631\u062F\u0647:`,
-      `\u{1F4B0} \u067E\u0648\u0644 \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${cashLost.toLocaleString("en-US")}$</b>`,
-      `\u{1F6E2} \u0646\u0641\u062A \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${Math.round(oilLost).toLocaleString("en-US")}</b>`,
-      `\u{1F528} \u0622\u0647\u0646 \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${Math.round(ironLost).toLocaleString("en-US")}</b>`,
-      `\u{1F947} \u0637\u0644\u0627 \u0627\u0632\u062F\u0633\u062A\u200C\u0631\u0641\u062A\u0647: <b>${Math.round(goldLost).toLocaleString("en-US")}</b>`,
-      `\u{1F3ED} \u062E\u0633\u0627\u0631\u062A \u0632\u06CC\u0631\u0633\u0627\u062E\u062A\u06CC: <b>${Math.round(infraDamage * 100)}\u066A</b>`,
-      `\u26B0\uFE0F \u062A\u0644\u0641\u0627\u062A: <b>${populationLost.toLocaleString("en-US")} \u0646\u0641\u0631</b>`
-    ].join("\n"),
+    title: resultReport.title,
+    body: resultReport.body,
     nationId: attackerNation.id,
-    targetNationId: defenderNation.id
+    targetNationId: defenderNation.id,
+    media: resultMedia ? { kind: "media_group", urls: resultMedia } : null
   });
   if (reaction === "counter") {
     const counterDamage = Math.min(attackerNation.treasury, Math.round(attackerNation.treasury * 0.03));
@@ -19802,6 +20324,7 @@ async function autoResolveDueStrikes(db, env, now = nowSeconds(), limit = 10) {
 
 // apps/worker/src/scheduled/cron.ts
 init_buildService();
+init_cityService();
 init_reconstructionService();
 
 // apps/worker/src/services/disasterService.ts
@@ -20085,6 +20608,7 @@ async function runScheduled(env, db, eventCron, now = nowSeconds()) {
   await run("war_expiry", () => warExpiryJob(db, settings, now));
   await run("strikes", () => strikeJob(db, env, now));
   await run("build_sweep", () => buildSweepJob(db, env, now));
+  await run("city_sweep", () => citySweepJob(db, env, now));
   await run("repair_sweep", () => repairSweepJob(db, env, now));
   if (paused) {
     push({ job: "ranking", processed: 0, ok: true, detail: "skipped:quota-guard" });
@@ -20107,6 +20631,16 @@ async function buildSweepJob(db, env, now) {
   let done = 0;
   for (const r of rows) {
     done += await sweepBuildProjects(db, Number(r.nation_id), now, env);
+  }
+  return { processed: done, detail: String(done) };
+}
+async function citySweepJob(db, env, now) {
+  const rows = await db.all(
+    sql`SELECT DISTINCT nation_id FROM nation_cities WHERE status = 'building' AND completes_at <= ${now} LIMIT 25`
+  );
+  let done = 0;
+  for (const r of rows) {
+    done += await sweepCities(db, Number(r.nation_id), now, env);
   }
   return { processed: done, detail: String(done) };
 }
@@ -20244,6 +20778,9 @@ async function triggerJobsManually(env, db, jobs) {
         break;
       case "build_sweep":
         await runOne(job, () => buildSweepJob(db, env, now));
+        break;
+      case "city_sweep":
+        await runOne(job, () => citySweepJob(db, env, now));
         break;
       case "repair_sweep":
         await runOne(job, () => repairSweepJob(db, env, now));
@@ -20957,6 +21494,8 @@ init_financeService();
 init_warService();
 init_diplomacyService();
 init_buildService();
+init_cityService();
+init_mediaService();
 init_newsService();
 init_telegram();
 
@@ -21236,6 +21775,7 @@ async function sendTargetGrid(ctx, kind, chatId, ownerNationId, opts = {}) {
 // apps/worker/src/bot/manage.ts
 init_sql();
 init_queries();
+init_format();
 init_telegram();
 
 // apps/worker/src/services/reportService.ts
@@ -21243,8 +21783,8 @@ init_queries();
 init_nationService();
 init_format();
 var clamp4 = (v, min, max) => Math.min(max, Math.max(min, v));
-async function nationalStatus(db, nation, settings) {
-  const [ext, pop, view] = await Promise.all([ensureNationExt(db, nation.id), populationState(db, nation), buildNationView(db, nation, settings)]);
+async function nationalStatus(db, nation, settings, env) {
+  const [ext, pop, view] = await Promise.all([ensureNationExt(db, nation.id), populationState(db, nation), buildNationView(db, nation, settings, { env })]);
   const total = pop.total;
   const childrenShare = clamp4(0.24 - pop.hospitalLevel * 4e-3, 0.15, 0.3);
   const youthShare = clamp4(0.27 - pop.schoolLevel * 2e-3, 0.2, 0.32);
@@ -21335,6 +21875,7 @@ function escape(s) {
 }
 
 // apps/worker/src/bot/manage.ts
+init_cityService();
 var M2 = (label, data) => ({ text: label, callback_data: data });
 var MGR_BACK_ROW = [
   [M2("\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u062F\u06CC\u0631\u06CC\u062A \u06A9\u0634\u0648\u0631", "mgr:home")],
@@ -21371,8 +21912,11 @@ async function sendAssetsCardFor(ctx, chatId, userId, opts = {}) {
     await ctx.tg.sendMessage(chatId, "\u0634\u0645\u0627 \u0647\u0646\u0648\u0632 \u06A9\u0634\u0648\u0631\u06CC \u0646\u0633\u0627\u062E\u062A\u0647\u200C\u0627\u06CC\u062F.", { inline: [[M2("\u{1F3F3}\uFE0F \u0633\u0627\u062E\u062A \u06A9\u0634\u0648\u0631", "new")]] });
     return;
   }
-  const status = await nationalStatus(ctx.db, nation, ctx.settings);
-  const text = formatNationalReport(nation, status);
+  await sweepCities(ctx.db, nation.id, nowSeconds(), ctx.env).catch(() => 0);
+  const status = await nationalStatus(ctx.db, nation, ctx.settings, ctx.env);
+  let text = formatNationalReport(nation, status);
+  const cityLines = await cityAssetLines(ctx.db, nation.id, nowSeconds());
+  if (cityLines.length) text = [text, "", ...cityLines].join("\n");
   if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, assetsCardRows());
   else await ctx.tg.sendMessage(chatId, text, { inline: assetsCardRows() });
 }
@@ -21414,7 +21958,7 @@ async function renderManageSection(ctx, chatId, messageId, userId, section) {
   switch (section) {
     case "economy": {
       const { buildNationView: buildNationView2 } = await Promise.resolve().then(() => (init_nationService(), nationService_exports));
-      const view = await buildNationView2(ctx.db, nation, ctx.settings);
+      const view = await buildNationView2(ctx.db, nation, ctx.settings, { env: ctx.env });
       text = [
         "\u{1F4B0} <b>\u0627\u0642\u062A\u0635\u0627\u062F \u06A9\u0634\u0648\u0631</b>",
         "",
@@ -21515,7 +22059,7 @@ async function renderManageSection(ctx, chatId, messageId, userId, section) {
       break;
     }
     case "social": {
-      const status = await nationalStatus(ctx.db, nation, ctx.settings);
+      const status = await nationalStatus(ctx.db, nation, ctx.settings, ctx.env);
       text = socialCard(nation, status);
       break;
     }
@@ -25526,6 +26070,79 @@ async function handleUserMessage(ctx, message, updateId) {
     await ctx.tg.sendMessage(message.chat.id, preview, { inline: yesNoRows("sp") });
     return { handled: "statement_preview" };
   }
+  if (flow?.state === "city:name" || flow?.state === "city:confirm") {
+    const nation = await currentNation2(ctx, identity.userId);
+    if (!nation) {
+      await clearFlow(ctx.db, identity.userId);
+      return { handled: "city:no_nation" };
+    }
+    let validated;
+    try {
+      validated = validateCityName(text);
+    } catch (err) {
+      const errText = err instanceof Error ? err.message : "\u0646\u0627\u0645 \u0634\u0647\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.";
+      await ctx.tg.sendMessage(message.chat.id, `\u26A0\uFE0F ${errText}
+\u062F\u0648\u0628\u0627\u0631\u0647 \u0646\u0627\u0645 \u0634\u0647\u0631 \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:`, {
+        inline: [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "city:cancel" }]]
+      });
+      return { handled: "city:bad_name" };
+    }
+    const summary = await citySummary(ctx.db, nation.id, nowSeconds(), ctx.env);
+    const preview = [
+      "\u{1F3D9}\uFE0F <b>\u067E\u06CC\u0634\u200C\u0646\u0645\u0627\u06CC\u0634 \u0634\u0647\u0631 \u0627\u062E\u062A\u0635\u0627\u0635\u06CC</b>",
+      "",
+      `\u06A9\u0634\u0648\u0631: ${nation.flag} <b>${escapeHtml(nation.name)}</b>`,
+      `\u0646\u0627\u0645 \u0634\u0647\u0631: <b>\xAB${escapeHtml(validated)}\xBB</b>`,
+      `\u0647\u0632\u06CC\u0646\u0647 \u0633\u0627\u062E\u062A: <b>${faNum(CITY_COST)}$</b>`,
+      `\u062F\u0631\u0622\u0645\u062F \u0631\u0648\u0632\u0627\u0646\u0647: <b>${faNum(CITY_DAILY_INCOME)}$</b>`,
+      `\u0632\u0645\u0627\u0646 \u0633\u0627\u062E\u062A: <b>\u06F2\u06F4 \u0633\u0627\u0639\u062A</b>`,
+      `\u0638\u0631\u0641\u06CC\u062A: <b>${summary.used} \u0627\u0632 ${summary.capacity}</b> \u0634\u0647\u0631 \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u0634\u062F\u0647`,
+      "",
+      "\u062A\u0623\u06CC\u06CC\u062F \u0645\u06CC\u200C\u06A9\u0646\u06CC\u062F\u061F \u0628\u0627 \u062A\u0623\u06CC\u06CC\u062F\u060C \u0647\u0632\u06CC\u0646\u0647 \u0627\u0632 \u062E\u0632\u0627\u0646\u0647 \u06A9\u0633\u0631 \u0648 \u0633\u0627\u062E\u062A \u0622\u063A\u0627\u0632 \u0645\u06CC\u200C\u0634\u0648\u062F."
+    ].join("\n");
+    await ctx.db.run(
+      sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
+           VALUES (${identity.userId}, 'city:confirm', ${nation.id}, ${JSON.stringify({ name: validated })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+           ON CONFLICT (user_id) DO UPDATE SET state = 'city:confirm', data = excluded.data, nation_id = excluded.nation_id, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
+    );
+    const photo = cityPreviewUrl(ctx.env);
+    if (photo) {
+      try {
+        await ctx.tg.sendPhoto(message.chat.id, photo, preview, { inline: yesNoRows("city") });
+        return { handled: "city:preview" };
+      } catch (err) {
+        console.error("[city] \u067E\u06CC\u0634\u200C\u0646\u0645\u0627\u06CC\u0634 \u0634\u0647\u0631 \u0627\u0631\u0633\u0627\u0644 \u0646\u0634\u062F:", err instanceof Error ? err.message : err);
+      }
+    }
+    await ctx.tg.sendMessage(message.chat.id, preview, { inline: yesNoRows("city") });
+    return { handled: "city:preview" };
+  }
+  if (flow?.state === "city:rename") {
+    const nation = await currentNation2(ctx, identity.userId);
+    if (!nation) {
+      await clearFlow(ctx.db, identity.userId);
+      return { handled: "city:no_nation" };
+    }
+    const data = safeJson3(flow.data);
+    const cityId = Number(data.cityId ?? 0);
+    try {
+      const renamed = await renameCity(ctx.db, nation.id, cityId, text, nowSeconds());
+      await clearFlow(ctx.db, identity.userId);
+      await ctx.tg.sendMessage(
+        message.chat.id,
+        `\u270F\uFE0F \u0646\u0627\u0645 \u0634\u0647\u0631 \u0628\u0647 \xAB${escapeHtml(renamed.name)}\xBB \u062A\u063A\u06CC\u06CC\u0631 \u06A9\u0631\u062F.`,
+        { inline: [[{ text: "\u{1F3D9} \u0634\u0647\u0631\u0647\u0627\u06CC \u0645\u0646", callback_data: "city:list" }, { text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", callback_data: "build:home" }]] }
+      );
+      return { handled: "city:renamed" };
+    } catch (err) {
+      const errText = err instanceof Error ? err.message : "\u062E\u0637\u0627\u06CC\u06CC \u0631\u062E \u062F\u0627\u062F.";
+      await ctx.tg.sendMessage(message.chat.id, `\u26A0\uFE0F ${errText}
+\u062F\u0648\u0628\u0627\u0631\u0647 \u0646\u0627\u0645 \u062C\u062F\u06CC\u062F \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:`, {
+        inline: [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "city:cancel" }]]
+      });
+      return { handled: "city:rename_failed" };
+    }
+  }
   if (flow?.state === "fxflow") {
     return handleFxFlowMessage(ctx, identity.userId, message.chat.id, flow, text);
   }
@@ -25910,7 +26527,7 @@ function helpText() {
 async function welcomeText(ctx, userId) {
   const nation = await currentNation2(ctx, userId);
   if (!nation) return ctx.settings.branding.welcomeText;
-  const view = await buildNationView(ctx.db, nation, ctx.settings);
+  const view = await buildNationView(ctx.db, nation, ctx.settings, { env: ctx.env });
   const rel = await relationCounts(ctx.db, nation.id);
   return [
     `${ctx.settings.branding.welcomeTitle}`,
@@ -26338,16 +26955,17 @@ async function handleCallback(ctx, cb, updateId) {
           return { handled: "build:home" };
         }
         if (sub === "ask") {
-          const b = BUILDINGS.find((x) => x.key === String(rest[1] ?? ""));
+          const b = lookupBuildDef(String(rest[1] ?? ""));
           if (!b) {
             await answer("\u0633\u0627\u0632\u0647 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.", true);
             return { handled: "build:ask:bad" };
           }
           const state = await buildState(ctx.db, nation, nowSeconds(), ctx.env);
           const built = Boolean(state.buildings.find((x) => x.key === b.key)?.built);
+          const incomeLine = "dailyIncome" in b ? `\u062F\u0631\u0622\u0645\u062F \u0631\u0648\u0632\u0627\u0646\u0647: <b>+${formatNumber2(b.dailyIncome)}$</b> (\u067E\u0633 \u0627\u0632 \u062A\u06A9\u0645\u06CC\u0644 \u0628\u0647 \u062F\u0631\u0622\u0645\u062F \u0645\u0644\u06CC \u0627\u0641\u0632\u0648\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F)` : null;
           const text = built ? `${b.emoji} <b>${b.nameFa}</b>
 
-\u2705 \u0627\u06CC\u0646 \u0633\u0627\u0632\u0647 \u0642\u0628\u0644\u0627\u064B \u0633\u0627\u062E\u062A\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A.` : [`${b.emoji} <b>${b.nameFa}</b>`, "", escapeHtml(b.descFa), "", `\u0647\u0632\u06CC\u0646\u0647: <b>${formatNumber2(b.cost)}$</b>`, "", "\u0633\u0627\u062E\u062A\u0647 \u0634\u0648\u062F\u061F"].join("\n");
+\u2705 \u0627\u06CC\u0646 \u0633\u0627\u0632\u0647 \u0642\u0628\u0644\u0627\u064B \u0633\u0627\u062E\u062A\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A.${incomeLine ? "\n" + incomeLine : ""}` : [`${b.emoji} <b>${b.nameFa}</b>`, "", escapeHtml(b.descFa), "", `\u0647\u0632\u06CC\u0646\u0647: <b>${formatNumber2(b.cost)}$</b>`, ...incomeLine ? [incomeLine] : [], "", "\u0633\u0627\u062E\u062A\u0647 \u0634\u0648\u062F\u061F"].join("\n");
           const rows = built ? [[{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A", callback_data: "build:home" }]] : [
             [
               { text: "\u2705 \u062A\u0623\u06CC\u06CC\u062F \u0648 \u0633\u0627\u062E\u062A", callback_data: `build:go:${b.key}` },
@@ -26385,6 +27003,133 @@ async function handleCallback(ctx, cb, updateId) {
         }
         await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
         return { handled: "build:unknown" };
+      }
+      case "city": {
+        const nation = await currentNation2(ctx, identity.userId);
+        if (!nation) {
+          await answer("\u0627\u0628\u062A\u062F\u0627 \u06A9\u0634\u0648\u0631 \u0628\u0633\u0627\u0632\u06CC\u062F.", true);
+          return { handled: "city:no_nation" };
+        }
+        const sub = rest[0];
+        if (sub === "start") {
+          const summary = await citySummary(ctx.db, nation.id, nowSeconds(), ctx.env);
+          if (summary.used >= summary.capacity) {
+            await answer(`\u0638\u0631\u0641\u06CC\u062A \u0634\u0647\u0631\u0647\u0627 \u062A\u06A9\u0645\u06CC\u0644 \u0627\u0633\u062A (${summary.used} \u0627\u0632 ${summary.capacity}) \u2014 \xAB\u{1F684} \u0631\u0627\u0647\u200C\u0622\u0647\u0646 \u0633\u0631\u06CC\u0639\u200C\u0627\u0644\u0633\u06CC\u0631\xBB \u0638\u0631\u0641\u06CC\u062A \u0631\u0627 \u0628\u0627\u0644\u0627 \u0645\u06CC\u200C\u0628\u0631\u062F.`, true);
+            return { handled: "city:full" };
+          }
+          if (nation.treasury < CITY_COST) {
+            await answer(`\u0645\u0648\u062C\u0648\u062F\u06CC \u0646\u0627\u06A9\u0627\u0641\u06CC \u0627\u0633\u062A \u2014 \u0647\u0632\u06CC\u0646\u0647 \u0633\u0627\u062E\u062A \u0634\u0647\u0631 ${faNum(CITY_COST)}$ \u0627\u0633\u062A.`, true);
+            return { handled: "city:poor" };
+          }
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'city:name', ${nation.id}, '{}', ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'city:name', data = '{}', nation_id = excluded.nation_id, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
+          );
+          await ctx.tg.sendMessage(
+            chatId,
+            ["\u{1F3D9}\uFE0F <b>\u0633\u0627\u062E\u062A \u0634\u0647\u0631 \u0627\u062E\u062A\u0635\u0627\u0635\u06CC</b>", "", `\u0647\u0632\u06CC\u0646\u0647: <b>${faNum(CITY_COST)}$</b> \xB7 \u062F\u0631\u0622\u0645\u062F \u0631\u0648\u0632\u0627\u0646\u0647: <b>${faNum(CITY_DAILY_INCOME)}$</b> \xB7 \u0632\u0645\u0627\u0646 \u0633\u0627\u062E\u062A: <b>\u06F2\u06F4 \u0633\u0627\u0639\u062A</b>`, "", "\u0646\u0627\u0645 \u0634\u0647\u0631 \u0645\u0648\u0631\u062F\u0646\u0638\u0631 \u062E\u0648\u062F \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:"].join("\n"),
+            { inline: [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "city:cancel" }]] }
+          );
+          await answer();
+          return { handled: "city:ask_name" };
+        }
+        if (sub === "list") {
+          const summary = await citySummary(ctx.db, nation.id, nowSeconds(), ctx.env);
+          const lines = [
+            "\u{1F3D9} <b>\u0634\u0647\u0631\u0647\u0627\u06CC \u0627\u062E\u062A\u0635\u0627\u0635\u06CC \u0634\u0645\u0627</b>",
+            "",
+            `\u0638\u0631\u0641\u06CC\u062A: <b>${summary.used} \u0627\u0632 ${summary.capacity}</b> \xB7 \u062F\u0631\u0622\u0645\u062F \u0634\u0647\u0631\u0647\u0627: <b>${formatNumber2(summary.dailyIncome)}$</b> \u062F\u0631 \u0631\u0648\u0632`
+          ];
+          if (summary.cities.length === 0) {
+            lines.push("", "\u0647\u0646\u0648\u0632 \u0634\u0647\u0631\u06CC \u0646\u0633\u0627\u062E\u062A\u0647\u200C\u0627\u06CC\u062F. \u0628\u0627 \xAB\u{1F3D9}\uFE0F \u0633\u0627\u062E\u062A \u0634\u0647\u0631 \u0627\u062E\u062A\u0635\u0627\u0635\u06CC\xBB \u0634\u0631\u0648\u0639 \u06A9\u0646\u06CC\u062F!");
+          } else {
+            lines.push("");
+            for (const c of summary.cities) {
+              lines.push(c.status === "active" ? `\u{1F3D9}\uFE0F <b>${escapeHtml(c.name)}</b> \u2014 \u062A\u06A9\u0645\u06CC\u0644\u200C\u0634\u062F\u0647 \u2705` : `\u{1F6A7} <b>${escapeHtml(c.name)}</b> \u2014 \u062F\u0631 \u062D\u0627\u0644 \u0633\u0627\u062E\u062A (${escapeHtml(c.remainingFa ?? "")} \u0628\u0627\u0642\u06CC\u200C\u0645\u0627\u0646\u062F\u0647)`);
+            }
+          }
+          const rows = summary.cities.map((c) => [
+            { text: `\u270F\uFE0F \u062A\u063A\u06CC\u06CC\u0631 \u0646\u0627\u0645 ${c.name.length > 18 ? c.name.slice(0, 17) + "\u2026" : c.name}`, callback_data: `city:rename:${c.id}` }
+          ]);
+          rows.push([{ text: "\u2795 \u0633\u0627\u062E\u062A \u0634\u0647\u0631 \u062C\u062F\u06CC\u062F", callback_data: "city:start" }]);
+          rows.push([{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0633\u0627\u062E\u062A\u200C\u0648\u0633\u0627\u0632", callback_data: "build:home" }]);
+          await ctx.tg.editMessageText(chatId, messageId, lines.join("\n"), rows);
+          await answer();
+          return { handled: "city:list" };
+        }
+        if (sub === "rename") {
+          const cityId = Number(rest[1] ?? 0);
+          if (!cityId) {
+            await answer("\u0634\u0647\u0631 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A.", true);
+            return { handled: "city:rename:bad" };
+          }
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'city:rename', ${nation.id}, ${JSON.stringify({ cityId })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'city:rename', data = excluded.data, nation_id = excluded.nation_id, updated_at = excluded.updated_at, expires_at = excluded.expires_at`
+          );
+          await ctx.tg.sendMessage(chatId, "\u0646\u0627\u0645 \u062C\u062F\u06CC\u062F \u0634\u0647\u0631 \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F:", { inline: [[{ text: "\u274C \u0627\u0646\u0635\u0631\u0627\u0641", callback_data: "city:cancel" }]] });
+          await answer();
+          return { handled: "city:rename:ask" };
+        }
+        if (sub === "cancel") {
+          await clearFlow(ctx.db, identity.userId);
+          await ctx.tg.sendMessage(chatId, "\u274C \u0639\u0645\u0644\u06CC\u0627\u062A \u0634\u0647\u0631 \u0644\u063A\u0648 \u0634\u062F.", { inline: [[{ text: "\u{1F3D7}\uFE0F \u0633\u0627\u062E\u062A\u200C\u0648\u0633\u0627\u0632", callback_data: "build:home" }]] });
+          await answer();
+          return { handled: "city:cancel" };
+        }
+        if (sub === "yes") {
+          const flow = await ctx.db.first(sql`SELECT data FROM bot_flow_states WHERE user_id = ${identity.userId}`);
+          const name = String(safeJson3(flow?.data).name ?? "");
+          if (!name) {
+            await clearFlow(ctx.db, identity.userId);
+            await answer("\u067E\u06CC\u0634\u200C\u0646\u0645\u0627\u06CC\u0634 \u0645\u0646\u0642\u0636\u06CC \u0634\u062F\u0647 \u2014 \u062F\u0648\u0628\u0627\u0631\u0647 \u062A\u0644\u0627\u0634 \u06A9\u0646\u06CC\u062F.", true);
+            return { handled: "city:confirm:stale" };
+          }
+          try {
+            const res = await createCity(ctx.db, nation, name, nowSeconds(), buildSpeed(ctx.env), ctx.env);
+            await clearFlow(ctx.db, identity.userId);
+            const doneLines = res.completed ? [
+              "\u{1F3D9}\uFE0F <b>\u0634\u0647\u0631 \u062C\u062F\u06CC\u062F \u0633\u0627\u062E\u062A\u0647 \u0634\u062F!</b>",
+              "",
+              `\u06A9\u0634\u0648\u0631: ${nation.flag} <b>${escapeHtml(nation.name)}</b>`,
+              `\u0646\u0627\u0645 \u0634\u0647\u0631: \xAB${escapeHtml(res.name)}\xBB`,
+              "\u0648\u0636\u0639\u06CC\u062A: <b>\u062A\u06A9\u0645\u06CC\u0644\u200C\u0634\u062F\u0647</b>",
+              `\u0647\u0632\u06CC\u0646\u0647 \u0633\u0627\u062E\u062A: <b>${formatNumber2(res.cost)}$</b>`,
+              `\u062F\u0631\u0622\u0645\u062F \u0631\u0648\u0632\u0627\u0646\u0647: <b>${faNum(CITY_DAILY_INCOME)}$</b>`,
+              "",
+              `\u06CC\u06A9 \u0634\u0647\u0631 \u062C\u062F\u06CC\u062F \u0628\u0647 \u0633\u0631\u0632\u0645\u06CC\u0646 ${escapeHtml(nation.name)} \u0627\u0636\u0627\u0641\u0647 \u0634\u062F!`
+            ] : [
+              "\u{1F6A7} <b>\u0633\u0627\u062E\u062A \u0634\u0647\u0631 \u0622\u063A\u0627\u0632 \u0634\u062F</b>",
+              "",
+              `\u0646\u0627\u0645 \u0634\u0647\u0631: \xAB${escapeHtml(res.name)}\xBB`,
+              `\u0647\u0632\u06CC\u0646\u0647: <b>${formatNumber2(res.cost)}$</b> \u0627\u0632 \u062E\u0632\u0627\u0646\u0647 \u06A9\u0633\u0631 \u0634\u062F.`,
+              `\u0632\u0645\u0627\u0646 \u0633\u0627\u062E\u062A: <b>\u06F2\u06F4 \u0633\u0627\u0639\u062A</b>`,
+              "\u067E\u0633 \u0627\u0632 \u062A\u06A9\u0645\u06CC\u0644 \u0628\u0647 \u0634\u0645\u0627 \u0648 \u06A9\u0627\u0646\u0627\u0644 Worldwar140 \u0627\u0637\u0644\u0627\u0639 \u062F\u0627\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F."
+            ];
+            await ctx.tg.sendMessage(chatId, doneLines.join("\n"), {
+              inline: [
+                [{ text: "\u{1F3D9} \u0634\u0647\u0631\u0647\u0627\u06CC \u0645\u0646", callback_data: "city:list" }],
+                [{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0633\u0627\u062E\u062A\u200C\u0648\u0633\u0627\u0632", callback_data: "build:home" }]
+              ]
+            });
+            await answer(res.completed ? "\u0634\u0647\u0631 \u0633\u0627\u062E\u062A\u0647 \u0634\u062F \u{1F3D9}\uFE0F" : "\u0633\u0627\u062E\u062A \u0634\u0647\u0631 \u0622\u063A\u0627\u0632 \u0634\u062F \u{1F6A7}");
+            return { handled: "city:confirm" };
+          } catch (err) {
+            const message = err instanceof Error ? err.message : "\u062E\u0637\u0627\u06CC\u06CC \u0631\u062E \u062F\u0627\u062F.";
+            await answer(message, true);
+            return { handled: "city:confirm:failed" };
+          }
+        }
+        if (sub === "no") {
+          await clearFlow(ctx.db, identity.userId);
+          await ctx.tg.sendMessage(chatId, "\u274C \u0633\u0627\u062E\u062A \u0634\u0647\u0631 \u0644\u063A\u0648 \u0634\u062F \u2014 \u0647\u0632\u06CC\u0646\u0647\u200C\u0627\u06CC \u06A9\u0633\u0631 \u0646\u0634\u062F.", { inline: [[{ text: "\u2B05\uFE0F \u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0633\u0627\u062E\u062A\u200C\u0648\u0633\u0627\u0632", callback_data: "build:home" }]] });
+          await answer();
+          return { handled: "city:cancel" };
+        }
+        await answer("\u062F\u0633\u062A\u0648\u0631 \u0646\u0627\u0634\u0646\u0627\u062E\u062A\u0647", true);
+        return { handled: "city:unknown" };
       }
       case "rcb": {
         const nation = await currentNation2(ctx, identity.userId);
@@ -27237,7 +27982,7 @@ async function renderPageCallback(ctx, chatId, messageId, userId, page) {
 async function renderFor(ctx, nation, page) {
   switch (page) {
     case "economy": {
-      const view = await buildNationView(ctx.db, nation, ctx.settings);
+      const view = await buildNationView(ctx.db, nation, ctx.settings, { env: ctx.env });
       const tx = await listTransactions(ctx.db, nation.id, { limit: 6 });
       return {
         text: [
@@ -27261,7 +28006,7 @@ async function renderFor(ctx, nation, page) {
     }
     case "military": {
       const groups = await inventoryView(ctx.db, nation.id, ctx.settings);
-      const view = await buildNationView(ctx.db, nation, ctx.settings);
+      const view = await buildNationView(ctx.db, nation, ctx.settings, { env: ctx.env });
       return {
         text: [
           `\u{1F396}\uFE0F <b>\u062F\u0627\u0631\u0627\u06CC\u06CC\u200C\u0647\u0627\u06CC \u0646\u0638\u0627\u0645\u06CC ${nation.flag}</b>`,
@@ -27293,7 +28038,7 @@ async function renderFor(ctx, nation, page) {
       };
     }
     case "country": {
-      const view = await buildNationView(ctx.db, nation, ctx.settings, { includeStarter: true });
+      const view = await buildNationView(ctx.db, nation, ctx.settings, { includeStarter: true, env: ctx.env });
       return {
         text: [
           `\u{1F6E1}\uFE0F <b>${nation.flag} ${escapeHtml(nation.name)}</b>`,
@@ -28124,7 +28869,10 @@ function buildingsScreenText(state) {
     "",
     `\u{1F4B0} \u0645\u0648\u062C\u0648\u062F\u06CC \u062E\u0632\u0627\u0646\u0647: <b>${formatNumber2(state.treasury)}$</b>`,
     `\u0633\u0627\u0632\u0647\u200C\u0647\u0627\u06CC \u0633\u0627\u062E\u062A\u0647\u200C\u0634\u062F\u0647: <b>${state.builtCount}</b> \u0627\u0632 ${state.totalCount} \xB7 \u067E\u0631\u0648\u0698\u0647\u200C\u0647\u0627\u06CC \u0628\u0627\u0632: <b>${state.activeProjectCount}</b> \u0627\u0632 ${state.maxConcurrent}`,
+    ...state.cities ? [`\u{1F3D9}\uFE0F \u0634\u0647\u0631\u0647\u0627: <b>${state.cities.used} \u0627\u0632 ${state.cities.capacity}</b> \u2014 \u062F\u0631\u0622\u0645\u062F: <b>${formatNumber2(state.cities.dailyIncome)}$</b>/\u0631\u0648\u0632`] : [],
     ...projectLines,
+    "",
+    "\u067E\u0631\u0648\u0698\u0647\u200C\u0647\u0627\u06CC \u0645\u0644\u06CC (\u0641\u0631\u0648\u062F\u06AF\u0627\u0647\u060C \u0628\u0646\u062F\u0631\u060C \u062F\u0627\u0646\u0634\u06AF\u0627\u0647 \u0648\u2026) \u062F\u0631\u0622\u0645\u062F \u0631\u0648\u0632\u0627\u0646\u0647 \u062F\u0627\u0631\u0646\u062F \u0648 \u062F\u0631\u0622\u0645\u062F \u0631\u0648\u0632\u0627\u0646\u0647 \u0627\u0632 \u0644\u062D\u0638\u0647\u0654 \u062A\u06A9\u0645\u06CC\u0644 \u0628\u0647 \u062E\u0632\u0627\u0646\u0647\u0654 \u0634\u0645\u0627 \u0627\u0641\u0632\u0648\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.",
     "",
     "\u0628\u0631\u0627\u06CC \u0633\u0627\u062E\u062A \u06CC\u0627 \u0627\u0631\u062A\u0642\u0627\u06CC \u06CC\u06A9 \u0633\u0627\u0632\u0647\u060C \u062F\u06A9\u0645\u0647\u0654 \u0622\u0646 \u0631\u0627 \u0628\u0632\u0646\u06CC\u062F:"
   ].join("\n");
@@ -28132,10 +28880,14 @@ function buildingsScreenText(state) {
 function buildingsRows(state) {
   const rows = state.buildings.map((b) => [
     b.activeProjectId ? { text: `${b.emoji} ${b.nameFa} \u2014 \u{1F6A7} \u062F\u0631 \u062D\u0627\u0644 \u0633\u0627\u062E\u062A`, callback_data: "noop" } : {
-      text: b.built ? b.nextAction === "upgrade" ? `${b.emoji} ${b.nameFa} \u2705 \u0633\u0637\u062D ${b.level} \u2014 \u0627\u0631\u062A\u0642\u0627 ${formatNumber2(b.nextCost)}$` : `${b.emoji} ${b.nameFa} \u2705 \u062D\u062F\u0627\u06A9\u062B\u0631 \u0633\u0637\u062D` : `${b.emoji} ${b.nameFa} \u2014 ${formatNumber2(b.cost)}$`,
+      text: b.built ? b.dailyIncome ? `${b.emoji} ${b.nameFa} \u2705 +${formatNumber2(b.dailyIncome)}$/\u0631\u0648\u0632` : b.nextAction === "upgrade" ? `${b.emoji} ${b.nameFa} \u2705 \u0633\u0637\u062D ${b.level} \u2014 \u0627\u0631\u062A\u0642\u0627 ${formatNumber2(b.nextCost)}$` : `${b.emoji} ${b.nameFa} \u2705 \u062D\u062F\u0627\u06A9\u062B\u0631 \u0633\u0637\u062D` : b.dailyIncome ? `${b.emoji} ${b.nameFa} \u2014 ${formatNumber2(b.cost)}$ \xB7 +${formatNumber2(b.dailyIncome)}$/\u0631\u0648\u0632` : `${b.emoji} ${b.nameFa} \u2014 ${formatNumber2(b.cost)}$`,
       callback_data: b.nextAction === "max" ? "noop" : `build:ask:${b.key}`
     }
   ]);
+  rows.push([
+    { text: "\u{1F3D9}\uFE0F \u0633\u0627\u062E\u062A \u0634\u0647\u0631 \u0627\u062E\u062A\u0635\u0627\u0635\u06CC \u2014 \u06F1\u066C\u06F0\u06F0\u06F0\u066C\u06F0\u06F0\u06F0$", callback_data: "city:start" }
+  ]);
+  rows.push([{ text: "\u{1F3D9} \u0634\u0647\u0631\u0647\u0627\u06CC \u0645\u0646", callback_data: "city:list" }]);
   rows.push([{ text: "\u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0645\u0646\u0648\u06CC \u0627\u0635\u0644\u06CC \u2B05 BACK", callback_data: "m" }]);
   return rows;
 }

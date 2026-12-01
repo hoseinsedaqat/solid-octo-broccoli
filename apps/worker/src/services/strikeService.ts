@@ -8,6 +8,8 @@ import { loadInventory } from '../db/queries';
 import { mulberry32 } from '../game-engine/battle';
 import { normalizeAttackPlan, resolveAttackPlan, validateAttackPlan, type AttackPlanEntry } from './warService';
 import { publishToChannel, DEFENSE_WINDOW_SECONDS } from './channelService';
+import { attackMediaUrls } from './mediaService';
+import { buildAttackReport } from './attackReport';
 import { notify } from './notificationService';
 import { TelegramApi, escapeHtml } from '../bot/telegram';
 import { ensureNationExt } from '../db/queries';
@@ -166,21 +168,23 @@ export async function createStrike(
     }
   }
 
-  // گزارش اولیه در کانال رسمی
-  const equipmentList = resolved.map((r) => `${r.emoji} ${escapeHtml(r.nameFa)} × ${r.quantity.toLocaleString('en-US')}`).join('\n');
+  // گزارش اولیه در کانال رسمی — با رسانهٔ مخصوص نوع حمله (هرگز تصادفی)
+  const report = buildAttackReport({
+    type: attackType,
+    stage: 'launch',
+    fired,
+    attacker: { name: attacker.name, flag: attacker.flag },
+    defender: { name: target.name, flag: target.flag },
+    equipment: resolved,
+  });
+  const media = attackMediaUrls(env, attackType);
   await publishToChannel(db, env, {
     kind: 'war',
-    title: '🚨 حمله موشکی گزارش شد!',
-    body: [
-      `کشور ${attacker.flag} <b>${escapeHtml(attacker.name)}</b> به کشور ${target.flag} <b>${escapeHtml(target.name)}</b> حملهٔ ${attackType === 'land' ? '🪖 زمینی' : attackType === 'naval' ? '🚢 دریایی' : '✈️ هوایی'} انجام داد.`,
-      '',
-      `🚀 تعداد موشک‌های شلیک‌شده: <b>${fired.toLocaleString('en-US')} فروند</b>`,
-      '🛡️ وضعیت دفاع: <b>در انتظار واکنش مدافع</b>',
-      '',
-      '📰 سامانه دفاعی کشور هدف از حمله مطلع شده و فرصت واکنش دارد.',
-    ].join('\n'),
+    title: report.title,
+    body: report.body,
     nationId: attacker.id,
     targetNationId: target.id,
+    media: media ? { kind: 'media_group', urls: media } : null,
   });
 
   await audit(db, { actor, action: 'strike.launch', targetType: 'strike', targetId: strikeId, after: { attackerId: attacker.id, targetId: target.id, fired } });
@@ -359,37 +363,32 @@ export async function resolveStrike(db: Db, env: Env, strikeId: number, forcedRe
   await notifyOwner(defenderNation.id, '🚨 نتیجه حمله به کشور شما');
   await notifyOwner(attackerNation.id, '📊 نتیجه عملیات شما');
 
-  // گزارش نهایی در کانال رسمی
-  const equipmentText = equipment.map((e) => `${e.emoji} ${escapeHtml(e.nameFa)} × ${e.quantity.toLocaleString('en-US')}`).join('\n');
+  // گزارش نهایی در کانال رسمی — با رسانهٔ مخصوص نوع حمله (هرگز تصادفی)
+  const reactionLabel = REACTION_LABEL[reaction].replace(/^\S+\s/, '');
+  const resultReport = buildAttackReport({
+    type: strike.attack_type ?? 'air',
+    stage: 'result',
+    fired,
+    intercepted,
+    hit,
+    attacker: { name: attackerNation.name, flag: attackerNation.flag },
+    defender: { name: defenderNation.name, flag: defenderNation.flag },
+    equipment,
+    defenseLine: `${reactionLabel} — ${defenseReport}${reaction === 'none' ? ' («بدون دفاع» ثبت شد)' : ''}`,
+    damageLines: [
+      `💰 پول ازدست‌رفته: <b>${cashLost.toLocaleString('en-US')}$</b>`,
+      `🛢 نفت: <b>${Math.round(oilLost).toLocaleString('en-US')}</b> · 🔨 آهن: <b>${Math.round(ironLost).toLocaleString('en-US')}</b> · 🥇 طلا: <b>${Math.round(goldLost).toLocaleString('en-US')}</b>`,
+      `🏭 خسارت زیرساختی: <b>${Math.round(infraDamage * 100)}٪</b> · ⚰️ تلفات: <b>${populationLost.toLocaleString('en-US')} نفر</b>`,
+    ],
+  });
+  const resultMedia = attackMediaUrls(env, (strike.attack_type === 'land' || strike.attack_type === 'naval' ? strike.attack_type : 'air'));
   await publishToChannel(db, env, {
     kind: 'war',
-    title: '🚀 گزارش نهایی برخورد موشکی',
-    body: [
-      `⚔️ مهاجم: ${attackerNation.flag} ${escapeHtml(attackerNation.name)}`,
-      `🛡 هدف: ${defenderNation.flag} ${escapeHtml(defenderNation.name)}`,
-      `🛡 لایه دفاعی درگیر: <b>${REACTION_LABEL[reaction].replace(/^\S+\s/, '')}</b>${reaction === 'none' ? ' («بدون دفاع» ثبت شد)' : ''}`,
-      ``,
-      `📊 آمار عملیات:`,
-      `🚀 شلیک‌شده: <b>${fired.toLocaleString('en-US')} فروند</b>`,
-      `🚫 رهگیری‌شده: <b>${intercepted.toLocaleString('en-US')} فروند</b>`,
-      `💥 اصابت موفق: <b>${hit.toLocaleString('en-US')} فروند</b>`,
-      ``,
-      `🧨 تجهیزات استفاده‌شده:`,
-      equipmentText,
-      ``,
-      `🛡 عملکرد دفاعی:`,
-      defenseReport,
-      ``,
-      `💥 خسارات وارده:`,
-      `💰 پول ازدست‌رفته: <b>${cashLost.toLocaleString('en-US')}$</b>`,
-      `🛢 نفت ازدست‌رفته: <b>${Math.round(oilLost).toLocaleString('en-US')}</b>`,
-      `🔨 آهن ازدست‌رفته: <b>${Math.round(ironLost).toLocaleString('en-US')}</b>`,
-      `🥇 طلا ازدست‌رفته: <b>${Math.round(goldLost).toLocaleString('en-US')}</b>`,
-      `🏭 خسارت زیرساختی: <b>${Math.round(infraDamage * 100)}٪</b>`,
-      `⚰️ تلفات: <b>${populationLost.toLocaleString('en-US')} نفر</b>`,
-    ].join('\n'),
+    title: resultReport.title,
+    body: resultReport.body,
     nationId: attackerNation.id,
     targetNationId: defenderNation.id,
+    media: resultMedia ? { kind: 'media_group', urls: resultMedia } : null,
   });
 
   // ضدحمله: آسیب کوچک به خزانه مهاجم + اعلان

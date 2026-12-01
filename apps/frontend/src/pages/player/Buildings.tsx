@@ -21,6 +21,8 @@ interface BuildingView {
   capacityNow: number | null;
   capacityAfter: number | null;
   activeProjectId: string | null;
+  /** درآمد روزانه (فقط پروژه‌های ملی درآمدزا) */
+  dailyIncome?: number | null;
 }
 interface BuildProjectView {
   id: string;
@@ -43,6 +45,13 @@ interface BuildState {
   maxConcurrent: number;
   activeProjectCount: number;
   maxLevel: number;
+  cities?: {
+    count: number;
+    used: number;
+    capacity: number;
+    dailyIncome: number;
+    cities: { id: number; name: string; status: 'building' | 'active'; remainingFa: string | null }[];
+  } | null;
 }
 
 /** «🏗️ وزارت ساخت‌وساز» — پروژه‌های زمان‌دار ساخت/ارتقا با اثر در پایان پروژه (آینهٔ ربات) */
@@ -97,6 +106,33 @@ export function BuildingsPage() {
             ))}
           </div>
 
+          {/* شهرهای اختصاصی */}
+          {data.cities ? (
+            <section className="mt-3">
+              <LightSectionTitle>🏙️ شهرها — {fa(data.cities.used)} از {fa(data.cities.capacity)}</LightSectionTitle>
+              <LightCard className="!p-3">
+                {data.cities.cities.length === 0 ? (
+                  <p className="text-[11px] leading-6 text-[#374151]">
+                    هنوز شهری نساخته‌اید. برای ساخت <b>شهر اختصاصی</b> (هزینه ۱٬۰۰۰٬۰۰۰$ · درآمد ۹۰۰٬۰۰۰$/روز · آماده‌سازی ۲۴ ساعته) در ربات به <b>🏗️ ساخت‌وساز</b> بروید؛ «🏙️ ساخت شهر اختصاصی» را بزنید و نام دلخواه خود را انتخاب کنید. ظرفیت شهرها با ساخت <b>🚄 راه‌آهن سریع‌السیر</b> گسترش می‌یابد.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 text-[11px]">
+                    {data.cities.cities.map((c) => (
+                      <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-black/5 px-2.5 py-1.5">
+                        <b>🏙️ {c.name}</b>
+                        <span className="text-[10px] text-[#6b7280]">{c.status === 'active' ? '✅ تکمیل‌شده' : `🚧 ${c.remainingFa ?? ''}`}</span>
+                      </div>
+                    ))}
+                    <div className="flex items-center justify-between px-1 pt-0.5 text-[10px] text-[#6b7280]">
+                      <span>درآمد شهرها: <b className="text-[#16a34a]">{fa(data.cities.dailyIncome)}$/روز</b></span>
+                      <span>تغییر نام: از ربات</span>
+                    </div>
+                  </div>
+                )}
+              </LightCard>
+            </section>
+          ) : null}
+
           {/* پروژه‌های در حال ساخت */}
           {data.projects.length > 0 ? (
             <section className="mt-3">
@@ -148,15 +184,16 @@ export function BuildingsPage() {
                         busyProject ? 'bg-amber-100 text-amber-600' : isMax ? 'bg-black/5 text-[#9ca3af]' : 'bg-[#111111] text-white'
                       }`}
                     >
-                      {busyProject ? '⏳ در حال انجام…' : isMax ? 'حداکثر سطح ✅' : b.nextAction === 'build' ? `ساخت — ${fa(b.nextCost)}$` : `ارتقا ⏫ — ${fa(b.nextCost)}$`}
+                      {busyProject ? '⏳ در حال انجام…' : isMax ? (b.dailyIncome ? `✅ ساخته شد +${fa(b.dailyIncome)}$/روز` : 'حداکثر سطح ✅') : b.nextAction === 'build' ? `ساخت — ${fa(b.nextCost)}$` : `ارتقا ⏫ — ${fa(b.nextCost)}$`}
                     </span>
+                    {b.dailyIncome ? <span className="text-[9px] font-bold tabular-nums text-[#16a34a]">+{fa(b.dailyIncome)}$ در روز</span> : null}
                     {!isMax && !busyProject ? <span className="text-[8px] tabular-nums text-[#9ca3af]">زمان: {faDuration(b.nextDurationSeconds)}</span> : null}
                   </button>
                 );
               })}
             </div>
           </section>
-          <LightNote>اثر سازه (تجهیزات / استحکامات / ظرفیت) پس از پایان پروژه اعمال می‌شود، نه در لحظهٔ شروع. حداکثر {fa(data.maxConcurrent)} پروژه به‌صورت هم‌زمان.</LightNote>
+          <LightNote>اثر سازه (تجهیزات / استحکامات / ظرفیت / درآمد روزانهٔ پروژه‌های ملی) پس از پایان پروژه اعمال می‌شود، نه در لحظهٔ شروع. حداکثر {fa(data.maxConcurrent)} پروژه به‌صورت هم‌زمان.</LightNote>
         </>
       ) : null}
 
@@ -184,6 +221,7 @@ export function BuildingsPage() {
           <div className="space-y-2 text-[12px] leading-7 text-[#374151]">
             <p>{confirm.descFa}</p>
             {confirm.nextAction === 'upgrade' ? <p className="text-[10px] text-[#6b7280]">ارتقا از سطح {fa(confirm.level)} به {fa(confirm.level + 1)}</p> : null}
+            {confirm.dailyIncome ? <p className="rounded-xl border border-[#16a34a]/30 bg-[#16a34a]/10 px-3 py-1.5 text-[11px] font-bold text-[#15803d]">درآمد روزانه پس از تکمیل: +{fa(confirm.dailyIncome)}$</p> : null}
             <div className="flex items-center justify-between rounded-xl bg-black/5 px-3 py-2">
               <span className="text-[#6b7280]">{confirm.nextAction === 'build' ? 'هزینهٔ ساخت' : 'هزینهٔ ارتقا'}</span>
               <b className="tabular-nums">{fa(confirm.nextCost)}$</b>

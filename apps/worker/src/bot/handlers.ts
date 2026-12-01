@@ -1,7 +1,7 @@
-import { DAILY_PRIZES, DEFENSE_ARRANGEMENT, DEFENSE_FORTIFICATION_TOKEN, BANK_LOAN, BUILDINGS, type PlayerPage } from '@ww/shared';
+import { DAILY_PRIZES, DEFENSE_ARRANGEMENT, DEFENSE_FORTIFICATION_TOKEN, BANK_LOAN, CITY_COST, CITY_DAILY_INCOME, type PlayerPage } from '@ww/shared';
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
-import { nowSeconds } from '../core/format';
+import { nowSeconds, faNum } from '../core/format';
 import type { Env } from '../types';
 import { ApiError } from '../core/errors';
 import { loadSettings, type SettingsBundle } from '../core/settings';
@@ -20,7 +20,9 @@ import { listIncoming, decideRequest, listRelations } from '../services/diplomac
 import { createStatement } from '../services/statementService';
 import { prizeState, claimDailyPrize } from '../services/dailyPrizeService';
 import { bankState, claimIncome, takeLoan, repayLoan } from '../services/bankService';
-import { buildState, buildSpeed, construct } from '../services/buildService';
+import { buildState, buildSpeed, construct, lookupBuildDef } from '../services/buildService';
+import { citySummary, createCity, renameCity, validateCityName } from '../services/cityService';
+import { cityPreviewUrl } from '../services/mediaService';
 import { listRankings } from '../services/newsService';
 import { configureTelegramApiBase, TelegramApi, escapeHtml, coins, type TgCallbackQuery, type TgMessage, type TgUpdate, type InlineKeyboardButton, type KeyboardRow } from './telegram';
 import { backButton, CATEGORY_BACK_TEXT, CATEGORY_TO_KEY, CATEGORY_KEYPAD, CATEGORY_ENTRY_TEXT, formatNumber, formatNumber as fmt, mainMenu, moreMenu, pager as pagerRows, percent, REPLY_MENU, REPLY_TO_LABEL, statLine, yesNoRows } from './ui';
@@ -152,6 +154,82 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
     );
     await ctx.tg.sendMessage(message.chat.id, preview, { inline: yesNoRows('sp') });
     return { handled: 'statement_preview' };
+  }
+
+  if (flow?.state === 'city:name' || flow?.state === 'city:confirm') {
+    const nation = await currentNation(ctx, identity.userId);
+    if (!nation) {
+      await clearFlow(ctx.db, identity.userId);
+      return { handled: 'city:no_nation' };
+    }
+    // در مرحلهٔ پیش‌نمایش هم اگر کاربر نام جدیدی بنویسد، نام تغییر می‌کند (عادی و دوستانه)
+    let validated: string;
+    try {
+      validated = validateCityName(text);
+    } catch (err) {
+      const errText = err instanceof Error ? err.message : 'نام شهر نامعتبر است.';
+      await ctx.tg.sendMessage(message.chat.id, `⚠️ ${errText}
+دوباره نام شهر را وارد کنید:`, {
+        inline: [[{ text: '❌ انصراف', callback_data: 'city:cancel' }]],
+      });
+      return { handled: 'city:bad_name' };
+    }
+    const summary = await citySummary(ctx.db, nation.id, nowSeconds(), ctx.env);
+    const preview = [
+      '🏙️ <b>پیش‌نمایش شهر اختصاصی</b>',
+      '',
+      `کشور: ${nation.flag} <b>${escapeHtml(nation.name)}</b>`,
+      `نام شهر: <b>«${escapeHtml(validated)}»</b>`,
+      `هزینه ساخت: <b>${faNum(CITY_COST)}$</b>`,
+      `درآمد روزانه: <b>${faNum(CITY_DAILY_INCOME)}$</b>`,
+      `زمان ساخت: <b>۲۴ ساعت</b>`,
+      `ظرفیت: <b>${summary.used} از ${summary.capacity}</b> شهر استفاده شده`,
+      '',
+      'تأیید می‌کنید؟ با تأیید، هزینه از خزانه کسر و ساخت آغاز می‌شود.',
+    ].join('\n');
+    await ctx.db.run(
+      sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
+           VALUES (${identity.userId}, 'city:confirm', ${nation.id}, ${JSON.stringify({ name: validated })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+           ON CONFLICT (user_id) DO UPDATE SET state = 'city:confirm', data = excluded.data, nation_id = excluded.nation_id, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+    );
+    const photo = cityPreviewUrl(ctx.env);
+    if (photo) {
+      try {
+        await ctx.tg.sendPhoto(message.chat.id, photo, preview, { inline: yesNoRows('city') });
+        return { handled: 'city:preview' };
+      } catch (err) {
+        console.error('[city] پیش‌نمایش شهر ارسال نشد:', err instanceof Error ? err.message : err);
+      }
+    }
+    await ctx.tg.sendMessage(message.chat.id, preview, { inline: yesNoRows('city') });
+    return { handled: 'city:preview' };
+  }
+
+  if (flow?.state === 'city:rename') {
+    const nation = await currentNation(ctx, identity.userId);
+    if (!nation) {
+      await clearFlow(ctx.db, identity.userId);
+      return { handled: 'city:no_nation' };
+    }
+    const data = safeJson(flow.data);
+    const cityId = Number(data.cityId ?? 0);
+    try {
+      const renamed = await renameCity(ctx.db, nation.id, cityId, text, nowSeconds());
+      await clearFlow(ctx.db, identity.userId);
+      await ctx.tg.sendMessage(
+        message.chat.id,
+        `✏️ نام شهر به «${escapeHtml(renamed.name)}» تغییر کرد.`,
+        { inline: [[{ text: '🏙 شهرهای من', callback_data: 'city:list' }, { text: '⬅️ بازگشت', callback_data: 'build:home' }]] },
+      );
+      return { handled: 'city:renamed' };
+    } catch (err) {
+      const errText = err instanceof Error ? err.message : 'خطایی رخ داد.';
+      await ctx.tg.sendMessage(message.chat.id, `⚠️ ${errText}
+دوباره نام جدید را وارد کنید:`, {
+        inline: [[{ text: '❌ انصراف', callback_data: 'city:cancel' }]],
+      });
+      return { handled: 'city:rename_failed' };
+    }
   }
 
   if (flow?.state === 'fxflow') {
@@ -574,7 +652,7 @@ export function helpText(): string {
 async function welcomeText(ctx: BotCtx, userId: number): Promise<string> {
   const nation = await currentNation(ctx, userId);
   if (!nation) return ctx.settings.branding.welcomeText;
-  const view = await buildNationView(ctx.db, nation, ctx.settings);
+  const view = await buildNationView(ctx.db, nation, ctx.settings, { env: ctx.env });
   const rel = await relationCounts(ctx.db, nation.id);
   return [
     `${ctx.settings.branding.welcomeTitle}`,
@@ -1016,16 +1094,17 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           return { handled: 'build:home' };
         }
         if (sub === 'ask') {
-          const b = BUILDINGS.find((x) => x.key === String(rest[1] ?? ''));
+          const b = lookupBuildDef(String(rest[1] ?? ''));
           if (!b) {
             await answer('سازه نامعتبر است.', true);
             return { handled: 'build:ask:bad' };
           }
           const state = await buildState(ctx.db, nation, nowSeconds(), ctx.env);
           const built = Boolean(state.buildings.find((x) => x.key === b.key)?.built);
+          const incomeLine = 'dailyIncome' in b ? `درآمد روزانه: <b>+${fmt(b.dailyIncome)}$</b> (پس از تکمیل به درآمد ملی افزوده می‌شود)` : null;
           const text = built
-            ? `${b.emoji} <b>${b.nameFa}</b>\n\n✅ این سازه قبلاً ساخته شده است.`
-            : [`${b.emoji} <b>${b.nameFa}</b>`, '', escapeHtml(b.descFa), '', `هزینه: <b>${fmt(b.cost)}$</b>`, '', 'ساخته شود؟'].join('\n');
+            ? `${b.emoji} <b>${b.nameFa}</b>\n\n✅ این سازه قبلاً ساخته شده است.${incomeLine ? '\n' + incomeLine : ''}`
+            : [`${b.emoji} <b>${b.nameFa}</b>`, '', escapeHtml(b.descFa), '', `هزینه: <b>${fmt(b.cost)}$</b>`, ...(incomeLine ? [incomeLine] : []), '', 'ساخته شود؟'].join('\n');
           const rows: KeyboardRow<InlineKeyboardButton>[] = built
             ? [[{ text: '⬅️ بازگشت', callback_data: 'build:home' }]]
             : [
@@ -1071,6 +1150,137 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         }
         await answer('دستور ناشناخته', true);
         return { handled: 'build:unknown' };
+      }
+      case 'city': {
+        const nation = await currentNation(ctx, identity.userId);
+        if (!nation) {
+          await answer('ابتدا کشور بسازید.', true);
+          return { handled: 'city:no_nation' };
+        }
+        const sub = rest[0];
+        if (sub === 'start') {
+          const summary = await citySummary(ctx.db, nation.id, nowSeconds(), ctx.env);
+          if (summary.used >= summary.capacity) {
+            await answer(`ظرفیت شهرها تکمیل است (${summary.used} از ${summary.capacity}) — «🚄 راه‌آهن سریع‌السیر» ظرفیت را بالا می‌برد.`, true);
+            return { handled: 'city:full' };
+          }
+          if (nation.treasury < CITY_COST) {
+            await answer(`موجودی ناکافی است — هزینه ساخت شهر ${faNum(CITY_COST)}$ است.`, true);
+            return { handled: 'city:poor' };
+          }
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'city:name', ${nation.id}, '{}', ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'city:name', data = '{}', nation_id = excluded.nation_id, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+          );
+          await ctx.tg.sendMessage(
+            chatId,
+            ['🏙️ <b>ساخت شهر اختصاصی</b>', '', `هزینه: <b>${faNum(CITY_COST)}$</b> · درآمد روزانه: <b>${faNum(CITY_DAILY_INCOME)}$</b> · زمان ساخت: <b>۲۴ ساعت</b>`, '', 'نام شهر موردنظر خود را وارد کنید:'].join('\n'),
+            { inline: [[{ text: '❌ انصراف', callback_data: 'city:cancel' }]] },
+          );
+          await answer();
+          return { handled: 'city:ask_name' };
+        }
+        if (sub === 'list') {
+          const summary = await citySummary(ctx.db, nation.id, nowSeconds(), ctx.env);
+          const lines = [
+            '🏙 <b>شهرهای اختصاصی شما</b>',
+            '',
+            `ظرفیت: <b>${summary.used} از ${summary.capacity}</b> · درآمد شهرها: <b>${fmt(summary.dailyIncome)}$</b> در روز`,
+          ];
+          if (summary.cities.length === 0) {
+            lines.push('', 'هنوز شهری نساخته‌اید. با «🏙️ ساخت شهر اختصاصی» شروع کنید!');
+          } else {
+            lines.push('');
+            for (const c of summary.cities) {
+              lines.push(c.status === 'active'
+                ? `🏙️ <b>${escapeHtml(c.name)}</b> — تکمیل‌شده ✅`
+                : `🚧 <b>${escapeHtml(c.name)}</b> — در حال ساخت (${escapeHtml(c.remainingFa ?? '')} باقی‌مانده)`);
+            }
+          }
+          const rows: KeyboardRow<InlineKeyboardButton>[] = summary.cities.map((c) => [
+            { text: `✏️ تغییر نام ${c.name.length > 18 ? c.name.slice(0, 17) + '…' : c.name}`, callback_data: `city:rename:${c.id}` },
+          ]);
+          rows.push([{ text: '➕ ساخت شهر جدید', callback_data: 'city:start' }]);
+          rows.push([{ text: '⬅️ بازگشت به ساخت‌وساز', callback_data: 'build:home' }]);
+          await ctx.tg.editMessageText(chatId, messageId, lines.join('\n'), rows);
+          await answer();
+          return { handled: 'city:list' };
+        }
+        if (sub === 'rename') {
+          const cityId = Number(rest[1] ?? 0);
+          if (!cityId) {
+            await answer('شهر نامعتبر است.', true);
+            return { handled: 'city:rename:bad' };
+          }
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'city:rename', ${nation.id}, ${JSON.stringify({ cityId })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = 'city:rename', data = excluded.data, nation_id = excluded.nation_id, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+          );
+          await ctx.tg.sendMessage(chatId, 'نام جدید شهر را وارد کنید:', { inline: [[{ text: '❌ انصراف', callback_data: 'city:cancel' }]] });
+          await answer();
+          return { handled: 'city:rename:ask' };
+        }
+        if (sub === 'cancel') {
+          await clearFlow(ctx.db, identity.userId);
+          await ctx.tg.sendMessage(chatId, '❌ عملیات شهر لغو شد.', { inline: [[{ text: '🏗️ ساخت‌وساز', callback_data: 'build:home' }]] });
+          await answer();
+          return { handled: 'city:cancel' };
+        }
+        if (sub === 'yes') {
+          const flow = await ctx.db.first<{ data: string | null }>(sql`SELECT data FROM bot_flow_states WHERE user_id = ${identity.userId}`);
+          const name = String(safeJson(flow?.data).name ?? '');
+          if (!name) {
+            await clearFlow(ctx.db, identity.userId);
+            await answer('پیش‌نمایش منقضی شده — دوباره تلاش کنید.', true);
+            return { handled: 'city:confirm:stale' };
+          }
+          try {
+            const res = await createCity(ctx.db, nation, name, nowSeconds(), buildSpeed(ctx.env), ctx.env);
+            await clearFlow(ctx.db, identity.userId);
+            const doneLines = res.completed
+              ? [
+                  '🏙️ <b>شهر جدید ساخته شد!</b>',
+                  '',
+                  `کشور: ${nation.flag} <b>${escapeHtml(nation.name)}</b>`,
+                  `نام شهر: «${escapeHtml(res.name)}»`,
+                  'وضعیت: <b>تکمیل‌شده</b>',
+                  `هزینه ساخت: <b>${fmt(res.cost)}$</b>`,
+                  `درآمد روزانه: <b>${faNum(CITY_DAILY_INCOME)}$</b>`,
+                  '',
+                  `یک شهر جدید به سرزمین ${escapeHtml(nation.name)} اضافه شد!`,
+                ]
+              : [
+                  '🚧 <b>ساخت شهر آغاز شد</b>',
+                  '',
+                  `نام شهر: «${escapeHtml(res.name)}»`,
+                  `هزینه: <b>${fmt(res.cost)}$</b> از خزانه کسر شد.`,
+                  `زمان ساخت: <b>۲۴ ساعت</b>`,
+                  'پس از تکمیل به شما و کانال Worldwar140 اطلاع داده می‌شود.',
+                ];
+            await ctx.tg.sendMessage(chatId, doneLines.join('\n'), {
+              inline: [
+                [{ text: '🏙 شهرهای من', callback_data: 'city:list' }],
+                [{ text: '⬅️ بازگشت به ساخت‌وساز', callback_data: 'build:home' }],
+              ],
+            });
+            await answer(res.completed ? 'شهر ساخته شد 🏙️' : 'ساخت شهر آغاز شد 🚧');
+            return { handled: 'city:confirm' };
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'خطایی رخ داد.';
+            await answer(message, true);
+            return { handled: 'city:confirm:failed' };
+          }
+        }
+        if (sub === 'no') {
+          await clearFlow(ctx.db, identity.userId);
+          await ctx.tg.sendMessage(chatId, '❌ ساخت شهر لغو شد — هزینه‌ای کسر نشد.', { inline: [[{ text: '⬅️ بازگشت به ساخت‌وساز', callback_data: 'build:home' }]] });
+          await answer();
+          return { handled: 'city:cancel' };
+        }
+        await answer('دستور ناشناخته', true);
+        return { handled: 'city:unknown' };
       }
       case 'rcb': {
         const nation = await currentNation(ctx, identity.userId);
@@ -1921,7 +2131,7 @@ async function renderPageCallback(ctx: BotCtx, chatId: number, messageId: number
 async function renderFor(ctx: BotCtx, nation: NationRow, page: PlayerPage): Promise<{ text: string; inline: KeyboardRow<InlineKeyboardButton>[] }> {
   switch (page) {
     case 'economy': {
-      const view = await buildNationView(ctx.db, nation, ctx.settings);
+      const view = await buildNationView(ctx.db, nation, ctx.settings, { env: ctx.env });
       const tx = await listTransactions(ctx.db, nation.id, { limit: 6 });
       return {
         text: [
@@ -1945,7 +2155,7 @@ async function renderFor(ctx: BotCtx, nation: NationRow, page: PlayerPage): Prom
     }
     case 'military': {
       const groups = await inventoryView(ctx.db, nation.id, ctx.settings);
-      const view = await buildNationView(ctx.db, nation, ctx.settings);
+      const view = await buildNationView(ctx.db, nation, ctx.settings, { env: ctx.env });
       return {
         text: [
           `🎖️ <b>دارایی‌های نظامی ${nation.flag}</b>`,
@@ -1977,7 +2187,7 @@ async function renderFor(ctx: BotCtx, nation: NationRow, page: PlayerPage): Prom
       };
     }
     case 'country': {
-      const view = await buildNationView(ctx.db, nation, ctx.settings, { includeStarter: true });
+      const view = await buildNationView(ctx.db, nation, ctx.settings, { includeStarter: true, env: ctx.env });
       return {
         text: [
           `🛡️ <b>${nation.flag} ${escapeHtml(nation.name)}</b>`,
@@ -2908,7 +3118,10 @@ function buildingsScreenText(state: Awaited<ReturnType<typeof buildState>>): str
     '',
     `💰 موجودی خزانه: <b>${fmt(state.treasury)}$</b>`,
     `سازه‌های ساخته‌شده: <b>${state.builtCount}</b> از ${state.totalCount} · پروژه‌های باز: <b>${state.activeProjectCount}</b> از ${state.maxConcurrent}`,
+    ...(state.cities ? [`🏙️ شهرها: <b>${state.cities.used} از ${state.cities.capacity}</b> — درآمد: <b>${fmt(state.cities.dailyIncome)}$</b>/روز`] : []),
     ...projectLines,
+    '',
+    'پروژه‌های ملی (فرودگاه، بندر، دانشگاه و…) درآمد روزانه دارند و درآمد روزانه از لحظهٔ تکمیل به خزانهٔ شما افزوده می‌شود.',
     '',
     'برای ساخت یا ارتقای یک سازه، دکمهٔ آن را بزنید:',
   ].join('\n');
@@ -2920,13 +3133,21 @@ function buildingsRows(state: Awaited<ReturnType<typeof buildState>>): KeyboardR
       ? { text: `${b.emoji} ${b.nameFa} — 🚧 در حال ساخت`, callback_data: 'noop' } as InlineKeyboardButton
       : {
           text: b.built
-            ? b.nextAction === 'upgrade'
-              ? `${b.emoji} ${b.nameFa} ✅ سطح ${b.level} — ارتقا ${fmt(b.nextCost)}$`
-              : `${b.emoji} ${b.nameFa} ✅ حداکثر سطح`
-            : `${b.emoji} ${b.nameFa} — ${fmt(b.cost)}$`,
+            ? b.dailyIncome
+              ? `${b.emoji} ${b.nameFa} ✅ +${fmt(b.dailyIncome)}$/روز`
+              : b.nextAction === 'upgrade'
+                ? `${b.emoji} ${b.nameFa} ✅ سطح ${b.level} — ارتقا ${fmt(b.nextCost)}$`
+                : `${b.emoji} ${b.nameFa} ✅ حداکثر سطح`
+            : b.dailyIncome
+              ? `${b.emoji} ${b.nameFa} — ${fmt(b.cost)}$ · +${fmt(b.dailyIncome)}$/روز`
+              : `${b.emoji} ${b.nameFa} — ${fmt(b.cost)}$`,
           callback_data: b.nextAction === 'max' ? 'noop' : `build:ask:${b.key}`,
         },
   ]);
+  rows.push([
+    { text: '🏙️ ساخت شهر اختصاصی — ۱٬۰۰۰٬۰۰۰$', callback_data: 'city:start' },
+  ]);
+  rows.push([{ text: '🏙 شهرهای من', callback_data: 'city:list' }]);
   rows.push([{ text: 'بازگشت به منوی اصلی ⬅ BACK', callback_data: 'm' }]);
   return rows;
 }

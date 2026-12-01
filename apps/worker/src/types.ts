@@ -20,6 +20,8 @@ export interface Env {
   BUILD_SPEED?: string;
   /** کانال رسمی انتشار اخبار و گزارش‌ها (مثلاً @Worldwar140) */
   TELEGRAM_CHANNEL_ID?: string;
+  /** پایهٔ آدرس عمومی برای فایل‌های مدیا (پیش‌فرض: PUBLIC_BASE_URL + /media)؛ اگر هر دو خالی باشند ربات فقط متن می‌فرستد */
+  MEDIA_BASE_URL?: string;
   // مهلت دفاع عمداً متغیر محیطی ندارد: دقیقاً ۴۰ دقیقه و برای همهٔ بازیکنان یکسان (DEFENSE_WINDOW_SECONDS).
 }
 

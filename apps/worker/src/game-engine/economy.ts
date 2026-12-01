@@ -18,6 +18,8 @@ export interface EconomySnapshot {
   perUnitMaintenance: number;
   taxRateOverride?: number | null;
   cycleSecondsOverride?: number | null;
+  /** مجموع درآمد روزانهٔ پروژه‌های درآمدزا + شهرها (پیش از اثر ضریب/آسیب) — اختیاری */
+  projectDailyIncome?: number;
   /** sum over owned factories of income_per_cycle x level x quantity (0 when none configured) */
   templateFactoryIncome?: number;
   /** sum over owned mines of income_per_cycle x quantity (0 when none configured) */
@@ -38,6 +40,8 @@ export interface EconomySnapshot {
 export interface IncomeResult {
   factoryIncomeEffective: number;
   mineIncomeEffective: number;
+  /** سهم این چرخه از درآمد روزانهٔ پروژه‌های درآمدزا + شهرها */
+  projectIncomeEffective: number;
   grossIncome: number;
   taxCost: number;
   maintenanceCost: number;
@@ -66,6 +70,7 @@ export function incomeFactorFromDamage(rows: readonly { category: string; damage
 export function computeCycleIncome(snap: EconomySnapshot, rules: EconomyRules): IncomeResult {
   const multiplier = clamp(rules.globalMultiplier, 0, 100);
   const damageFactor = clamp(snap.incomeFactor ?? 1, 0, 1);
+  const cycleSeconds = Math.max(60, snap.cycleSecondsOverride ?? rules.incomeCycleSeconds);
 
   // Starter numbers in the design doc are the TOTAL of the section, so growth is
   // only paid for units owned *beyond* the starter pack.
@@ -95,7 +100,12 @@ export function computeCycleIncome(snap: EconomySnapshot, rules: EconomyRules): 
     Math.round((baseMineIncome + rules.mineIncomePerUnit * extraMines + templateMineIncome) * multiplier * damageFactor),
   );
 
-  const grossIncome = Math.max(0, factoryIncomeEffective + mineIncomeEffective);
+  // پروژه‌های درآمدزا (فرودگاه، بندر، شهر اختصاصی و …): درآمد روزانه × سهم این چرخه از روز
+  const projectDailyIncome = Math.max(0, snap.projectDailyIncome ?? 0);
+  const projectIncomeEffective =
+    projectDailyIncome > 0 ? Math.max(0, Math.round(((projectDailyIncome * cycleSeconds) / 86400) * multiplier * damageFactor)) : 0;
+
+  const grossIncome = Math.max(0, factoryIncomeEffective + mineIncomeEffective + projectIncomeEffective);
   const taxRate = clamp(snap.taxRateOverride ?? rules.taxRate, 0, 0.95);
   const taxCost = Math.floor(grossIncome * taxRate);
 
@@ -106,9 +116,8 @@ export function computeCycleIncome(snap: EconomySnapshot, rules: EconomyRules): 
     Math.max(0, snap.policeUpkeep ?? 0);
 
   const netIncome = grossIncome - taxCost - maintenanceCost;
-  const cycleSeconds = Math.max(60, snap.cycleSecondsOverride ?? rules.incomeCycleSeconds);
 
-  return { factoryIncomeEffective, mineIncomeEffective, grossIncome, taxCost, maintenanceCost, netIncome, cycleSeconds };
+  return { factoryIncomeEffective, mineIncomeEffective, projectIncomeEffective, grossIncome, taxCost, maintenanceCost, netIncome, cycleSeconds };
 }
 
 export function clamp(v: number, min: number, max: number): number {

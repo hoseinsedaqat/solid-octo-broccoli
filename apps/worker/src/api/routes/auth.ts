@@ -42,7 +42,7 @@ authRoutes.post('/session', async (c) => {
   if (user?.activeNationId) {
     const settings = await loadSettings(db);
     const nation = await db.first<NationRow>(sql`SELECT * FROM nations WHERE id = ${user.activeNationId}`);
-    if (nation) view = await buildNationView(db, nation, settings, { includeStarter: true });
+    if (nation) view = await buildNationView(db, nation, settings, { includeStarter: true, env: c.env });
   }
   return c.json({
     token: session.token,
@@ -68,7 +68,7 @@ authRoutes.get('/me', async (c) => {
   const settings = await loadSettings(db);
   const nationId = user.activeNationId;
   const nationRow = nationId ? await db.first<NationRow>(sql`SELECT * FROM nations WHERE id = ${nationId}`) : null;
-  const view = nationRow ? await buildNationView(db, nationRow, settings) : null;
+  const view = nationRow ? await buildNationView(db, nationRow, settings, { env: c.env }) : null;
   const needsNationReset = await db
     .first<{ needs_nation_reset: number }>(sql`SELECT needs_nation_reset FROM users WHERE id = ${user.userId}`)
     .then((r) => Number(r?.needs_nation_reset ?? 0) === 1)

@@ -1,5 +1,5 @@
 import type { Db } from '../core/db';
-import { nowSeconds } from '../core/format';
+import { nowSeconds, truncate } from '../core/format';
 import { TelegramApi, escapeHtml } from '../bot/telegram';
 import type { Env } from '../types';
 import { publish } from './newsService';
@@ -11,6 +11,12 @@ export function channelIdOf(env: Env): string {
   return (env.TELEGRAM_CHANNEL_ID || '@Worldwar140').trim();
 }
 
+export interface ChannelMedia {
+  /** photo = یک عکس؛ media_group = آلبوم ۲ تا ۱۰ عکس (کپشن روی اولین آیتم) */
+  kind: 'photo' | 'media_group';
+  urls: string[];
+}
+
 export interface ChannelPostInput {
   kind: 'news' | 'event' | 'war' | 'statement' | 'admin' | 'alliance';
   title: string;
@@ -19,6 +25,8 @@ export interface ChannelPostInput {
   targetNationId?: number | null;
   warId?: number | null;
   statementId?: number | null;
+  /** رسانهٔ مخصوص همین گزارش — هرگز تصادفی/نامرتبط انتخاب نمی‌شود */
+  media?: ChannelMedia | null;
 }
 
 export interface ChannelPostResult {
@@ -44,9 +52,28 @@ export async function publishToChannel(db: Db, env: Env, input: ChannelPostInput
   if (!env.BOT_TOKEN) return { announcementId, messageId: null, delivered: false };
   const channel = channelIdOf(env);
   if (!channel) return { announcementId, messageId: null, delivered: false };
+  const tg = new TelegramApi(env.BOT_TOKEN, env.TELEGRAM_API_BASE);
+  const text = [`<b>${escapeHtml(input.title)}</b>`, '', input.body, '', CHANNEL_TAGLINE].join('\n');
   try {
-    const text = [`<b>${escapeHtml(input.title)}</b>`, '', input.body, '', CHANNEL_TAGLINE].join('\n');
-    const msg = (await new TelegramApi(env.BOT_TOKEN, env.TELEGRAM_API_BASE).sendMessage(channel, text, { disablePreview: true })) as
+    // گزارش چندرسانه‌ای: عکس/آلبوم با کپشن HTML (کپشن تلگرام حداکثر ۱۰۲۴ نویسه).
+    // اگر ارسال رسانه شکست بخورد، همان متن بدون رسانه ارسال می‌شود تا گزارش هرگز گم نشود.
+    if (input.media && input.media.urls.length > 0) {
+      const caption = text.length <= 1024 ? text : truncate(text, 1024);
+      try {
+        if (input.media.kind === 'photo' || input.media.urls.length === 1) {
+          const msg = (await tg.sendPhoto(channel, input.media.urls[0]!, caption)) as { message_id?: number } | null;
+          return { announcementId, messageId: msg?.message_id ?? null, delivered: true };
+        }
+        const msgs = (await tg.sendMediaGroup(
+          channel,
+          input.media.urls.slice(0, 10).map((u, i) => ({ type: 'photo', media: u, ...(i === 0 ? { caption } : {}) })),
+        )) as Array<{ message_id?: number }> | null;
+        return { announcementId, messageId: msgs?.[0]?.message_id ?? null, delivered: true };
+      } catch (err) {
+        console.error('[channel] ارسال رسانه ناموفق بود؛ ارسال متنی جایگزین می‌شود:', err instanceof Error ? err.message : err);
+      }
+    }
+    const msg = (await tg.sendMessage(channel, text, { disablePreview: true })) as
       | { message_id?: number }
       | null;
     return { announcementId, messageId: msg?.message_id ?? null, delivered: true };

@@ -1,4 +1,4 @@
-import { RELATION_LABELS_FA, TRANSACTION_TYPE_LABELS_FA, type TransactionType, WAR_STATUS_LABELS_FA } from '@ww/shared';
+import { RELATION_LABELS_FA, TRANSACTION_TYPE_LABELS_FA, type TransactionType, WAR_STATUS_LABELS_FA, ECONOMIC_PROJECTS, CITY_DAILY_INCOME } from '@ww/shared';
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
@@ -274,6 +274,22 @@ export async function computeNation(db: Db, nation: NationRow, settings: Setting
     console.error('[economy] خواندن خسارت ساختاری ناموفق بود (آیا مایگریشن 0017 اعمال شده؟):', err instanceof Error ? err.message : err);
   }
 
+  // درآمد روزانهٔ پروژه‌های درآمدزا (فرودگاه…) و شهرهای فعال — در صورت نبود مایگریشن 0020، صفر و بدون خطا
+  let projectDailyIncome = 0;
+  try {
+    const built = await db.all<{ building_key: string }>(
+      sql`SELECT building_key FROM nation_buildings WHERE nation_id = ${nation.id}`,
+    );
+    const incomeByKey = new Map(ECONOMIC_PROJECTS.map((p) => [p.key, p.dailyIncome] as const));
+    for (const row of built) projectDailyIncome += incomeByKey.get(String(row.building_key)) ?? 0;
+    const cityRow = await db.first<{ c: number }>(
+      sql`SELECT COUNT(*) AS c FROM nation_cities WHERE nation_id = ${nation.id} AND status = 'active'`,
+    );
+    projectDailyIncome += Number(cityRow?.c ?? 0) * CITY_DAILY_INCOME;
+  } catch (err) {
+    console.error('[economy] خواندن پروژه‌های درآمدزا/شهرها ناموفق بود (مایگریشن 0020؟):', err instanceof Error ? err.message : err);
+  }
+
   const snap: EconomySnapshot = {
     factoryIncome: Number(economyRow?.factory_income ?? 0),
     mineIncome: Number(economyRow?.mine_income ?? 0),
@@ -293,6 +309,7 @@ export async function computeNation(db: Db, nation: NationRow, settings: Setting
     starterFlatFactories: economyRow?.starter_flat_factories ?? null,
     starterFlatMines: economyRow?.starter_flat_mines ?? null,
     incomeFactor,
+    projectDailyIncome,
   };
   const income = computeCycleIncome(snap, settings.economy);
   const power = computePower(inventory, weights, {

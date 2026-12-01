@@ -3,7 +3,7 @@ import type { Db } from '../core/db';
 import type { Env } from '../types';
 import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
-import { nowSeconds, toIso, truncate } from '../core/format';
+import { nowSeconds, toIso, truncate, faDateLong, faTimeShort } from '../core/format';
 import { uuid } from '../core/ids';
 import type { SettingsBundle } from '../core/settings';
 import { type NationRow } from '../db/queries';
@@ -28,6 +28,31 @@ export function validateStatement(text: string): string {
   if (clean.length < 10) throw ApiError.validation('متن بیانیه باید حداقل ۱۰ نویسه باشد.');
   if (clean.length > MAX_STATEMENT_CHARS) throw ApiError.validation(`حداکثر طول بیانیه ${MAX_STATEMENT_CHARS} نویسه است.`);
   return clean;
+}
+
+/** عنوان رسمی بیانیه — مطابق مشخصات: پرچم کشور چسبیده به «بیانیه رسمی» */
+export function statementTitleFa(flag: string, name: string): string {
+  return `${flag} بیانیه رسمی کشور ${name}`;
+}
+
+/** بدنهٔ بیانیه برای کانال رسمی — پرچم + نام کشور + تاریخ + ساعت + متن */
+export function statementChannelBodyFa(nation: { flag: string; name: string; leader_name: string }, text: string, at: number): string {
+  return [
+    `${nation.flag} <b>${escapeHtml(nation.name)}</b> — ${escapeHtml(nation.leader_name)}`,
+    `📅 تاریخ: ${faDateLong(at)} · ⏰ ساعت: ${faTimeShort(at)}`,
+    '',
+    escapeHtml(truncate(text, 900)),
+  ].join('\n');
+}
+
+/** بدنهٔ بیانیه برای جدول announcements (بدون تگ HTML) */
+export function statementFeedBodyFa(nation: { flag: string; name: string; leader_name: string }, text: string, at: number): string {
+  return [
+    `${nation.flag} ${nation.name} — ${nation.leader_name}`,
+    `📅 تاریخ: ${faDateLong(at)} · ⏰ ساعت: ${faTimeShort(at)}`,
+    '',
+    truncate(text, 900),
+  ].join('\n');
 }
 
 /**
@@ -63,14 +88,14 @@ export async function createStatement(
   // inserting duplicate rows (keeps D1 writes minimal)
   await db.run(
     sql`INSERT INTO announcements (kind, title, body, audience, nation_id, statement_id, is_active, created_at)
-         VALUES ('statement', ${`${nation.flag} بیانیه رسمی ${nation.name}`}, ${truncate(text, 900)}, 'global', ${nation.id}, ${statementId}, ${status === 'published' ? 1 : 0}, ${at})`,
+         VALUES ('statement', ${statementTitleFa(nation.flag, nation.name).slice(0, 120)}, ${statementFeedBodyFa(nation, text, at).slice(0, 1200)}, 'global', ${nation.id}, ${statementId}, ${status === 'published' ? 1 : 0}, ${at})`,
   );
   if (status === 'published' && env) {
     const { publishToChannel } = await import('./channelService');
     await publishToChannel(db, env, {
       kind: 'statement',
-      title: `📜 بیانیه رسمی ${nation.name}`,
-      body: `${nation.flag} <b>${escapeHtml(nation.name)}</b> — ${escapeHtml(nation.leader_name)}:\n\n${escapeHtml(truncate(text, 900))}`,
+      title: statementTitleFa(nation.flag, nation.name),
+      body: statementChannelBodyFa(nation, text, at),
       nationId: nation.id,
       statementId,
     }).catch((err) => console.error('[statement] channel publish failed', err));
@@ -175,7 +200,7 @@ export async function adminReviewStatement(
   if (decision === 'approve') {
     await db.batch([
       sql`UPDATE statements SET status = 'published', published_at = ${at}, review_note = ${note}, reviewed_by = ${actor.userId}, reviewed_at = ${at}, updated_at = ${at} WHERE id = ${statementId}`,
-      sql`UPDATE announcements SET is_active = 1, title = ${'بیانیه رسمی'}, body = ${row.text.slice(0, 900)} WHERE statement_id = ${statementId}`,
+      sql`UPDATE announcements SET is_active = 1, title = ${'بیانیه رسمی'} WHERE statement_id = ${statementId}`,
     ]);
     if (env) {
       const nation = await db.first<{ name: string; flag: string; leader_name: string }>(
@@ -184,8 +209,8 @@ export async function adminReviewStatement(
       const { publishToChannel } = await import('./channelService');
       await publishToChannel(db, env, {
         kind: 'statement',
-        title: `📜 بیانیه رسمی ${nation?.name ?? ''}`,
-        body: `${nation?.flag ?? ''} <b>${escapeHtml(nation?.name ?? '')}</b> — ${escapeHtml(nation?.leader_name ?? '')}:\n\n${escapeHtml(truncate(row.text, 900))}`,
+        title: statementTitleFa(nation?.flag ?? '', nation?.name ?? '').trim(),
+        body: statementChannelBodyFa({ flag: nation?.flag ?? '', name: nation?.name ?? '', leader_name: nation?.leader_name ?? '' }, row.text, at),
         nationId: row.nation_id,
         statementId,
       }).catch((err) => console.error('[statement] channel publish failed', err));
