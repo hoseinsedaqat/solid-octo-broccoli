@@ -23,14 +23,17 @@ afterAll(async () => {
 });
 
 describe('ساخت‌وساز — API', () => {
-  it('starts with six unbuilt constructions and the starter treasury', async () => {
+  it('starts with fourteen unbuilt constructions and the starter treasury', async () => {
     const res = await world.api('GET', '/api/player/buildings', { token });
     expect(res.status).toBe(200);
-    expect(res.json.buildings).toHaveLength(6);
+    expect(res.json.buildings).toHaveLength(14);
     expect(res.json.builtCount).toBe(0);
     expect(Number(res.json.treasury)).toBe(STARTER_ECONOMY.treasury);
-    expect(res.json.buildings.map((b: any) => b.key)).toEqual(['barracks', 'airbase', 'factory', 'navalbase', 'shelter', 'radar']);
-    expect(res.json.buildings.map((b: any) => b.cost)).toEqual([10_000, 20_000, 30_000, 25_000, 15_000, 13_000]);
+    expect(res.json.buildings.map((b: any) => b.key)).toEqual(['barracks', 'airbase', 'factory', 'navalbase', 'shelter', 'radar', 'airport', 'seaport', 'university', 'tech_center', 'mall', 'hydro_dam', 'hotel', 'hsr']);
+    expect(res.json.buildings.map((b: any) => b.cost)).toEqual([10_000, 20_000, 30_000, 25_000, 15_000, 13_000, 700_000, 900_000, 500_000, 800_000, 400_000, 700_000, 350_000, 600_000]);
+    expect(res.json.cities).toBeTruthy();
+    expect(res.json.cities.used).toBe(0);
+    expect(res.json.cities.capacity).toBe(1);
   });
 
   it('rejects an unknown building instead of guessing', async () => {

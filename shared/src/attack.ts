@@ -45,3 +45,18 @@ export const attackTypeLabelFa = (type: string | undefined | null): string =>
 /** نام فارسی کوتاه بدون آیکون (برای دکمه‌ها) */
 export const attackTypeNameFa = (type: string | undefined | null): string =>
   normalizeAttackType(type) === 'land' ? 'زمینی' : normalizeAttackType(type) === 'naval' ? 'دریایی' : 'هوایی';
+
+/**
+ * «رسانهٔ حمله» — هر نوع عملیات، GIF/تصویر مخصوص همان نوع را دارد؛ هرگز تصادفی یا نامرتبط.
+ * فایل‌ها همراه فرانت داخل خود بازی سرو می‌شوند (از مسیر ریشهٔ عمومی)، بنابراین با تلگرام
+ * از طریق همان سرور بازی ارسال می‌شوند و به لینک‌های خارجی وابسته نیستند.
+ * اگر MEDIA_BASE_URL/PUBLIC_BASE_URL تنظیم نباشد ربات بدون تصویر (فقط متن) ارسال می‌کند.
+ */
+export const ATTACK_MEDIA: Record<AttackType, { scene: string; advance: string }> = {
+  land: { scene: '/media/attack-ground.jpg', advance: '/media/soldier-advance.jpg' },
+  air: { scene: '/media/attack-air.jpg', advance: '/media/soldier-advance.jpg' },
+  naval: { scene: '/media/attack-naval.jpg', advance: '/media/soldier-advance.jpg' },
+};
+
+/** مسیر پیش‌نمایش اختصاصی ساختمانِ «شهر اختصاصی» (آسمان‌خراش خط ساحلی خلیج فارس) */
+export const CITY_PREVIEW_MEDIA = '/media/city-preview.jpg';

@@ -40,7 +40,7 @@ function parse<T>(schema: z.ZodType<T>, body: unknown): T {
 playerRoutes.get('/nation', async (c) => {
   const db = c.get('db');
   const settings = await settingsFor(c);
-  const view = await buildNationView(db, c.get('nation'), settings, { includeStarter: true });
+  const view = await buildNationView(db, c.get('nation'), settings, { includeStarter: true, env: c.env });
   const unread = await unreadCount(db, c.get('user').nationIds);
   return c.json({ ...view, unreadNotifications: unread });
 });
@@ -52,14 +52,14 @@ playerRoutes.patch('/nation', async (c) => {
   const nation = c.get('nation');
   const changed = await updateNationProfile(db, nation, body, settings, actorOf(c.get('user')));
   const fresh = await db.first<NationRow>(sql`SELECT * FROM nations WHERE id = ${nation.id}`);
-  const view = fresh ? await buildNationView(db, fresh, settings) : null;
+  const view = fresh ? await buildNationView(db, fresh, settings, { env: c.env }) : null;
   return c.json({ changed, view });
 });
 
 playerRoutes.get('/economy', async (c) => {
   const db = c.get('db');
   const settings = await settingsFor(c);
-  const view = await buildNationView(db, c.get('nation'), settings);
+  const view = await buildNationView(db, c.get('nation'), settings, { env: c.env });
   const days = Math.min(180, Math.max(7, Number(c.req.query('days') ?? 30)));
   const history = await treasuryHistory(db, c.get('nation').id, days);
   return c.json({ economy: view.economy, history });

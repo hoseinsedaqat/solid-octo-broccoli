@@ -22,8 +22,8 @@ export interface NationalStatus {
   status: 'stable' | 'warning' | 'crisis';
 }
 
-export async function nationalStatus(db: Db, nation: NationRow, settings: SettingsBundle): Promise<NationalStatus> {
-  const [ext, pop, view] = await Promise.all([ensureNationExt(db, nation.id), populationState(db, nation), buildNationView(db, nation, settings)]);
+export async function nationalStatus(db: Db, nation: NationRow, settings: SettingsBundle, env?: Partial<import('../types').Env>): Promise<NationalStatus> {
+  const [ext, pop, view] = await Promise.all([ensureNationExt(db, nation.id), populationState(db, nation), buildNationView(db, nation, settings, { env })]);
 
   const total = pop.total;
   // ساختار جمعیتی پایدار و وابسته به سطح آموزش/بهداشت — همیشه جمعش برابر جمعیت کل است

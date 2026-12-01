@@ -1,6 +1,7 @@
 import { TIER_BASE_DAILY_INCOME, TIER_STARTER_TREASURY, splitTierBaseIncome, type CountryTierKey } from '@ww/shared';
 import type { NationSummary } from '@ww/shared';
 import type { Db } from '../core/db';
+import type { Env } from '../types';
 import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
 import { nowSeconds, toIso, humanDuration } from '../core/format';
@@ -20,6 +21,7 @@ import {
 } from '../db/queries';
 import { audit } from './auditService';
 import { completedCycleIndex } from './financeService';
+import { citySummary } from './cityService';
 
 export type { NationRow } from '../db/queries';
 
@@ -302,13 +304,20 @@ export interface NationView {
     cooldowns: { renameSecondsLeft: number; flagSecondsLeft: number; leaderSecondsLeft: number };
   };
   starterTemplateName?: string;
+  /** شهرها — از جدول nation_cities (در نبود مایگریشن 0020 صفر برگردانده می‌شود) */
+  cities: {
+    count: number;
+    capacity: number;
+    dailyIncome: number;
+    cities: { id: number; name: string; status: 'building' | 'active'; remainingFa: string | null }[];
+  };
 }
 
 export async function buildNationView(
   db: Db,
   nation: NationRow,
   settings: SettingsBundle,
-  opts: { includeStarter?: boolean } = {},
+  opts: { includeStarter?: boolean; env?: Partial<Env> } = {},
 ): Promise<NationView> {
   const [economyRow, rel] = await Promise.all([loadEconomyRow(db, nation.id), relationCounts(db, nation.id)]);
   const computed = await computeNation(db, nation, settings);
@@ -331,7 +340,21 @@ export async function buildNationView(
   const completed = Math.max(0, Math.floor(elapsed / cycleSeconds));
   const nextIncomeIn = Math.max(0, (completed + 1) * cycleSeconds - elapsed);
 
+  let citiesView: NationView['cities'] = { count: 0, capacity: 1, dailyIncome: 0, cities: [] };
+  try {
+    const cs = await citySummary(db, nation.id, nowSeconds(), opts.env);
+    citiesView = {
+      count: cs.count,
+      capacity: cs.capacity,
+      dailyIncome: cs.dailyIncome,
+      cities: cs.cities.map((c) => ({ id: c.id, name: c.name, status: c.status, remainingFa: c.remainingFa })),
+    };
+  } catch (err) {
+    console.error('[nation] خوانش شهرها ناموفق بود:', err instanceof Error ? err.message : err);
+  }
+
   const view: NationView = {
+    cities: citiesView,
     nation: mapNationSummary(nation, { incomePerCycle: computed.income.netIncome, allies: rel.allies, enemies: rel.enemies }),
     economy: {
       treasury: nation.treasury,

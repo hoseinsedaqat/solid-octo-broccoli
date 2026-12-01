@@ -730,3 +730,43 @@ export const DAILY_PRIZES = [
   { key: 'coins_800', emoji: '💰', labelFa: '۸۰۰$', kind: 'coins' },
 ] as const;
 export type DailyPrizeKey = (typeof DAILY_PRIZES)[number]['key'];
+
+/**
+ * «پروژه‌های عظیم ملی» — ۸ سازهٔ درآمدزا برای «🏗️ وزارت ساخت‌وساز».
+ * تک‌مرحله‌ای (بدون ارتقا)؛ درآمد روزانه از لحظهٔ تکمیل به چرخهٔ درآمد ملی اضافه می‌شود.
+ * هزینه ← درآمد روزانه (طبق مشخصات ۲۰۲۶-۱۲):
+ */
+export interface EconomicProjectDef {
+  key: string;
+  emoji: string;
+  nameFa: string;
+  descFa: string;
+  cost: number;
+  /** ثانیه‌های ساخت — همهٔ پروژه‌ها ۶ ساعت (BUILD_SPEED=0 در تست‌ها آنی می‌شود) */
+  durationSeconds: number;
+  dailyIncome: number;
+  categoryFa: string;
+}
+
+export const ECONOMIC_PROJECTS: readonly EconomicProjectDef[] = [
+  { key: 'airport', emoji: '✈️', nameFa: 'فرودگاه بین‌المللی', descFa: 'اتصال کشور به شریان‌های هوایی جهان', cost: 700_000, durationSeconds: 21_600, dailyIncome: 1_000_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'seaport', emoji: '🚢', nameFa: 'بندر تجاری', descFa: 'دروازهٔ مبادلات تجاری و دریایی', cost: 900_000, durationSeconds: 21_600, dailyIncome: 1_200_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'university', emoji: '🎓', nameFa: 'دانشگاه ملی', descFa: 'نیروی انسانی متخصص و دانش‌بنیان', cost: 500_000, durationSeconds: 21_600, dailyIncome: 900_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'tech_center', emoji: '💻', nameFa: 'مرکز فناوری', descFa: 'قطب فناوری و اقتصاد دیجیتال', cost: 800_000, durationSeconds: 21_600, dailyIncome: 1_400_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'mall', emoji: '🏬', nameFa: 'مرکز خرید بزرگ', descFa: 'موتور تجارت و مصرف داخلی', cost: 400_000, durationSeconds: 21_600, dailyIncome: 900_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'hydro_dam', emoji: '⚡', nameFa: 'سد و نیروگاه برق‌آبی', descFa: 'انرژی پاک و پایدار ملی', cost: 700_000, durationSeconds: 21_600, dailyIncome: 1_100_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'hotel', emoji: '🏨', nameFa: 'هتل بین‌المللی', descFa: 'گردشگری لوکس و ورود ارز', cost: 350_000, durationSeconds: 21_600, dailyIncome: 900_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'hsr', emoji: '🚄', nameFa: 'راه‌آهن سریع‌السیر', descFa: 'اتصال سریع مراکز جمعیتی؛ ظرفیت شهر را +۱ می‌کند', cost: 600_000, durationSeconds: 21_600, dailyIncome: 1_000_000, categoryFa: 'پروژهٔ ملی' },
+] as const;
+export const ECONOMIC_PROJECT_KEYS: readonly string[] = ECONOMIC_PROJECTS.map((p) => p.key);
+
+/** کلید راه‌آهن — هر «سطح» ساخته‌شده ظرفیت شهر را یک شهر بالا می‌برد */
+export const CITY_CAPACITY_RAILWAY_KEY = 'hsr';
+
+/** «🏙️ ساخت شهر اختصاصی» — نام آزاد، پیش‌نمایش، تأیید؛ ساخت ۲۴ ساعته */
+export const CITY_COST = 1_000_000;
+export const CITY_DAILY_INCOME = 900_000;
+export const CITY_BUILD_SECONDS = 86_400;
+export const CITY_BASE_CAPACITY = 1;
+export const CITY_NAME_MIN = 2;
+export const CITY_NAME_MAX = 40;

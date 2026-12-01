@@ -39,3 +39,8 @@ CRON_DISABLED=
 # اختیاری — «سرعت پروژه‌های زمان‌دار» برای توسعه/تست. ۰ = تکمیل آنی پروژه‌های ساخت و بازسازی.
 # مقدار پیش‌فرض (خالی) = سرعت عادی (۱×). BUILD_SPEED=0 را روی پروداکشن ست نکنید.
 BUILD_SPEED=
+
+# اختیاری — پایهٔ آدرس فایل‌های مدیا (عکس/GIF حملات و پیش‌نمایش شهر).
+# پیش‌فرض: PUBLIC_BASE_URL + /media (فایل‌های public/media فرانت). مثال:
+# MEDIA_BASE_URL=https://my-game.example.workers.dev
+MEDIA_BASE_URL=

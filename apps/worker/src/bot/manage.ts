@@ -11,6 +11,7 @@ import { armyState } from '../services/armyService';
 import { populationState } from '../services/populationService';
 import { inventoryView } from '../services/shopService';
 import { nationalStatus, formatNationalReport } from '../services/reportService';
+import { cityAssetLines, sweepCities } from '../services/cityService';
 import type { OpsCtx } from './opsCtx';
 
 const M = (label: string, data: string): InlineKeyboardButton => ({ text: label, callback_data: data });
@@ -55,8 +56,11 @@ export async function sendAssetsCardFor(ctx: OpsCtx, chatId: number, userId: num
     await ctx.tg.sendMessage(chatId, 'شما هنوز کشوری نساخته‌اید.', { inline: [[M('🏳️ ساخت کشور', 'new')]] });
     return;
   }
-  const status = await nationalStatus(ctx.db, nation, ctx.settings);
-  const text = formatNationalReport(nation, status);
+  await sweepCities(ctx.db, nation.id, nowSeconds(), ctx.env).catch(() => 0);
+  const status = await nationalStatus(ctx.db, nation, ctx.settings, ctx.env);
+  let text = formatNationalReport(nation, status);
+  const cityLines = await cityAssetLines(ctx.db, nation.id, nowSeconds());
+  if (cityLines.length) text = [text, '', ...cityLines].join('\n');
   if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, assetsCardRows());
   else await ctx.tg.sendMessage(chatId, text, { inline: assetsCardRows() });
 }
@@ -112,7 +116,7 @@ export async function renderManageSection(
   switch (section) {
     case 'economy': {
       const { buildNationView } = await import('../services/nationService');
-      const view = await buildNationView(ctx.db, nation, ctx.settings);
+      const view = await buildNationView(ctx.db, nation, ctx.settings, { env: ctx.env });
       text = [
         '💰 <b>اقتصاد کشور</b>',
         '',
@@ -219,7 +223,7 @@ export async function renderManageSection(
       break;
     }
     case 'social': {
-      const status = await nationalStatus(ctx.db, nation, ctx.settings);
+      const status = await nationalStatus(ctx.db, nation, ctx.settings, ctx.env);
       text = socialCard(nation, status);
       break;
     }

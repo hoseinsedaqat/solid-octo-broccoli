@@ -134,3 +134,24 @@ describe('damage income factor (reconstruction)', () => {
     expect(damaged.grossIncome).toBe(damaged.factoryIncomeEffective + damaged.mineIncomeEffective);
   });
 });
+
+describe('project income (پروژه‌های ملی + شهرها)', () => {
+  it('prorates daily project income across the cycle — full amount in a daily cycle', () => {
+    const r = computeCycleIncome(starterSnapshot({ projectDailyIncome: 864_000 }), rules);
+    expect(r.projectIncomeEffective).toBe(864_000);
+    expect(r.grossIncome).toBe(80_000 + 864_000);
+  });
+
+  it('splits daily income across shorter cycles', () => {
+    const hourly = { ...rules, incomeCycleSeconds: 3_600 };
+    const r = computeCycleIncome(starterSnapshot({ projectDailyIncome: 24_000 }), hourly);
+    expect(r.projectIncomeEffective).toBe(Math.round((24_000 * 3_600) / 86_400));
+    expect(r.cycleSeconds).toBe(3_600);
+  });
+
+  it('applies the structural damage factor to project income like the rest of the economy', () => {
+    const damaged = computeCycleIncome(starterSnapshot({ projectDailyIncome: 864_000, incomeFactor: 0.5 }), rules);
+    expect(damaged.projectIncomeEffective).toBe(432_000);
+    expect(damaged.grossIncome).toBe(Math.round(80_000 * 0.5) + 432_000);
+  });
+});

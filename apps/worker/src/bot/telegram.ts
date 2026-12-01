@@ -134,6 +134,66 @@ export class TelegramApi {
     });
   }
 
+  /**
+   * ارسال عکس از طریق Bot API — `photo` می‌تواند URL عمومی باشد (تلگرام خودش دانلود می‌کند).
+   * کپشن حداکثر ۱۰۲۴ نویسه (محدودیت تلگرام) — truncate امن اعمال می‌شود.
+   */
+  async sendPhoto(
+    chatId: number | string,
+    photo: string,
+    caption?: string,
+    opts: { inline?: KeyboardRow<InlineKeyboardButton>[] } = {},
+  ) {
+    const reply_markup = opts.inline?.length ? { inline_keyboard: opts.inline } : undefined;
+    return this.call('sendPhoto', {
+      chat_id: chatId,
+      photo,
+      ...(caption ? { caption: truncate(caption, 1024), parse_mode: 'HTML' } : {}),
+      ...(reply_markup ? { reply_markup } : {}),
+    });
+  }
+
+  /** ارسال فایل انیمیشن (GIF/MP4) — `animation` می‌تواند URL عمومی باشد */
+  async sendAnimation(
+    chatId: number | string,
+    animation: string,
+    caption?: string,
+    opts: { inline?: KeyboardRow<InlineKeyboardButton>[] } = {},
+  ) {
+    const reply_markup = opts.inline?.length ? { inline_keyboard: opts.inline } : undefined;
+    return this.call('sendAnimation', {
+      chat_id: chatId,
+      animation,
+      ...(caption ? { caption: truncate(caption, 1024), parse_mode: 'HTML' } : {}),
+      ...(reply_markup ? { reply_markup } : {}),
+    });
+  }
+
+  /** آلبوم رسانه (۲ تا ۱۰ عکس/فایل)؛ کپشن فقط روی اولین آیتم — parse_mode HTML */
+  async sendMediaGroup(
+    chatId: number | string,
+    media: Array<{ type: 'photo' | 'animation' | 'video'; media: string; caption?: string }>,
+  ) {
+    if (!media.length) throw new Error('sendMediaGroup: media is empty');
+    if (media.length === 1) {
+      const only = media[0]!;
+      return only.type === 'animation'
+        ? [await this.sendAnimation(chatId, only.media, only.caption)]
+        : [await this.sendPhoto(chatId, only.media, only.caption)];
+    }
+    return this.call<Array<Record<string, unknown>>>(
+      'sendMediaGroup',
+      {
+        chat_id: chatId,
+        media: media.slice(0, 10).map((m, i) => ({
+          type: m.type,
+          media: m.media,
+          ...(i === 0 && m.caption ? { caption: truncate(m.caption, 1024), parse_mode: 'HTML' } : {}),
+        })),
+      },
+    );
+  }
+
   async editMessageText(chatId: number, messageId: number, text: string, inline?: KeyboardRow<InlineKeyboardButton>[]) {
     try {
       return await this.call('editMessageText', {

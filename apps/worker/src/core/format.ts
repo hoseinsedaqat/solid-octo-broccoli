@@ -2,6 +2,11 @@
 
 export const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 
+/** عدد فارسی جدولی (۱٬۰۰۰٬۰۰۰) برای متن‌های رسمی/ربات */
+export function faNum(n: number): string {
+  return Math.trunc(Number(n) || 0).toLocaleString('fa-IR');
+}
+
 export function toFaDigits(input: string): string {
   return input.replace(/\d/g, (d) => FA_DIGITS[Number(d)]!);
 }
@@ -50,4 +55,14 @@ export function truncate(text: string, max = 4000): string {
 
 export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
+/** تاریخ کامل فارسی برای گزارش‌های رسمی (مثلاً بیانیه‌ها) — اعضای اعداد فارسی */
+export function faDateLong(at: number): string {
+  return new Date(at * 1000).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+/** ساعت فارسی (HH:MM) برای گزارش‌های رسمی */
+export function faTimeShort(at: number): string {
+  return new Date(at * 1000).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
 }
