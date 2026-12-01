@@ -119,7 +119,7 @@ INSERT OR IGNORE INTO equipment_templates (id, category_id, code, name_fa, unit_
 INSERT OR IGNORE INTO equipment_templates (id, category_id, code, name_fa, unit_fa, price, attack_points, defense_points, description, is_active, is_for_sale, purchase_limit_per_cycle, maintenance_per_unit)
        VALUES (40, 18, 'brahmos', 'BrahMos', 'عدد', NULL, NULL, NULL, 'موشک کروز', 1, 1, NULL, NULL);
 INSERT OR IGNORE INTO starter_templates (id, name, description, treasury, factory_income, mine_income, income_cycle_seconds, is_default, is_active)
-   VALUES (1, 'بسته اولیه استاندارد', 'خزانه سند طراحی + درآمد پایه کشور معمولی (تعادل جدید اقتصاد)', 1000000, 150000, 100000, 86400, 1, 1);
+   VALUES (1, 'بسته اولیه استاندارد', 'خزانه ۲ میلیون + درآمد پایه کشور معمولی (تعادل جدید اقتصاد)', 2000000, 150000, 100000, 86400, 1, 1);
 INSERT OR IGNORE INTO starter_template_items (id, starter_template_id, equipment_template_id, quantity)
        VALUES (1, 1, 1, 100);
 INSERT OR IGNORE INTO starter_template_items (id, starter_template_id, equipment_template_id, quantity)
@@ -207,7 +207,7 @@ INSERT OR IGNORE INTO game_settings (key, value, value_type, description)
 INSERT OR IGNORE INTO game_settings (key, value, value_type, description)
      VALUES ('diplomacy_rules', '{"maxPendingRequestsPerNation":20,"maxFriends":30,"maxAllianceMembers":12,"requestExpirySeconds":259200,"allowNeutralAttacks":true}', 'json', 'seed default');
 INSERT OR IGNORE INTO game_settings (key, value, value_type, description)
-     VALUES ('feature_flags', '{"warEnabled":true,"shopEnabled":true,"diplomacyEnabled":true,"statementsEnabled":true,"statementsRequireApproval":false,"attacksRequireVictimApproval":true,"miniAppEnabled":true}', 'json', 'seed default');
+     VALUES ('feature_flags', '{"warEnabled":true,"shopEnabled":true,"diplomacyEnabled":true,"statementsEnabled":true,"statementsRequireApproval":false,"attacksRequireVictimApproval":true,"miniAppEnabled":true,"groundAttackEnabled":true,"airAttackEnabled":true,"navalAttackEnabled":true}', 'json', 'seed default');
 INSERT OR IGNORE INTO game_settings (key, value, value_type, description)
      VALUES ('ranking_weights', '{"treasury":1,"military_power":1,"income":1,"equipment_count":0.5,"war_wins":1,"economic_score":1}', 'json', 'seed default');
 INSERT OR IGNORE INTO game_settings (key, value, value_type, description)
@@ -217,5 +217,5 @@ INSERT OR IGNORE INTO game_settings (key, value, value_type, description)
 INSERT OR IGNORE INTO economy_settings (key, value, value_type, description)
      VALUES ('economy_rules', '{"incomeCycleSeconds":86400,"factoryIncomePerUnit":16667,"mineIncomePerUnit":6000,"taxRate":0,"maintenanceRate":0,"maintenancePerUnit":{},"maxCatchupCycles":3,"minTreasury":0,"negativeBalanceAllowed":false,"globalMultiplier":1}', 'json', 'seed default');
 INSERT OR IGNORE INTO economy_settings (key, value, value_type, description)
-     VALUES ('starter_economy', '{"treasury":1000000,"factoryIncome":150000,"mineIncome":100000,"incomeCycleSeconds":86400}', 'json', 'seed default');
+     VALUES ('starter_economy', '{"treasury":2000000,"factoryIncome":150000,"mineIncome":100000,"incomeCycleSeconds":86400}', 'json', 'seed default');
 -- 19 categories, 40 equipment templates

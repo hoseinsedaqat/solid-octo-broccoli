@@ -5,7 +5,6 @@ import { ApiError } from '../core/errors';
 import { nowSeconds, toIso } from '../core/format';
 import { computePower, computeEconomicScore, type InventoryRow } from '../game-engine/scoring';
 import { computeCycleIncome, incomeFactorFromDamage, type EconomySnapshot } from '../game-engine/economy';
-import { rankNations } from '../game-engine/ranking';
 import type { SettingsBundle } from '../core/settings';
 import type { NationSummary } from '@ww/shared';
 
@@ -323,50 +322,46 @@ export async function refreshNationStats(db: Db, nation: NationRow, settings: Se
                updated_at = ${nowSeconds()}
            WHERE nation_id = ${nation.id}`,
   ]);
+  // هر تغییر امتیاز → رتبه‌های جهانی فوراً به‌روز می‌شوند (نیازی به انتظار کران نیست)
+  try {
+    await recomputeRankings(db, settings);
+  } catch (err) {
+    console.error('[ranking] بازمحاسبهٔ خودکار رتبه‌ها ناموفق بود (با کران بعدی اصلاح می‌شود):', err instanceof Error ? err.message : err);
+  }
   return computed;
 }
 
-/** global ranking pass — one CASE statement per chunk, cheap on D1 */
+/**
+ * global ranking pass — «رتبهٔ جهانی» همیشه بر اساس امتیاز قدرت نظامی است:
+ * مرتب‌سازی قطعی (قدرت ↓، پیروزی ↓، تجهیزات ↓، id ↑)؛ رتبه ۱ = بالاترین قدرت نظامی.
+ * total_score هم برابر همین قدرت نظامی ذخیره می‌شود تا همهٔ نمایش‌ها یکسان باشند.
+ * one CASE statement per chunk, cheap on D1
+ */
 export async function recomputeRankings(db: Db, settings: SettingsBundle, chunkSize = 80): Promise<number> {
+  void settings; // رتبه‌بندی اکنون وزنی نیست — صرفاً قدرت نظامی
   const rows = await db.all<{
     id: number;
-    name: string;
-    flag: string;
-    leader_name: string;
-    treasury: number;
     military_power: number;
-    economic_score: number;
-    equipment_count: number;
     wins_count: number;
-    net_income: number | null;
+    equipment_count: number;
   }>(
-    sql`SELECT n.id, n.name, n.flag, n.leader_name, n.treasury, n.military_power, n.economic_score,
-               n.equipment_count, n.wins_count, e.net_income
-          FROM nations n LEFT JOIN nation_economy e ON e.nation_id = n.id
+    sql`SELECT n.id, n.military_power, n.wins_count, n.equipment_count
+          FROM nations n
          WHERE n.status <> 'dissolved'`,
   );
-  const ranked = rankNations(
-    rows.map((n) => ({
-      nationId: n.id,
-      name: n.name,
-      flag: n.flag,
-      leaderName: n.leader_name,
-      treasury: Number(n.treasury),
-      income: Number(n.net_income ?? 0),
-      militaryPower: Number(n.military_power),
-      equipmentCount: Number(n.equipment_count),
-      warWins: Number(n.wins_count),
-      economicScore: Number(n.economic_score),
-    })),
-    settings.rankingWeights,
+  const ranked = [...rows].sort((a, b) =>
+    Number(b.military_power) - Number(a.military_power)
+    || Number(b.wins_count) - Number(a.wins_count)
+    || Number(b.equipment_count) - Number(a.equipment_count)
+    || a.id - b.id,
   );
 
   const stmts = [];
   for (let i = 0; i < ranked.length; i += chunkSize) {
     const chunk = ranked.slice(i, i + chunkSize);
-    const whenRank = chunk.map((r) => `WHEN ${Number(r.nationId)} THEN ${r.rank}`).join(' ');
-    const whenScore = chunk.map((r) => `WHEN ${Number(r.nationId)} THEN ${Number(r.score).toFixed(2)}`).join(' ');
-    const ids = chunk.map((r) => Number(r.nationId));
+    const whenRank = chunk.map((r, j) => `WHEN ${Number(r.id)} THEN ${i + j + 1}`).join(' ');
+    const whenScore = chunk.map((r) => `WHEN ${Number(r.id)} THEN ${Number(r.military_power).toFixed(2)}`).join(' ');
+    const ids = chunk.map((r) => Number(r.id));
     stmts.push({
       sql: `UPDATE nations SET world_rank = CASE id ${whenRank} ELSE world_rank END,
                                    total_score = CASE id ${whenScore} ELSE total_score END
@@ -377,7 +372,6 @@ export async function recomputeRankings(db: Db, settings: SettingsBundle, chunkS
   if (stmts.length) await db.batch(stmts);
   return ranked.length;
 }
-
 
 export function mapNationSummary(
   n: NationRow,

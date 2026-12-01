@@ -7,7 +7,7 @@ let nationA = 0;
 let adminToken = '';
 let tokenA = '';
 let tankTemplateId = 0;
-const TANK_CODE = 'leopard_2a7';
+const TANK_CODE = 't90ms'; // تانک معمولی (زیر باند VIP) — کشوری که با onboardViaBot ساخته می‌شود معمولی است
 
 beforeAll(async () => {
   world = await createWorld({ adminIds: '777' });
@@ -194,7 +194,7 @@ describe('buying equipment', () => {
     const before = await owned(tankTemplateId);
     const off = await world.api('POST', '/api/admin/shop/equipment', {
       token: adminToken,
-      body: { id: tankTemplateId, categoryKey: 'tanks', code: TANK_CODE, nameFa: 'Leopard 2A7', unitFa: 'عدد', price: 1500, isForSale: false },
+      body: { id: tankTemplateId, categoryKey: 'tanks', code: TANK_CODE, nameFa: 'T-90MS', unitFa: 'عدد', price: 1500, isForSale: false },
     });
     expect(off.status).toBe(200);
     const res = await world.api('POST', '/api/shop/purchase', { token: tokenA, body: { templateId: tankTemplateId, quantity: 1, idempotencyKey: 'sold-out-01' } });
@@ -204,7 +204,7 @@ describe('buying equipment', () => {
     expect(del.json.error.code).toBe('conflict'); // still in a warehouse -> deactivation only
     await world.api('POST', '/api/admin/shop/equipment', {
       token: adminToken,
-      body: { id: tankTemplateId, categoryKey: 'tanks', code: TANK_CODE, nameFa: 'Leopard 2A7', unitFa: 'عدد', price: 1500, isForSale: true },
+      body: { id: tankTemplateId, categoryKey: 'tanks', code: TANK_CODE, nameFa: 'T-90MS', unitFa: 'عدد', price: 1500, isForSale: true },
     });
   });
 

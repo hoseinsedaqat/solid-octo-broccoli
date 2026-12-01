@@ -31,6 +31,9 @@ import { sendReconstructionHome, sendReconstructionAsk, executeReconstructionGo 
 import { sendCurrencyHome, sendCurrencyRates, sendCurrencyPick, sendCurrencyPageFor, fxConfirmRows, fxPerform } from './fx';
 import { sendAttackIntro, sendDiplomacyMenuFor, sendReligionMenu, sendGovernmentMenu, setReligion, setGovernment, applyReligion, applyGovernment, sendPeaceList, doPeace, sendDeclareTargets, pendingStrikesCard, strikeDefenseCard } from './warOps';
 import { sendAttackTypeMenu, sendAttackTargetGrid, sendAttackTargetConfirm, sendAttackDescription } from './attackTypes';
+import { isWarAttackOpen, WAR_ATTACK_FLAGS, toggleWarAttackFlag } from '../services/warControlService';
+import { audit as auditService } from '../services/auditService';
+import { renderAdminWarStatus } from './adminOps';
 import { ATTACK_CATEGORY_MAP, normalizeAttackType, previewAttackPower, type AttackType } from '../services/attackTypeService';
 import * as p2p from './diplomacy';
 import { handleAdminCallback } from './adminCallbacks';
@@ -723,7 +726,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         if (page === 'war') {
           const nation = await currentNation(ctx, identity.userId);
           if (!nation) throw ApiError.forbidden('ابتدا کشور بسازید.');
-          await sendAttackTypeMenu(ctx, chatId, { editMessageId: messageId });
+          await sendAttackTypeMenu(ctx, chatId, { editMessageId: messageId, features: ctx.settings.features });
           await answer();
           return { handled: 'nav:war' };
         }
@@ -779,7 +782,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         if (rest[0] === 'targets') {
           const nation = await currentNation(ctx, identity.userId);
           if (!nation) throw ApiError.forbidden('ابتدا کشور بسازید.');
-          await sendAttackTypeMenu(ctx, chatId, { editMessageId: messageId });
+          await sendAttackTypeMenu(ctx, chatId, { editMessageId: messageId, features: ctx.settings.features });
           await answer();
           return { handled: 'war:targets' };
         }
@@ -1115,11 +1118,12 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           if (rest[1]) {
             const t = normalizeAttackType(rest[1]);
             if (!t) { await answer('نوع عملیات نامعتبر است.', true); return { handled: 'atk:type:bad' }; }
+            if (await warTypeClosedGuard(ctx, chatId, messageId, answer, t)) return { handled: `atk:type:${t}:closed` };
             await sendAttackTargetGrid(ctx, chatId, nation.id, t, { editMessageId: messageId });
             await answer();
             return { handled: `atk:type:${t}` };
           }
-          await sendAttackTypeMenu(ctx, chatId, { editMessageId: messageId });
+          await sendAttackTypeMenu(ctx, chatId, { editMessageId: messageId, features: ctx.settings.features });
           await answer();
           return { handled: 'atk:type' };
         }
@@ -1130,6 +1134,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
             await answer('انتخاب نامعتبر است.', true);
             return { handled: 'atk:tgt:bad' };
           }
+          if (await warTypeClosedGuard(ctx, chatId, messageId, answer, t)) return { handled: `atk:tgt:${t}:closed` };
           await sendAttackTargetConfirm(ctx, chatId, messageId, t, targetIdNum);
           await answer();
           return { handled: 'atk:tgt' };
@@ -1141,6 +1146,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
             await answer('انتخاب نامعتبر است.', true);
             return { handled: 'atk:confirm:bad' };
           }
+          if (await warTypeClosedGuard(ctx, chatId, messageId, answer, t)) return { handled: `atk:confirm:${t}:closed` };
           await sendAttackDescription(ctx, chatId, messageId, t, targetIdNum);
           await answer();
           return { handled: 'atk:confirm' };
@@ -1220,6 +1226,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           await answer('انتخاب نامعتبر است.', true);
           return { handled: 'atktype:bad' };
         }
+        if (await warTypeClosedGuard(ctx, chatId, messageId, answer, attackType)) return { handled: `atktype:go:${attackType}:closed` };
         if (sub === 'plan' || sub === 'back') {
           await renderTypedAttackPlanPicker(ctx, chatId, messageId, identity.userId, nation, attackType, targetId);
           await answer();
@@ -1775,6 +1782,30 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           await answer();
           return { handled: 'adm:disaster:type' };
         }
+        if (sub === 'warstatus' && !rest[1]) {
+          await renderAdminWarStatus(ctx, chatId, messageId);
+          await answer();
+          return { handled: 'adm:warstatus' };
+        }
+        if (sub === 'warstatus' && rest[1] === 'toggle') {
+          const t = rest[2];
+          if (t !== 'land' && t !== 'air' && t !== 'naval') {
+            await answer('نوع عملیات نامعتبر است.', true);
+            return { handled: 'adm:warstatus:bad' };
+          }
+          const { nowOpen } = await toggleWarAttackFlag(ctx.db, t, identity.userId);
+          const def = WAR_ATTACK_FLAGS.find((f) => f.key === t)!;
+          await auditService(ctx.db, {
+            actor: { userId: identity.userId, telegramId: from.id },
+            action: 'war.status_toggle',
+            targetType: 'feature_flag',
+            targetId: null,
+            after: { attackType: t, nowOpen },
+          });
+          await renderAdminWarStatus(ctx, chatId, messageId);
+          await answer(nowOpen ? `✅ حملهٔ ${def.label} دوباره باز شد` : `🔒 حملهٔ ${def.label} بسته شد`);
+          return { handled: `adm:warstatus:toggle:${t}` };
+        }
         if (sub === 'wars') {
           await renderAdminWars(ctx, chatId, messageId);
           await answer();
@@ -2000,7 +2031,7 @@ async function renderFor(ctx: BotCtx, nation: NationRow, page: PlayerPage): Prom
     case 'statements':
       return renderStatementsBody(ctx, nation);
     case 'rankings': {
-      const card = await rankingsCard(ctx, nation, 'global');
+      const card = await rankingsCard(ctx, nation, 'military');
       return card;
     }
     case 'settings': {
@@ -2308,6 +2339,15 @@ const TYPE_LABEL: Record<AttackType, { label: string; emoji: string }> = {
   naval: { label: 'دریایی', emoji: '🚢' },
 };
 const typeLabel = (t: AttackType) => `${TYPE_LABEL[t].emoji} ${TYPE_LABEL[t].label}`;
+
+/** اگر نوع حمله بسته باشد، پیام خطا نشان می‌دهد و true برمی‌گرداند */
+async function warTypeClosedGuard(ctx: BotCtx, chatId: number, messageId: number, answer: (t?: string, showAlert?: boolean) => Promise<unknown>, t: 'land' | 'air' | 'naval'): Promise<boolean> {
+  if (isWarAttackOpen(ctx.settings.features, t)) return false;
+  const def = WAR_ATTACK_FLAGS.find((f) => f.key === t)!;
+  await answer(`🔒 حملهٔ ${def.label} توسط مدیر بسته شده است.`, true);
+  await sendAttackTypeMenu(ctx, chatId, { editMessageId: messageId, features: ctx.settings.features });
+  return true;
+}
 
 async function renderTypedAttackPlanPicker(ctx: BotCtx, chatId: number, messageId: number, userId: number, nation: NationRow, attackType: AttackType, targetId: number) {
   const target = await ctx.db.first<{ flag: string; name: string }>(sql`SELECT flag, name FROM nations WHERE id = ${targetId} AND status = 'active'`);

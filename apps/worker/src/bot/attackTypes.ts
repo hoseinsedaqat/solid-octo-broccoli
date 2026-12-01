@@ -3,6 +3,8 @@ import { sql } from '../core/sql';
 import { escapeHtml, type InlineKeyboardButton, type KeyboardRow } from './telegram';
 import type { OpsCtx } from './opsCtx';
 import { normalizeAttackType, type AttackType } from '../services/attackTypeService';
+import { WAR_ATTACK_FLAGS, isWarAttackOpen } from '../services/warControlService';
+import type { SettingsBundle } from '../core/settings';
 
 export type { AttackType };
 export const ATTACK_TYPES: { key: AttackType; label: string; emoji: string; description: string; short: string }[] = [
@@ -18,25 +20,44 @@ export const attackTypeDef = (t: string | undefined | null) => {
   return (found ?? ATTACK_TYPES[0])!;
 };
 
-export function attackTypeRows(): KeyboardRow<InlineKeyboardButton>[] {
+type FeatureFlags = SettingsBundle['features'];
+
+/** دکمه‌های نوع عملیات — نوع‌های بسته‌شده 🔒 نمایش داده می‌شوند و قابل انتخاب نیستند */
+export function attackTypeRows(features?: FeatureFlags): KeyboardRow<InlineKeyboardButton>[] {
   const M = (text: string, data: string): InlineKeyboardButton => ({ text, callback_data: data });
+  const open = (t: AttackType) => (features ? isWarAttackOpen(features, t) : true);
+  const btn = (t: AttackType) => {
+    const def = WAR_ATTACK_FLAGS.find((f) => f.key === t)!;
+    return open(t) ? M(`${def.emoji} ${def.label}`, `atk:type:${t}`) : M(`🔒 ${def.label} (بسته)`, 'noop');
+  };
   return [
-    [M('🪖 زمینی', 'atk:type:land'), M('✈️ هوایی', 'atk:type:air')],
-    [M('🚢 دریایی', 'atk:type:naval'), M('🔙 بازگشت', 'm')],
+    [btn('land'), btn('air')],
+    [btn('naval'), M('🔙 بازگشت', 'm')],
   ];
 }
 
+/** خطوط وضعیت فعلی حمله‌ها برای منوی بازیکن */
+export function attackStatusLines(features: FeatureFlags): string[] {
+  return WAR_ATTACK_FLAGS.map((f) => {
+    const open = features[f.flag] !== false;
+    return `${f.emoji} ${f.label}: ${open ? '✅ باز' : '🔒 بسته'}`;
+  });
+}
+
 /** «⚔️ انتخاب نوع عملیات نظامی» — نقطهٔ شروع جدید حمله طبق مشخصات */
-export async function sendAttackTypeMenu(ctx: OpsCtx, chatId: number, opts: { editMessageId?: number } = {}) {
+export async function sendAttackTypeMenu(ctx: OpsCtx, chatId: number, opts: { editMessageId?: number; features?: FeatureFlags } = {}) {
+  const features = opts.features ?? ctx.settings?.features;
+  const status = features ? attackStatusLines(features) : [];
   const text = [
     '⚔️ <b>انتخاب نوع عملیات نظامی</b>',
     '',
     '🎖️ یکی از روش‌های زیر را انتخاب کنید.',
     '',
+    ...(status.length ? ['<b>وضعیت فعلی جنگ‌ها:</b>', ...status, ''] : []),
     'پس از انتخاب نوع عملیات، کشور هدف و تجهیزات مناسب همین نوع عملیات نمایش داده می‌شود.',
   ].join('\n');
-  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, attackTypeRows());
-  else await ctx.tg.sendMessage(chatId, text, { inline: attackTypeRows() });
+  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, attackTypeRows(features));
+  else await ctx.tg.sendMessage(chatId, text, { inline: attackTypeRows(features) });
 }
 
 /** فهرست کشورهای فعالِ دارای مالک (خود و بی‌مالک‌ها پنهان) — طبق مشخصات */

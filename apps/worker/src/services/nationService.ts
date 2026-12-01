@@ -1,4 +1,4 @@
-import { TIER_BASE_DAILY_INCOME, splitTierBaseIncome, type CountryTierKey } from '@ww/shared';
+import { TIER_BASE_DAILY_INCOME, TIER_STARTER_TREASURY, splitTierBaseIncome, type CountryTierKey } from '@ww/shared';
 import type { NationSummary } from '@ww/shared';
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
@@ -127,6 +127,8 @@ export async function createNation(
   // درآمد پایه روزانه از tier کشور (کاتالوگ) — نه از ستون‌های بستهٔ اولیه (که فقط برای نمایش قدیمی مانده‌اند)
   const tier = await catalogTierFor(db, opts.catalogKey);
   const baseIncome = TIER_BASE_DAILY_INCOME[tier];
+  // بودجهٔ اولیهٔ خزانه بر اساس tier: VIP ۵M · متوسط ۳M · معمولی ۲M · گروهک ۲M
+  const starterTreasury = TIER_STARTER_TREASURY[tier];
   const baseSplit = splitTierBaseIncome(baseIncome);
   const gross = baseSplit.factory + baseSplit.mine;
   const starterTpi = starterTemplateIncomes(starter.items);
@@ -136,7 +138,7 @@ export async function createNation(
   const nationRow = await db.first<{ id: number }>(
     sql`INSERT INTO nations (owner_user_id, name, flag, leader_name, status, treasury,
                              income_anchor_at, last_income_cycle, starter_template_id, created_at, updated_at)
-         VALUES (${actor.userId}, ${name}, ${flag}, ${leader}, 'active', ${starter.treasury}, ${now}, -1, ${starter.id}, ${now}, ${now})
+         VALUES (${actor.userId}, ${name}, ${flag}, ${leader}, 'active', ${starterTreasury}, ${now}, -1, ${starter.id}, ${now}, ${now})
          RETURNING id`,
   );
   const nationId = Number(nationRow?.id ?? 0);
@@ -158,12 +160,12 @@ export async function createNation(
                     JOIN equipment_templates t ON t.id = i.template_id
                     JOIN equipment_categories c ON c.id = t.category_id
                    WHERE i.nation_id = ${nationId} AND c.key = 'mines'),
-                 ${gross}, ${gross}, ${starter.treasury}, ${starterTpi.factory}, ${starterTpi.mine}, ${starterFlat.factory}, ${starterFlat.mine}, ${now})`,
+                 ${gross}, ${gross}, ${starterTreasury}, ${starterTpi.factory}, ${starterTpi.mine}, ${starterFlat.factory}, ${starterFlat.mine}, ${now})`,
     sql`INSERT INTO nation_settings (nation_id, defense_mode, fortification_level, notify_enabled, updated_at)
          VALUES (${nationId}, 'standard', 0, 1, ${now})`,
     sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
                                    idempotency_key, reference_type, reference_id, reason, created_by_user_id, meta, created_at)
-         VALUES (${uuid()}, ${nationId}, 'starter_grant', ${starter.treasury}, 0, ${starter.treasury}, 'coin',
+         VALUES (${uuid()}, ${nationId}, 'starter_grant', ${starterTreasury}, 0, ${starterTreasury}, 'coin',
                  ${`starter:${nationId}`}, 'nation', ${nationId}, 'دارایی اولیه کشور', ${actor.userId},
                  ${JSON.stringify({ starterTemplate: starter.name, itemCount: starter.items.length })}, ${now})`,
     sql`INSERT INTO announcements (kind, title, body, audience, nation_id, created_at)
@@ -186,7 +188,7 @@ export async function createNation(
     summary: [
       `${flag} کشور «${name}» تأسیس شد.`,
       `رئیس کشور: ${leader}`,
-      `خزانه اولیه: ${starter.treasury.toLocaleString('en-US')}$`,
+      `خزانه اولیه: ${starterTreasury.toLocaleString('en-US')}$`,
       `درآمد پایه هر دوره: ${gross.toLocaleString('en-US')}$ (کارخانه ${baseSplit.factory.toLocaleString('en-US')} + معدن ${baseSplit.mine.toLocaleString('en-US')}) + درآمد کارخانه‌ها و معادن خریداری‌شده`,
       `تعداد اقلام اولیه: ${starter.items.filter((i) => i.quantity > 0).length}`,
     ].join('\n'),
