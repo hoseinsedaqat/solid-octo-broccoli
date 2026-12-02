@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { all, botCallback, botText, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
+import { all, botCallback, botText, lastInlineCallback, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
 
 /**
  * Mega-phase «🌍 پروژه تکمیل و توسعه ربات جنگ جهانی» — end-to-end checks through the real bot code:
@@ -134,8 +134,9 @@ describe('🚀 حمله موشکی + گزارش دفاع', () => {
     await botCallback(world, TID_A, `atk:preview:${nationB}`);
     expect(sentTexts().some((t) => t.includes('پیش‌نمایش حمله'))).toBe(true);
 
+    const confirmAttack = lastInlineCallback(world, `war:go:${nationB}:`, TID_A);
     world.sent.length = 0;
-    await botCallback(world, TID_A, `war:go:${nationB}`);
+    await botCallback(world, TID_A, confirmAttack);
     expect(sentTexts().some((t) => t.includes('حمله موشکی انجام شد'))).toBe(true);
 
     const strike = await first<{ id: number; missiles_fired: number; status: string; equipment_json: string }>(
@@ -188,7 +189,7 @@ describe('🚀 حمله موشکی + گزارش دفاع', () => {
 });
 
 describe('🌪️ پنل مدیریت (بلایای ادمین، دو مرحله‌ای)', () => {
-  it('primary admin می‌تواند زلزلهٔ شدت 60 اعمال کند؛ خسارت از دارایی واقعی کسر می‌شود', async () => {
+  it('primary admin می‌تواند زلزلهٔ شدت 5 اعمال کند؛ خسارت از دارایی واقعی کسر می‌شود', async () => {
     // خزانهٔ قبلی
     const before = await first<{ treasury: number }>(world.db, `SELECT treasury FROM nations WHERE id = ?`, nationB);
     expect(Number(before!.treasury)).toBeGreaterThan(0);
@@ -209,8 +210,9 @@ describe('🌪️ پنل مدیریت (بلایای ادمین، دو مرحله
     await botText(world, TID_ADMIN, '5');
     expect(sentTexts().some((t) => t.includes('تأیید عملیات'))).toBe(true);
 
+    const confirm = lastInlineCallback(world, 'admconfirm:yes:', TID_ADMIN);
     world.sent.length = 0;
-    await botCallback(world, TID_ADMIN, 'admconfirm:yes');
+    await botCallback(world, TID_ADMIN, confirm);
     expect(sentTexts().some((t) => t.includes('اعمال شد'))).toBe(true);
 
     const disaster = await first<{ type: string; severity_percent: number; nation_id: number }>(

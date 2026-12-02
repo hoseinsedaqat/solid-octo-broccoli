@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ATTACK_MEDIA, STARTER_ECONOMY } from '@ww/shared';
-import { all, botCallback, botText, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
+import { all, botCallback, botText, lastInlineCallback, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
 
 /**
  * «🎬 فاز رسانه و شهرها» — تست یکپارچگی end-to-end:
@@ -75,7 +75,7 @@ describe('🎬 گزارش حمله با رسانهٔ مخصوص نوع حمله'
     await botCallback(world, TID_A, `atktype:tpl:land:${nationD}:${tankTpl}`);
     await botCallback(world, TID_A, `atktype:qty:land:${nationD}:${tankTpl}:15`);
     await botCallback(world, TID_A, `atktype:preview:land:${nationD}`);
-    await botCallback(world, TID_A, `atktype:go:land:${nationD}`);
+    await botCallback(world, TID_A, lastInlineCallback(world, `atktype:go:land:${nationD}:`, TID_A));
 
     const row = await first<{ id: number; attack_type: string }>(
       world.db,
@@ -123,8 +123,8 @@ describe('🎬 گزارش حمله با رسانهٔ مخصوص نوع حمله'
   }, 120_000);
 });
 
-describe('📜 بیانیه رسمی — پرچم، نام کشور، تاریخ و ساعت + انتشار در کانال', () => {
-  it('بیانیه منتشرشده خودکار در کانال با پرچم و تاریخ/ساعت منتشر می‌شود', async () => {
+describe('📜 بیانیه رسمی — تصویر واقعی پرچم در صدر + نام کشور در متن (بدون ایموجی پرچم)', () => {
+  it('بیانیه منتشرشده خودکار در کانال با عکس پرچم و تاریخ/ساعت ارسال می‌شود', async () => {
     world.sent.length = 0;
     const text = 'کشور ما از این پس سیاست «اعتماد متقابل و شفافیت اقتصادی» را دنبال خواهد کرد. این بیانیه موضع رسمی دولت است.';
     const res = await world.api('POST', '/api/statements', { token: tokenA, body: { text } });
@@ -133,19 +133,27 @@ describe('📜 بیانیه رسمی — پرچم، نام کشور، تاریخ
     expect(statementId).toBeGreaterThan(0);
 
     const post = channelMsgs().find((s) => {
-      const t = String(s.payload.text ?? s.payload.caption ?? '');
+      const t = String(s.payload.caption ?? s.payload.text ?? '');
       return t.includes('بیانیه رسمی');
     });
     expect(post).toBeTruthy();
-    const body = String(post!.payload.text ?? '');
-    expect(body).toContain(`${flagA} بیانیه رسمی کشور ${nameA}`);
-    expect(body).toContain('📅 تاریخ:');
-    expect(body).toContain('⏰ ساعت:');
-    expect(body).toContain('اعتماد متقابل');
+    // پرچم به‌صورت عکس واقعی و مستقل ارسال می‌شود (نه ایموجی داخل متن)
+    expect(post!.method).toBe('sendPhoto');
+    expect(String(post!.payload.photo)).toContain('/media/flags/');
+    expect(String(post!.payload.photo)).toMatch(/\/media\/flags\/[a-z]{2}\.png$/);
+    const caption = String(post!.payload.caption ?? '');
+    // نام کشور در متن هست؛ پرچم داخل متن تکرار نشده
+    expect(caption).toContain(`بیانیه رسمی کشور ${nameA}`);
+    expect(caption).not.toContain(flagA);
+    expect(caption).toContain('📅 تاریخ:');
+    expect(caption).toContain('⏰ ساعت:');
+    expect(caption).toContain('اعتماد متقابل');
+    expect(caption.indexOf('بیانیه رسمی')).toBeLessThan(caption.indexOf('اعتماد متقابل'));
 
     const row = await first<{ title: string; is_active: number }>(world.db, `SELECT title, is_active FROM announcements WHERE statement_id = ?`, statementId);
     expect(row).toBeTruthy();
     expect(String(row!.title)).toContain('بیانیه رسمی');
+    expect(String(row!.title)).not.toContain(flagA);
     expect(Number(row!.is_active)).toBe(1);
   }, 120_000);
 });

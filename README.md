@@ -14,12 +14,12 @@ apps/worker/
   src/api/routes/      auth · player · shop+war · diplomacy · statements · social · admin
   src/services/        economy · war engine · diplomacy · statements · admin · quota …
   src/bot/             آپدیت‌هندلر تلگرام، انبورдинگ، کیبورد، منوی کشور
-  src/scheduled/       کران ۳۰ دقیقه‌ای (revenue · wars · expiry · ranking · housekeeping)
-  migrations/          0001_init.sql (۲۶ جدول + ۳ ویو) · 0002_rate_limits.sql
+  src/scheduled/       کران ۳۰ دقیقه‌ای (wars · expiry · ranking · loan announcements · housekeeping)
+  migrations/          از 0001_init.sql تا 0021_nation_damage_and_industry.sql
   seeds/seed.sql       با npm run db:generate-seed تولید می‌شود (از STARTER_PACK در shared)
 apps/frontend/         مینی‌اپ React (RTL، فارسی) — ۱۲ صفحه بازیکن + ۱۴ صفحه مدیریتی
 scripts/               gen-seed · telegram-stub · smoke-local · check-access · setup-bot
-tests/                 سوئیت vitest روی Miniflare واقعی (۹ فایل، ۱۰۶ تست)
+tests/                 سوئیت vitest روی Miniflare و D1 محلی (ربات و تلگرام آزمایشی)
 ```
 
 مسیرهای مینی‌اپ: بازیکن `/app/player`، مدیر `/app/admin` (هر کدام ۱۴ مسیر، lazy-loaded؛ ریکارتز فقط در صفحه اقتصاد دانلود می‌شود).
@@ -28,7 +28,7 @@ tests/                 سوئیت vitest روی Miniflare واقعی (۹ فای�
 
 ```bash
 npm install                                   # یک‌بار
-npm run db:migrate:local && npm run db:seed:local   # D1 محلی: ۲۶ جدول + ۴۰ آیتم استارتر
+npm run db:migrate:local && npm run db:seed:local   # D1 محلی: مایگریشن‌ها و دادهٔ اولیه
 cp apps/worker/.dev.vars.example apps/worker/.dev.vars  # مقادیر پیش‌فرضِ توسعه کافی است
 node scripts/telegram-stub.mjs &              # شبیه‌ساز آفلاین Bot API (برای شبکه فیلتر/سنجباکس)
 npm run dev                                   # wrangler dev روی 127.0.0.1:8787 (API + مینی‌اپ built)
@@ -50,38 +50,32 @@ node scripts/smoke-local.mjs                  # ۳۷ چک سرتاسری؛ با�
 
 ## ۴. دیپلوی روی Cloudflare
 
-```bash
-npx wrangler d1 create world-war-db          # database_id را در apps/worker/wrangler.jsonc بگذارید
-npm run db:migrate:remote && npm run db:seed:remote
-npm run build && npx wrangler deploy
-for s in BOT_TOKEN TELEGRAM_WEBHOOK_SECRET APP_SECRET; do npx wrangler secret put $s; done
-npx wrangler secret put ADMIN_TELEGRAM_IDS
-```
-
-Cron (`*/30 * * * *`) و Static Assets در `apps/worker/wrangler.jsonc` تعریف شده‌اند؛ `run_worker_first: true` است و خودِ Worker مسیرهای غیر-API را به assets می‌دهد (SPA fallback).
+راهنمای تازه‌کارها: [`docs/deploy-steps.md`](docs/deploy-steps.md). برای یک بازی موجود، ترتیب امن شامل **بکاپ ← مایگریشن ۰۰۲۱ ← build ← deploy** و بررسی کانال/پرچم در [`docs/upgrade-0021.md`](docs/upgrade-0021.md) آمده است. این دستورها را مدیر روی کامپیوتر خودش اجرا می‌کند؛ از اجرای دوبارهٔ seed روی بازی موجود بدون بررسی خودداری کنید.
 
 ## ۵. مدل بازی — عددها از کجا می‌آیند؟
 
-- **بسته اولیه:** ۴۰ آیتم (بدون قیمت) + ۱٬۰۰۰٬۰۰۰ سکه + درآمد چرخه‌ای ۵۰٬۰۰۰ (کارخانه) و ۳۰٬۰۰۰ (معدن) هر ۲۴ ساعت.
-- **درآمد:** ۵۰٬۰۰۰/۳۰٬۰۰۰ «جمع بخش» است؛ رشد تک‌آیتمی مشتق می‌شود: `16 667 × (کارخانه−3)` و `6 000 × (معدن−5)` — هر دو از خود STARTER_PACK استخراج شده‌اند (`shared/src/constants.ts`)، نه ابداع.
-- **قیمت‌گذاری:** آیتم بدون قیمت = «قابل خرید نیست» (با دلیل فارسی در فروشگاه). هیچ قیمت صفر/تصادفی ثبت نمی‌شود؛ فقط مدیر قیمت می‌دهد (`/api/admin/shop/prices-bulk`).
-- **جنگ:** پیشنهاد ← پذیرش ← راندهای کران‌محور (حتماً `next_round_at`) ← غرامت `indemnityPerPoint` × امتیاز از‌مرفت. فرمول‌ها در `tests/unit/battle.test.ts` قفل شده‌اند (mulberry32، سقف آسیب ۰٫۶، برتری مدافع و…).
-- **رتبه‌بندی:** هر معیار روی بزرگ‌ترین مقدار جاری نرمال×وزن×۱۰۰۰؛ تغییر `ranking_weights` یا `battle_params` از پنل، جدول را بی‌درنگ بازمحاسبه می‌کند.
-- **Idempotency:** کلیدهای `rev:<nation>:<cycle>`، `buy:<nation>:<clientKey>`، `starter:<nation>` روی `transactions.idempotency_key` و `revenue_cycles(nation_id,cycle_index)` — رپلی هیچ‌وقت دوباره پول کم/اضافه نمی‌کند (در سوئیت تست و در smoke چک می‌شود).
+- **خزانهٔ کشور تازه:** VIP ۲۰M، متوسط ۱۵M، معمولی و گروهک هرکدام ۱۴M دلار؛ خزانهٔ کشور قدیمی ریست نمی‌شود.
+- **درآمد:** پایهٔ ۵۰۰k/۳۵۰k/۲۵۰k/۲۵۰k در چرخهٔ پیش‌فرض، به‌علاوهٔ درآمد کارخانه‌ها و معادن خریداری‌شدهٔ فعال؛ سهم بستهٔ اولیه دوبار شمرده نمی‌شود. درآمد چرخهٔ کامل‌شده با دکمهٔ بانک مطالبه می‌شود و همان چرخه دوبار پرداخت نمی‌شود.
+- **ساختمان‌های اقتصادی:** دقیقاً ۱۰ معدن و ۱۵ کارخانه با قیمت و درآمد روزانهٔ فهرست [`docs/economy-balance.md`](docs/economy-balance.md) قابل فروش‌اند. بقیه از فروش خارج می‌شوند ولی موجودی قبلی حفظ می‌شود.
+- **وام:** یک وام فعال، امکان پرداخت جزئی، ممنوعیت وام تازه تا تسویهٔ کامل؛ ثبت خبر و صف اعلان با خود وام اتمیک است. ارسال نامطمئن تلگرام نیاز به بررسی مدیر دارد و تضمین بی‌قید «دقیقاً یک بار» ممکن نیست.
+- **جنگ و خسارت:** سه نوع حمله پس از انتخاب و تأیید مدیر باز یا بسته می‌شوند؛ مسیرهای قدیمی و وب نیز کنترل می‌شوند. درصد خسارت ۰–۱۰۰ ذخیره می‌شود و تنها ۱۰۰٪ «فتح شده» است.
+- **بیانیه:** پرچم کشور به‌صورت عکس در کانال و نام کشور بدون ایموجی تکراری در متن می‌آید؛ برای عکس، آدرس عمومی مدیا لازم است.
+- **رتبه‌بندی:** ترتیب جهان بر پایهٔ قدرت نظامی است؛ خرید آمار را بازمحاسبه می‌کند.
+- **Idempotency:** کلیدهای `rev:<nation>:<cycle>`، `buy:<nation>:<clientKey>`، `starter:<nation>` و `revenue_cycles(nation_id,cycle_index)` جلوی اعمال دوبارهٔ همان چرخه یا خرید را می‌گیرند.
 
 ## ۶. پنل مدیریت (۱۴ صفحه)
 
 داشبورد (شمارنده‌ها + کیفیت داده: آیتم بی‌قیمت/نام تکراری) · کشورها (تغییر خزانه/درآمد/موجودی، انحلال با تایپ DISSOLVE) · کاربران (نقش، بن با دلیل، RBAC دانه‌درشت ۱۲ بخش×خواندنی/نوشتنی) · تجهیزات (ویرایش + قیمت‌گذاری تک و گروهی + فروش) · بسته‌های اولیه · اقتصاد (قواعد + گردش پول + سلامت چرخه) · جنگ (پارامترهای نبرد + توقف/پایان دستی) · دیپلماسی (قواعد + انحلال اتحاد) · رتبه‌بندی (ویرایش کامل نقشه وزن‌ها — چون POST این بخش جایش را replace می‌کند) · برندینگ · اطلاع‌رسانی (بیانیه سراسری + مدیریت درخواست‌ها) · کران (اجرای دستی job‌ها + خروجی/بازگردانی پشتیبان) · ممیزی (audit با فیلتر) · تنظیمات (feature flags، کوئتا، پروفایل).
 
-## ۷. تست‌ها و وضعیت صحت‌سنجی
+## ۷. تست‌ها و صحت‌سنجی
 
-| لایه | وضعیت |
-|---|---|
-| `npm test` — ۱۰۶ تست روی Miniflare (D1 واقعی، تایم‌ماشین، ربات جعلی) | ✅ پاس |
-| `npx tsc --noEmit` در هر سه پکیژ + `vite build` | ✅ صفر خطا |
-| `node scripts/smoke-local.mjs` — ۳۷ چک سرتاسری روی `wrangler dev` + D1 محلی seed شده + stub تلگرام (ان بورding از ربات، خرید، کران درآمد، جنگ+راند واقعی، بلوک مدیر، بکاپ، RBAC) | ✅ ۳۷/۳۷ |
-| مایگریشن روی D1 محلی + seed (۱۰۸ INSERT) | ✅ اعمال و کوئری‌شده |
-| دیپلوی راه‌دور/وب‌هوک تلگرام واقعی | ⚠️ در این سندباکس egress فقط به github/npm/pypi باز است؛ لازم است روی ماشین خودتان اجرا و بررسی شود |
+```bash
+npm test -- --maxWorkers=1 --minWorkers=1   # Vitest + Miniflare/D1؛ مسیر واقعی ربات و API
+npm run typecheck                           # بررسی TypeScript هر دو workspace
+npm run build                               # ساخت مینی‌اپ و فایل‌های مدیا
+```
+
+تست‌ها شبکهٔ واقعی تلگرام و استقرار Cloudflare را شبیه‌سازی می‌کنند؛ نتیجهٔ آن‌ها به‌معنی آزمایش روی کانال و دیتابیس واقعی نیست. پس از استقرار دستی، بررسی‌های [`docs/upgrade-0021.md`](docs/upgrade-0021.md) را با حساب آزمایشی انجام دهید.
 
 ## ۸. شبکه فیلتر (ایران) — نکات عمدی طراحی
 
@@ -89,11 +83,11 @@ Cron (`*/30 * * * *`) و Static Assets در `apps/worker/wrangler.jsonc` تعر�
 - هیچ فایل CSS/JS از googledapis/jsdelivr درخواست نمی‌شود؛ Tailwind در باندل inline است.
 - API و مینی‌اپ یک origin هستند (همان Worker) → بدون preflight، بدون CORS.
 - برای توسعه آفلاین: `scripts/telegram-stub.mjs` هر فراخوانی Bot API را با `TELEGRAM_API_BASE` محلی جواب می‌دهد و در `.wrangler/telegram-stub.jsonl` ضبط می‌کند؛ `scripts/check-access.mjs` گزارش می‌دهد کدام دامنه از نقطه شما باز است.
-- کران ۳۰ دقیقه‌ای؛ «گذر زمان» در تست با جابه‌جایی `income_anchor_at` شبیه‌سازی می‌شود، پس روی حساب‌های رایگان هم دقیق است.
+- کران ۳۰ دقیقه‌ای برای جنگ‌ها و صف اعلان‌ها؛ «گذر زمان» درآمد در تست با جابه‌جایی `income_anchor_at` شبیه‌سازی می‌شود.
 
 ## ۹. امنیت — به‌طور خلاصه
 
-`initData` با کلید HMAC-SHA256 (کلید = `HMAC_SHA256("WebAppData", BOT_TOKEN)`، `auth_date` حداکثر ۲۴ ساعت) تأیید می‌شود؛ توکن سشن ۷ روزه و فقط sha256 آن در دیتابیس است. ریت‌لییت ماندگار برای خرید/جنگ/دیپلماسی/بیانیه. همه‌ی پول‌ها integer سکه با `CHECK (treasury >= 0)`؛ ورودی‌ها همه با zodِ `shared`؛ لاگ مدیریتی روی هر اقدام نوشتنی.
+`initData` با کلید HMAC-SHA256 (کلید = `HMAC_SHA256("WebAppData", BOT_TOKEN)`، `auth_date` حداکثر ۲۴ ساعت) تأیید می‌شود؛ توکن سشن ۷ روزه و فقط sha256 آن در دیتابیس است. ریت‌لییت ماندگار برای خرید/جنگ/دیپلماسی/بیانیه. موجودی خزانه integer دلار با `CHECK (treasury >= 0)`؛ ورودی‌ها همه با zodِ `shared`؛ لاگ مدیریتی روی هر اقدام نوشتنی.
 
 ---
 

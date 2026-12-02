@@ -2,6 +2,7 @@ import { DAILY_PRIZES, DEFENSE_ARRANGEMENT, DEFENSE_FORTIFICATION_TOKEN, BANK_LO
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
 import { nowSeconds, faNum } from '../core/format';
+import { randomToken } from '../core/ids';
 import type { Env } from '../types';
 import { ApiError } from '../core/errors';
 import { loadSettings, type SettingsBundle } from '../core/settings';
@@ -33,7 +34,8 @@ import { sendReconstructionHome, sendReconstructionAsk, executeReconstructionGo 
 import { sendCurrencyHome, sendCurrencyRates, sendCurrencyPick, sendCurrencyPageFor, fxConfirmRows, fxPerform } from './fx';
 import { sendAttackIntro, sendDiplomacyMenuFor, sendReligionMenu, sendGovernmentMenu, setReligion, setGovernment, applyReligion, applyGovernment, sendPeaceList, doPeace, sendDeclareTargets, pendingStrikesCard, strikeDefenseCard } from './warOps';
 import { sendAttackTypeMenu, sendAttackTargetGrid, sendAttackTargetConfirm, sendAttackDescription } from './attackTypes';
-import { isWarAttackOpen, WAR_ATTACK_FLAGS, toggleWarAttackFlag } from '../services/warControlService';
+import { notify } from '../services/notificationService';
+import { isWarAttackOpen, WAR_ATTACK_FLAGS, normalizeAttackKey, loadPendingWarSelection, savePendingWarSelection, clearPendingWarSelection, applyPendingWarSelection } from '../services/warControlService';
 import { audit as auditService } from '../services/auditService';
 import { renderAdminWarStatus } from './adminOps';
 import { ATTACK_CATEGORY_MAP, normalizeAttackType, previewAttackPower, type AttackType } from '../services/attackTypeService';
@@ -44,7 +46,10 @@ import {
   sendAdminPanel, isAdmin, renderAdminPlayers, setUserBlocked, renderAdminNations, renderAdminWars,
   sendFactoryPicker, sendDisasterPicker, handleAdminFlowText, encodeFlow, decodeFlow,
   adminConfirmSummary, ADMIN_CONFIRM_ROWS, dispatchAdminConfirm, recomputeAndPublishRankings, isPrimaryAdmin,
+  renderAdminDamageList, renderAdminDamageDetail, renderAdminLoanQueue, renderAdminLoanQueueCheck,
 } from './adminOps';
+import { applyDamageChange, nationDamageRow, nationConditionFa, conquestMessageFa, type DamageAction } from '../services/damageService';
+import { deliverLoanAnnouncement, resolveUnknownLoanAnnouncement } from '../services/loanAnnouncementService';
 import { createStrike, reactToStrike, getStrike, resolveStrike } from '../services/strikeService';
 import { declareWar } from '../services/declarationService';
 import { getCurrencyRate } from '../services/currencyService';
@@ -138,21 +143,25 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
       await clearFlow(ctx.db, identity.userId);
       return { handled: 'no_nation' };
     }
+    const token = randomToken(16);
     const preview = [
       `📜 <b>پیش‌نمایش بیانیه</b>`,
       ``,
-      `${nation.flag} <b>${escapeHtml(nation.name)}</b> — رئیس کشور: ${escapeHtml(nation.leader_name)}`,
+      `<b>بیانیه رسمی کشور ${escapeHtml(nation.name)}</b>`,
       ``,
       escapeHtml(text.slice(0, 1200)),
       ``,
-      `تأیید می‌کنید؟ پس از ثبت، این متن به عنوان موضع رسمی کشور شما منتشر خواهد شد.`,
+      `تأیید می‌کنید؟ پس از ثبت، این متن به عنوان موضع رسمی کشور شما منتشر خواهد شد (پرچم کشور به‌صورت عکس در صدر پیام کانال نمایش داده می‌شود).`,
     ].join('\n');
     await ctx.db.run(
       sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
-           VALUES (${identity.userId}, 'stmt:confirm', ${nation.id}, ${JSON.stringify({ text: text.slice(0, 1200) })}, ${nowSeconds()}, ${nowSeconds() + 3600})
-           ON CONFLICT (user_id) DO UPDATE SET state = 'stmt:confirm', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+           VALUES (${identity.userId}, 'stmt:confirm', ${nation.id}, ${JSON.stringify({ text: text.slice(0, 1200), confirmToken: token })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+           ON CONFLICT (user_id) DO UPDATE SET state = 'stmt:confirm', nation_id = excluded.nation_id, data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
     );
-    await ctx.tg.sendMessage(message.chat.id, preview, { inline: yesNoRows('sp') });
+    await ctx.tg.sendMessage(message.chat.id, preview, { inline: [[
+      { text: '✅ تأیید', callback_data: `sp:yes:${token}` },
+      { text: '❌ لغو', callback_data: `sp:no:${token}` },
+    ]] });
     return { handled: 'statement_preview' };
   }
 
@@ -232,6 +241,10 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
     }
   }
 
+  if (flow?.state === 'bank:partial:amount') {
+    return handlePartialLoanAmount(ctx, identity.userId, message.chat.id, text, flow.data);
+  }
+
   if (flow?.state === 'fxflow') {
     return handleFxFlowMessage(ctx, identity.userId, message.chat.id, flow, text);
   }
@@ -240,6 +253,9 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
   }
   if (flow?.state === 'admflow') {
     return handleAdminFlowMessage(ctx, identity.userId, identity.role, from.id, message.chat.id, flow, text);
+  }
+  if (flow?.state === 'admdamage') {
+    return handleAdmDamageMessage(ctx, identity.userId, identity.role, from.id, message.chat.id, text);
   }
   if (flow?.state === 'p2pflow') {
     return p2p.handleP2PFlowMessage(ctx, identity.userId, message.chat.id, { data: flow.data, nation_id: null }, text, from.id);
@@ -459,6 +475,176 @@ async function handleWDeclFlowMessage(
   return { handled: 'wdecl:preview' };
 }
 
+/* ------------------------------ 🏦 پرداخت جزئی وام ------------------------------ */
+
+async function handlePartialLoanAmount(ctx: BotCtx, userId: number, chatId: number, text: string, flowData: string | null): Promise<{ handled: string }> {
+  const nation = await currentNation(ctx, userId);
+  if (!nation) {
+    await clearFlow(ctx.db, userId);
+    await ctx.tg.sendMessage(chatId, 'ابتدا کشور بسازید.');
+    return { handled: 'bank:partial:no_nation' };
+  }
+  const amount = parsePercentInput(text);
+  const state = await bankState(ctx.db, nation, ctx.settings);
+  const remaining = state.activeLoan?.repayAmount ?? 0;
+  const expectedLoanId = Number(safeJson(flowData).loanId ?? 0);
+  if (!state.activeLoan || state.activeLoan.id !== expectedLoanId) {
+    await clearFlow(ctx.db, userId);
+    await ctx.tg.sendMessage(chatId, 'وام عوض شده است؛ پرداخت را دوباره بررسی کنید.');
+    return { handled: 'bank:partial:loan_changed' };
+  }
+  if (amount === null || amount <= 0 || amount > remaining || amount > nation.treasury) {
+    await ctx.tg.sendMessage(chatId, `مبلغ صحیحی بین ۱ و ماندهٔ بدهی (${fmt(remaining)}$) وارد کنید؛ موجودی خزانه هم باید کافی باشد.`, {
+      inline: [[{ text: '❌ انصراف', callback_data: 'bank:loan' }]],
+    });
+    return { handled: 'bank:partial:invalid' };
+  }
+  const now = nowSeconds();
+  const token = randomToken(16);
+  const updated = await ctx.db.run(
+    sql`UPDATE bot_flow_states SET state = 'bank:partial:confirm', nation_id = ${nation.id}, data = ${JSON.stringify({ amount, loanId: expectedLoanId, confirmToken: token })},
+         updated_at = ${now}, expires_at = ${now + 3600}
+       WHERE user_id = ${userId} AND state = 'bank:partial:amount' AND data = ${flowData}
+         AND (expires_at IS NULL OR expires_at > ${now})`,
+  );
+  if (!updated.meta.changes) {
+    await ctx.tg.sendMessage(chatId, 'پرداخت تغییر کرده است؛ دوباره تلاش کنید.');
+    return { handled: 'bank:partial:stale' };
+  }
+  await ctx.tg.sendMessage(chatId, [
+    '🏦 <b>تأیید پرداخت بدهی</b>', '',
+    `مبلغ پرداخت: <b>${fmt(amount)}$</b>`,
+    `مانده بعد از پرداخت: <b>${fmt(remaining - amount)}$</b>`, '',
+    'آیا پرداخت را تأیید می‌کنید؟',
+  ].join('\n'), { inline: [
+    [{ text: '✅ تأیید پرداخت', callback_data: `bank:partial:confirm:${token}` }],
+    [{ text: '❌ انصراف', callback_data: `bank:partial:cancel:${token}` }],
+  ] });
+  return { handled: 'bank:partial:preview' };
+}
+
+/* ------------------------------ 📉 مدیریت درصد خسارت (ادمین) ------------------------------ */
+
+function damagePercentLabelFa(n: number): string {
+  return `${Math.max(0, Math.min(100, Math.floor(Number(n) || 0))).toLocaleString('fa-IR')}٪`;
+}
+
+function damageConfirmText(flag: string, name: string, current: number, action: DamageAction, value: number): string {
+  const next =
+    action === 'reset' ? 0
+    : action === 'inc' ? Math.min(100, current + value)
+    : action === 'dec' ? Math.max(0, current - value)
+    : Math.max(0, Math.min(100, value));
+  return [
+    '📉 <b>تأیید تغییرات</b>',
+    '',
+    `کشور: ${escapeHtml(flag)} <b>${escapeHtml(name)}</b>`,
+    `خسارت فعلی: <b>${damagePercentLabelFa(current)}</b>`,
+    `خسارت پس از اعمال: <b>${damagePercentLabelFa(next)}</b>`,
+    `وضعیت کشور پس از اعمال: <b>${nationConditionFa(next)}</b>`,
+    '',
+    'تأیید می‌کنید؟',
+  ].join('\n');
+}
+
+function damageConfirmRows(nationId: number, token: string): KeyboardRow<InlineKeyboardButton>[] {
+  return [
+    [{ text: 'تأیید تغییرات', callback_data: `adm:damage:apply:${token}` }],
+    [{ text: '❌ انصراف', callback_data: `adm:damage:cancel:${token}:${nationId}` }],
+  ];
+}
+
+async function saveAdmDamageFlow(db: BotCtx['db'], userId: number, data: Record<string, unknown>, nationId: number | null = null): Promise<void> {
+  const now = nowSeconds();
+  await db.run(
+    sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
+         VALUES (${userId}, 'admdamage', ${nationId}, ${JSON.stringify(data)}, ${now}, ${now + 3600})
+         ON CONFLICT (user_id) DO UPDATE SET state = excluded.state, nation_id = excluded.nation_id, data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+  );
+}
+
+async function readAdmDamageFlow(db: BotCtx['db'], userId: number): Promise<{ step?: string; nationId?: number; action?: DamageAction; value?: number } | null> {
+  const row = await db.first<{ state: string; data: string | null }>(sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${userId} AND (expires_at IS NULL OR expires_at > ${nowSeconds()})`);
+  if (row?.state !== 'admdamage') return null;
+  try {
+    return JSON.parse(row.data ?? '{}') as { step?: string; nationId?: number; action?: DamageAction; value?: number };
+  } catch {
+    return null;
+  }
+}
+
+/** یک تأیید فقط یک بار قابل مصرف است (حتی با دو کلیک هم‌زمان). */
+async function takeAdmDamageConfirmation(db: BotCtx['db'], userId: number, token: string): Promise<Awaited<ReturnType<typeof readAdmDamageFlow>>> {
+  if (!/^[a-z0-9]{16}$/.test(token)) return null;
+  const row = await db.first<{ data: string }>(
+    sql`DELETE FROM bot_flow_states
+         WHERE user_id = ${userId} AND state = 'admdamage'
+           AND (expires_at IS NULL OR expires_at > ${nowSeconds()})
+           AND json_valid(data) AND json_extract(data, '$.step') = 'confirm'
+           AND json_extract(data, '$.confirmToken') = ${token}
+         RETURNING data`,
+  );
+  if (!row) return null;
+  try { return JSON.parse(row.data); } catch { return null; }
+}
+
+async function cancelAdmDamageFlow(db: BotCtx['db'], userId: number): Promise<void> {
+  await db.run(sql`DELETE FROM bot_flow_states WHERE user_id = ${userId} AND state = 'admdamage'`);
+}
+
+/** عدد فارسی/انگلیسی + درصد را به عدد صحیح تبدیل می‌کند (ورودی مدیر) */
+function parsePercentInput(raw: string): number | null {
+  const latin = String(raw ?? '')
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[٪%٬,\s]/g, '');
+  if (!/^-?\d+$/.test(latin)) return null;
+  const n = Number(latin);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+async function handleAdmDamageMessage(
+  ctx: BotCtx,
+  userId: number,
+  role: string,
+  telegramId: number,
+  chatId: number,
+  text: string,
+): Promise<{ handled: string }> {
+  // همان قید پنل مدیریت: فقط مدیر اصلی ربات
+  if (!isAdmin(role) || !(await isPrimaryAdmin(ctx, ctx.db, telegramId))) {
+    await clearFlow(ctx.db, userId);
+    await ctx.tg.sendMessage(chatId, 'این بخش فقط برای مدیر ربات است.');
+    return { handled: 'admdamage:forbidden' };
+  }
+  const flow = await readAdmDamageFlow(ctx.db, userId);
+  if (!flow) {
+    await clearFlow(ctx.db, userId);
+    return { handled: 'admdamage:bad_flow' };
+  }
+  const nation = flow.nationId ? await nationDamageRow(ctx.db, Number(flow.nationId)) : null;
+  if (!nation) {
+    await clearFlow(ctx.db, userId);
+    await ctx.tg.sendMessage(chatId, 'این کشور دیگر در بازی نیست.');
+    return { handled: 'admdamage:nation_missing' };
+  }
+  if (flow.step === 'await_value') {
+    const action = flow.action as DamageAction;
+    const n = parsePercentInput(text);
+    if (n === null || (action !== 'set' && n < 0)) {
+      await ctx.tg.sendMessage(chatId, action === 'set' ? 'یک عدد صحیح وارد کنید؛ نتیجه به بازهٔ ۰ تا ۱۰۰ محدود می‌شود:' : 'یک عدد صحیح نامنفی وارد کنید؛ نتیجه به بازهٔ ۰ تا ۱۰۰ محدود می‌شود:', { inline: [[{ text: '❌ انصراف', callback_data: `adm:damage:view:${nation.id}` }]] });
+      return { handled: 'admdamage:bad_number' };
+    }
+    const token = randomToken(16);
+    await saveAdmDamageFlow(ctx.db, userId, { step: 'confirm', nationId: nation.id, action, value: n, confirmToken: token }, nation.id);
+    await ctx.tg.sendMessage(chatId, damageConfirmText(nation.flag, nation.name, nation.damage_percent, action, n), { inline: damageConfirmRows(nation.id, token) });
+    return { handled: 'admdamage:confirm' };
+  }
+  await clearFlow(ctx.db, userId);
+  await ctx.tg.sendMessage(chatId, 'جریان نامشخص بود؛ دوباره تلاش کنید.');
+  return { handled: 'admdamage:unknown_step' };
+}
+
 async function handleAdminFlowMessage(
   ctx: BotCtx,
   userId: number,
@@ -487,10 +673,18 @@ async function handleAdminFlowMessage(
     return { handled: `adm:${outcome.data.step}` };
   }
   if (outcome.state === 'confirm') {
-    await ctx.db.run(
-      sql`UPDATE bot_flow_states SET state = 'admconfirm', data = ${JSON.stringify(outcome.data)}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId}`,
+    const token = randomToken(16);
+    const now = nowSeconds();
+    const updated = await ctx.db.run(
+      sql`UPDATE bot_flow_states SET state = 'admconfirm', data = ${JSON.stringify({ ...outcome.data, confirmToken: token })}, updated_at = ${now}, expires_at = ${now + 3600}
+           WHERE user_id = ${userId} AND state = 'admflow' AND data = ${flowRow.data}
+             AND (expires_at IS NULL OR expires_at > ${now})`,
     );
-    await ctx.tg.sendMessage(chatId, adminConfirmSummary(outcome.summary), { inline: ADMIN_CONFIRM_ROWS() });
+    if (!updated.meta.changes) {
+      await ctx.tg.sendMessage(chatId, 'پیش‌نویس تغییر کرده است؛ دوباره تلاش کنید.');
+      return { handled: 'adm:stale' };
+    }
+    await ctx.tg.sendMessage(chatId, adminConfirmSummary(outcome.summary), { inline: ADMIN_CONFIRM_ROWS(token) });
     return { handled: 'adm:confirm' };
   }
   if (outcome.state === 'done') {
@@ -874,14 +1068,17 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         if (rest[0] === 'go') {
           const targetIdNum = Number(rest[1]);
           const draft = await loadAttackDraft(ctx.db, identity.userId);
-          const planArr = draft && draft.targetNationId === targetIdNum ? draft.plan : [];
+          const planArr = draft && draft.targetNationId === targetIdNum && draft.attackType === 'air' ? draft.plan : [];
           if (planArr.length === 0) {
             await answer('ابتدا آرایش حمله را انتخاب کنید.', true);
             await renderAttackPlanPicker(ctx, chatId, messageId, identity.userId, nation, targetIdNum);
             return { handled: 'war:go:plan_required' };
           }
-          const res = await createStrike(ctx.db, ctx.env, nation, targetIdNum, planArr, { userId: identity.userId, telegramId: from.id });
-          await clearFlow(ctx.db, identity.userId);
+          if (!draft || draft.token !== rest[2]) {
+            await answer('این پیش‌نمایش قدیمی است؛ آرایش را دوباره بررسی کنید.', true);
+            return { handled: 'war:go:stale' };
+          }
+          const res = await createStrike(ctx.db, ctx.env, nation, targetIdNum, planArr, { userId: identity.userId, telegramId: from.id }, { attackType: 'air', draftToken: draft.token });
           const committed = planArr.reduce((sum, e) => sum + e.quantity, 0);
           await ctx.tg.editMessageText(
             chatId,
@@ -1021,6 +1218,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           return { handled: 'bank:claim_income' };
         }
         if (sub === 'loan') {
+          await ctx.db.run(sql`DELETE FROM bot_flow_states WHERE user_id = ${identity.userId} AND state IN ('bank:partial:amount', 'bank:partial:confirm')`);
           await editBankLoan(ctx, chatId, messageId, nation);
           await answer();
           return { handled: 'bank:loan' };
@@ -1028,7 +1226,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         if (sub === 'take') {
           const principal = Number(rest[1] ?? '');
           try {
-            const res = await takeLoan(ctx.db, nation, principal);
+            const res = await takeLoan(ctx.db, nation, principal, nowSeconds(), { env: ctx.env });
             const dueDate = new Date(res.dueAt * 1000).toISOString().slice(0, 10);
             await ctx.tg.editMessageText(
               chatId,
@@ -1042,6 +1240,9 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
                 statLine('سررسید', dueDate),
                 '',
                 'تا تسویه این وام، امکان دریافت وام جدید وجود ندارد.',
+                ...(res.announcementStatus === 'delivered' ? [] : [res.announcementStatus === 'pending'
+                  ? 'اعلان کانال در صف ارسال است.'
+                  : 'وضعیت اعلان کانال نامشخص است؛ مدیر بررسی می‌کند.']),
               ].join('\n'),
               [[{ text: 'بازگشت ⬅ BACK', callback_data: 'bank:home' }]],
             );
@@ -1052,6 +1253,59 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
             await answer(message, true);
             await editBankLoan(ctx, chatId, messageId, nation);
             return { handled: 'bank:take:failed' };
+          }
+        }
+        if (sub === 'partial' && !rest[1]) {
+          const state = await bankState(ctx.db, nation, ctx.settings);
+          if (!state.activeLoan) { await answer('وام فعالی ندارید.', true); return { handled: 'bank:partial:no_loan' }; }
+          const now = nowSeconds();
+          await ctx.db.run(
+            sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
+                 VALUES (${identity.userId}, 'bank:partial:amount', ${nation.id}, ${JSON.stringify({ loanId: state.activeLoan.id })}, ${now}, ${now + 3600})
+                 ON CONFLICT (user_id) DO UPDATE SET state = excluded.state, nation_id = excluded.nation_id,
+                   data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
+          );
+          await ctx.tg.editMessageText(chatId, messageId, `💵 <b>پرداخت بخشی از بدهی</b>\n\nماندهٔ بدهی: <b>${fmt(state.activeLoan.repayAmount)}$</b>\nمبلغی را که می‌خواهید پرداخت کنید، به دلار وارد کنید:`,
+            [[{ text: '❌ انصراف', callback_data: 'bank:loan' }]]);
+          await answer();
+          return { handled: 'bank:partial:amount' };
+        }
+        if (sub === 'partial' && (rest[1] === 'confirm' || rest[1] === 'cancel')) {
+          const token = rest[2] ?? '';
+          if (!/^[a-z0-9]{16}$/.test(token)) {
+            await answer('دکمهٔ پرداخت قدیمی است؛ دوباره شروع کنید.', true);
+            return { handled: 'bank:partial:invalid_button' };
+          }
+          const pending = await ctx.db.first<{ nation_id: number; data: string }>(
+            sql`DELETE FROM bot_flow_states WHERE user_id = ${identity.userId} AND state = 'bank:partial:confirm'
+                  AND nation_id = ${nation.id} AND (expires_at IS NULL OR expires_at > ${nowSeconds()})
+                  AND json_valid(data) AND json_extract(data, '$.confirmToken') = ${token} RETURNING nation_id, data`,
+          );
+          const data = safeJson(pending?.data);
+          const amount = Number(data.amount ?? 0);
+          const loanId = Number(data.loanId ?? 0);
+          if (!pending || Number(pending.nation_id) !== nation.id || !Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(loanId) || loanId <= 0) {
+            await answer('پرداختی برای تأیید وجود ندارد.', true);
+            return { handled: 'bank:partial:empty' };
+          }
+          if (rest[1] === 'cancel') {
+            await editBankLoan(ctx, chatId, messageId, nation);
+            await answer('پرداخت لغو شد.');
+            return { handled: 'bank:partial:cancelled' };
+          }
+          try {
+            const result = await repayLoan(ctx.db, nation, nowSeconds(), amount, loanId);
+            await ctx.tg.editMessageText(chatId, messageId, [
+              '🏦 <b>پرداخت بدهی انجام شد</b>', '',
+              `مبلغ پرداخت: <b>${fmt(result.repayAmount)}$</b>`,
+              `ماندهٔ بدهی: <b>${fmt(result.remaining)}$</b>`,
+              result.partial ? 'تا تسویهٔ کامل، وام جدید قابل دریافت نیست.' : '✅ وام به‌طور کامل تسویه شد.',
+            ].join('\n'), [[{ text: '⬅️ بازگشت به وام', callback_data: 'bank:loan' }]]);
+            await answer('پرداخت ثبت شد ✅');
+            return { handled: 'bank:partial:paid' };
+          } catch (err) {
+            await answer(err instanceof Error ? err.message : 'پرداخت انجام نشد.', true);
+            return { handled: 'bank:partial:failed' };
           }
         }
         if (sub === 'repay') {
@@ -1323,6 +1577,17 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         const nation = await currentNation(ctx, identity.userId);
         if (!nation) throw ApiError.forbidden('ابتدا کشور بسازید.');
         const sub = rest[0];
+        // ─── اگر نوع حملهٔ پیش‌نویس فعلی توسط مدیر بسته شده باشد، هیچ مرحله‌ای از مسیر عملیاتی نیست
+        if (sub !== 'type') {
+          const draftType = normalizeAttackType((await loadAttackDraft(ctx.db, identity.userId))?.attackType);
+          if (draftType) ctx.settings = await loadSettings(ctx.db, { force: true });
+          if (draftType && !isWarAttackOpen(ctx.settings.features, draftType)) {
+            const def = WAR_ATTACK_FLAGS.find((f) => f.key === draftType)!;
+            await answer(`🔒 حملهٔ ${def.label} توسط مدیر بسته شده است.`, true);
+            await sendAttackTypeMenu(ctx, chatId, { editMessageId: messageId, features: ctx.settings.features });
+            return { handled: `atk:blocked:${draftType}` };
+          }
+        }
         // ─── انتخاب نوع عملیات (طبق مشخصات) — قبل از هر چیز دیگر
         if (sub === 'type') {
           if (rest[1]) {
@@ -1499,8 +1764,11 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
             await renderTypedAttackPlanPicker(ctx, chatId, messageId, identity.userId, nation, attackType, targetId);
             return { handled: 'atktype:go:plan_required' };
           }
-          const res = await createStrike(ctx.db, ctx.env, nation, targetId, planArr, { userId: identity.userId, telegramId: from.id }, { attackType });
-          await clearFlow(ctx.db, identity.userId);
+          if (!draft || draft.token !== rest[3]) {
+            await answer('این پیش‌نمایش قدیمی است؛ آرایش را دوباره بررسی کنید.', true);
+            return { handled: 'atktype:go:stale' };
+          }
+          const res = await createStrike(ctx.db, ctx.env, nation, targetId, planArr, { userId: identity.userId, telegramId: from.id }, { attackType, draftToken: draft.token });
           const committed = planArr.reduce((sum, e) => sum + e.quantity, 0);
           const goLabel = attackType === 'land' ? 'زمینی' : attackType === 'naval' ? 'دریایی' : 'هوایی';
           await ctx.tg.editMessageText(
@@ -1595,26 +1863,43 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         return { handled: 'st:list' };
       }
       case 'sp': {
-        const flow = await ctx.db.first<{ data: string | null }>(sql`SELECT data FROM bot_flow_states WHERE user_id = ${identity.userId}`);
         const nation = await currentNation(ctx, identity.userId);
         if (!nation) throw ApiError.forbidden('کشوری یافت نشد.');
-        if (rest[0] === 'yes') {
-          const text = String(safeJson(flow?.data).text ?? '');
-          const result = await createStatement(ctx.db, nation, { text, via: 'bot' }, ctx.settings, { userId: identity.userId, telegramId: from.id }, ctx.env);
-          await clearFlow(ctx.db, identity.userId);
-          await ctx.tg.editMessageText(
-            chatId,
-            messageId,
-            `📜 بیانیه ثبت شد.\nوضعیت: <b>${result.statusLabelFa}</b>\nشناسه: ${result.statementId}\n\n${result.status === 'published' ? 'بیانیه شما منتشر شد.' : 'پس از بررسی مدیر منتشر می‌شود.'}`,
-            [[{ text: '📜 بیانیه‌های من', callback_data: 'st:list' }, { text: '🏠 منو', callback_data: 'm' }]],
-          );
-          await answer('ثبت شد');
-          return { handled: 'st:confirm' };
+        const decision = rest[0];
+        const token = rest[1] ?? '';
+        if ((decision !== 'yes' && decision !== 'no') || !/^[a-z0-9]{16}$/.test(token)) {
+          await answer('پیش‌نمایش قدیمی است؛ دوباره شروع کنید.', true);
+          return { handled: 'st:confirm:invalid' };
         }
-        await clearFlow(ctx.db, identity.userId);
-        await ctx.tg.editMessageText(chatId, messageId, '❌ بیانیه لغو شد.', mainMenu(ctx.webAppUrl));
-        await answer();
-        return { handled: 'st:cancel' };
+        // Cancellation consumes the preview immediately; approval consumes it
+        // atomically together with the statement and feed in createStatement.
+        const flow = decision === 'no'
+          ? await ctx.db.first<{ data: string | null }>(
+              sql`DELETE FROM bot_flow_states WHERE user_id = ${identity.userId} AND state = 'stmt:confirm' AND nation_id = ${nation.id}
+                    AND (expires_at IS NULL OR expires_at > ${nowSeconds()})
+                    AND json_valid(data) AND json_extract(data, '$.confirmToken') = ${token} RETURNING data`,
+            )
+          : await ctx.db.first<{ data: string | null }>(
+              sql`SELECT data FROM bot_flow_states WHERE user_id = ${identity.userId} AND state = 'stmt:confirm' AND nation_id = ${nation.id}
+                    AND (expires_at IS NULL OR expires_at > ${nowSeconds()})
+                    AND json_valid(data) AND json_extract(data, '$.confirmToken') = ${token}`,
+            );
+        if (!flow) { await answer('پیش‌نمایش بیانیه منقضی شده، تغییر کرده یا قبلاً ثبت شده است.', true); return { handled: 'st:confirm:empty' }; }
+        if (decision === 'no') {
+          await ctx.tg.editMessageText(chatId, messageId, '❌ بیانیه لغو شد.', mainMenu(ctx.webAppUrl));
+          await answer();
+          return { handled: 'st:cancel' };
+        }
+        const text = String(safeJson(flow.data).text ?? '');
+        const result = await createStatement(ctx.db, nation, { text, via: 'bot' }, ctx.settings, { userId: identity.userId, telegramId: from.id }, ctx.env, { draftToken: token });
+        await ctx.tg.editMessageText(
+          chatId,
+          messageId,
+          `📜 بیانیه ثبت شد.\nوضعیت: <b>${result.statusLabelFa}</b>\nشناسه: ${result.statementId}\n\n${result.status === 'published' ? 'بیانیه شما منتشر شد.' : 'پس از بررسی مدیر منتشر می‌شود.'}`,
+          [[{ text: '📜 بیانیه‌های من', callback_data: 'st:list' }, { text: '🏠 منو', callback_data: 'm' }]],
+        );
+        await answer('ثبت شد');
+        return { handled: 'st:confirm' };
       }
       case 'set': {
         if (rest[0] === 'notify') {
@@ -1893,12 +2178,15 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         return { handled: 'strike:unknown' };
       }
       case 'adm': {
-        if (await handleAdminCallback(ctx, cb, { userId: identity.userId, telegramId: from.id, role: identity.role }, from, rest)) return { handled: 'adm:custom' };
-        if (!(await isPrimaryAdmin(ctx, ctx.db, from.id))) {
+        // Every bot-admin callback, including custom ones, is primary-only.
+        // Callback data can be forged, so checking the panel entry point is not enough.
+        if (!isAdmin(identity.role) || !(await isPrimaryAdmin(ctx, ctx.db, from.id))) {
           await answer('این بخش فقط برای مدیر اصلی ربات است.', true);
           return { handled: 'adm:forbidden' };
         }
+        if (await handleAdminCallback(ctx, cb, { userId: identity.userId, telegramId: from.id, role: identity.role }, from, rest)) return { handled: 'adm:custom' };
         const sub = rest[0];
+        if (sub === 'warstatus') ctx.settings = await loadSettings(ctx.db, { force: true });
         const actor = { userId: identity.userId, telegramId: from.id, role: identity.role as 'admin' | 'super_admin' };
         const openFlow = async (step: string) => {
           await ctx.db.run(
@@ -1913,6 +2201,39 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           await sendAdminPanel(ctx, chatId, { editMessageId: messageId, primary });
           await answer();
           return { handled: 'adm:home' };
+        }
+        if (sub === 'loanqueue' && (!rest[1] || rest[1] === 'page')) {
+          await renderAdminLoanQueue(ctx, chatId, messageId, rest[1] === 'page' ? Number(rest[2]) : 0);
+          await answer();
+          return { handled: 'adm:loanqueue' };
+        }
+        if (sub === 'loanqueue' && rest[1] === 'check') {
+          const loanId = Number(rest[2]);
+          const found = Number.isSafeInteger(loanId) && loanId > 0 && await renderAdminLoanQueueCheck(ctx, chatId, messageId, loanId);
+          await answer(found ? undefined : 'این اعلان نیازمند بررسی نیست.', !found);
+          return { handled: 'adm:loanqueue:check' };
+        }
+        if (sub === 'loanqueue' && rest[1] === 'resolve') {
+          const decision = rest[2];
+          const loanId = Number(rest[3]);
+          if ((decision !== 'present' && decision !== 'absent') || !Number.isSafeInteger(loanId) || loanId <= 0) {
+            await answer('انتخاب نامعتبر است.', true);
+            return { handled: 'adm:loanqueue:invalid' };
+          }
+          const resolved = await resolveUnknownLoanAnnouncement(ctx.db, loanId, decision === 'present');
+          if (!resolved) {
+            await answer('این اعلان قبلاً بررسی شده است.', true);
+            return { handled: 'adm:loanqueue:stale' };
+          }
+          await auditService(ctx.db, {
+            actor: { userId: identity.userId, telegramId: from.id }, action: 'bank.loan_announcement_review',
+            targetType: 'nation_loan', targetId: loanId, after: { decision },
+            reason: 'بررسی دستی وضعیت نامشخص اعلان در کانال',
+          });
+          if (decision === 'absent') await deliverLoanAnnouncement(ctx.db, ctx.env, loanId);
+          await renderAdminLoanQueue(ctx, chatId, messageId);
+          await answer(decision === 'present' ? 'اعلان موجود ثبت شد.' : 'اعلان برای ارسال بررسی شد.');
+          return { handled: 'adm:loanqueue:resolve' };
         }
         if (sub === 'players') {
           await renderAdminPlayers(ctx, chatId, messageId, { blockedOnly: rest[1] === 'blocked' });
@@ -1993,28 +2314,161 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           return { handled: 'adm:disaster:type' };
         }
         if (sub === 'warstatus' && !rest[1]) {
-          await renderAdminWarStatus(ctx, chatId, messageId);
+          const pending = await loadPendingWarSelection(ctx.db, identity.userId);
+          await renderAdminWarStatus(ctx, chatId, messageId, pending);
           await answer();
           return { handled: 'adm:warstatus' };
         }
         if (sub === 'warstatus' && rest[1] === 'toggle') {
-          const t = rest[2];
-          if (t !== 'land' && t !== 'air' && t !== 'naval') {
+          const t = normalizeAttackKey(rest[2]);
+          if (!t) {
             await answer('نوع عملیات نامعتبر است.', true);
             return { handled: 'adm:warstatus:bad' };
           }
-          const { nowOpen } = await toggleWarAttackFlag(ctx.db, t, identity.userId);
+          // فقط علامت می‌خورد — هیچ تغییری روی وضعیت واقعی اعمال نمی‌شود تا «تأیید و اعمال تغییرات» زده شود
+          const pending = await loadPendingWarSelection(ctx.db, identity.userId);
+          const selected = pending?.selected ?? [];
+          const next = selected.includes(t) ? selected.filter((x) => x !== t) : [...selected, t];
+          const revision = await savePendingWarSelection(ctx.db, identity.userId, next);
           const def = WAR_ATTACK_FLAGS.find((f) => f.key === t)!;
+          await renderAdminWarStatus(ctx, chatId, messageId, revision);
+          await answer(next.includes(t) ? `☑️ حملهٔ ${def.label} انتخاب شد` : `انتخاب حملهٔ ${def.label} لغو شد`);
+          return { handled: `adm:warstatus:toggle:${t}` };
+        }
+        if (sub === 'warstatus' && rest[1] === 'clear') {
+          const token = rest[2] ?? '';
+          const cleared = /^[a-z0-9]{16}$/.test(token) && await clearPendingWarSelection(ctx.db, identity.userId, token);
+          if (!cleared) { await answer('این انتخاب تغییر کرده یا منقضی شده است.', true); return { handled: 'adm:warstatus:clear_stale' }; }
+          await renderAdminWarStatus(ctx, chatId, messageId, null);
+          await answer('انتخاب‌ها پاک شدند');
+          return { handled: 'adm:warstatus:clear' };
+        }
+        if (sub === 'warstatus' && rest[1] === 'apply') {
+          const res = await applyPendingWarSelection(ctx.db, identity.userId, identity.userId, rest[2] ?? '');
+          if (!res) {
+            await answer('انتخاب‌ها تغییر کرده‌اند یا منقضی شده‌اند.', true);
+            const pending = await loadPendingWarSelection(ctx.db, identity.userId);
+            await renderAdminWarStatus(ctx, chatId, messageId, pending);
+            return { handled: 'adm:warstatus:apply_empty' };
+          }
           await auditService(ctx.db, {
             actor: { userId: identity.userId, telegramId: from.id },
-            action: 'war.status_toggle',
+            action: 'war.status_apply',
             targetType: 'feature_flag',
             targetId: null,
-            after: { attackType: t, nowOpen },
+            after: { closed: res.closed, opened: res.opened },
           });
-          await renderAdminWarStatus(ctx, chatId, messageId);
-          await answer(nowOpen ? `✅ حملهٔ ${def.label} دوباره باز شد` : `🔒 حملهٔ ${def.label} بسته شد`);
-          return { handled: `adm:warstatus:toggle:${t}` };
+          const label = (t: string) => {
+            const def = WAR_ATTACK_FLAGS.find((f) => f.key === t)!;
+            return `- حملهٔ ${def.label}`;
+          };
+          const lines: string[] = [];
+          if (res.closed.length > 0) {
+            lines.push('✅ <b>محدودیت حملات اعمال شد!</b>', '', '<b>انواع حمله بسته‌شده:</b>', ...res.closed.map(label));
+          } else {
+            lines.push('✅ <b>تغییرات وضعیت حملات اعمال شد!</b>');
+          }
+          if (res.opened.length > 0) {
+            lines.push('', '<b>انواع حمله بازشدهٔ دوباره:</b>', ...res.opened.map(label));
+          }
+          lines.push('', 'ℹ️ فقط حمله‌های تازه محدود می‌شوند؛ جنگ‌های ثبت‌شده بدون تغییر می‌مانند.');
+          await ctx.tg.editMessageText(chatId, messageId, lines.join('\n'), [
+            [{ text: '🎛️ بازگشت به کنترل وضعیت جنگ‌ها', callback_data: 'adm:warstatus' }],
+            [{ text: '⬅️ مدیریت جنگ‌ها', callback_data: 'adm:wars' }],
+          ]);
+          await answer(res.closed.length > 0 ? 'محدودیت حملات اعمال شد!' : 'تغییرات اعمال شد');
+          return { handled: 'adm:warstatus:apply' };
+        }
+        if (sub === 'damage' && (!rest[1] || rest[1] === 'page')) {
+          await cancelAdmDamageFlow(ctx.db, identity.userId);
+          await renderAdminDamageList(ctx, chatId, messageId, rest[1] === 'page' ? Number(rest[2]) : 0);
+          await answer();
+          return { handled: 'adm:damage' };
+        }
+        if (sub === 'damage' && rest[1] === 'view') {
+          const nationId = Number(rest[2]);
+          if (!Number.isFinite(nationId) || nationId <= 0) { await answer('کشور نامعتبر است.', true); return { handled: 'adm:damage:view:bad' }; }
+          await cancelAdmDamageFlow(ctx.db, identity.userId);
+          await renderAdminDamageDetail(ctx, chatId, messageId, nationId);
+          await answer();
+          return { handled: 'adm:damage:view' };
+        }
+        if (sub === 'damage' && ['inc', 'dec', 'set', 'reset'].includes(String(rest[1]))) {
+          const action = String(rest[1]) as DamageAction;
+          const nationId = Number(rest[2]);
+          const nation = await nationDamageRow(ctx.db, nationId);
+          if (!nation) { await answer('این کشور یافت نشد.', true); await renderAdminDamageList(ctx, chatId, messageId); return { handled: 'adm:damage:nation_missing' }; }
+          if (action === 'reset') {
+            const token = randomToken(16);
+            await saveAdmDamageFlow(ctx.db, identity.userId, { step: 'confirm', nationId, action: 'reset', value: 0, confirmToken: token }, nationId);
+            await ctx.tg.editMessageText(chatId, messageId, damageConfirmText(nation.flag, nation.name, nation.damage_percent, 'reset', 0), damageConfirmRows(nationId, token));
+            await answer('برای بازنشانی، «تأیید تغییرات» را بزنید.');
+            return { handled: 'adm:damage:reset' };
+          }
+          await saveAdmDamageFlow(ctx.db, identity.userId, { step: 'await_value', nationId, action }, nationId);
+          const ask = action === 'set'
+            ? `✏️ <b>تنظیم درصد دلخواه خسارت</b> — ${escapeHtml(nation.flag)} ${escapeHtml(nation.name)}\n\nعدد صحیح درصد خسارت را وارد کنید (نتیجه بین ۰ تا ۱۰۰ خواهد بود):`
+            : action === 'inc'
+              ? `➕ <b>افزایش درصد خسارت</b> — ${escapeHtml(nation.flag)} ${escapeHtml(nation.name)}\n\nمیزان افزایش را وارد کنید (عدد صحیح نامنفی؛ حداکثر خسارت ۱۰۰٪ است):`
+              : `➖ <b>کاهش درصد خسارت</b> — ${escapeHtml(nation.flag)} ${escapeHtml(nation.name)}\n\nمیزان کاهش را وارد کنید (عدد صحیح نامنفی؛ حداقل خسارت ۰٪ است):`;
+          await ctx.tg.editMessageText(chatId, messageId, ask, [[{ text: '❌ انصراف', callback_data: `adm:damage:view:${nationId}` }]]);
+          await answer();
+          return { handled: `adm:damage:${action}` };
+        }
+        if (sub === 'damage' && rest[1] === 'cancel') {
+          const flow = await takeAdmDamageConfirmation(ctx.db, identity.userId, rest[2] ?? '');
+          if (!flow?.nationId) {
+            await answer('این تأیید منقضی شده یا تغییر کرده است.', true);
+            return { handled: 'adm:damage:cancel:stale' };
+          }
+          await renderAdminDamageDetail(ctx, chatId, messageId, Number(flow.nationId));
+          await answer('تغییر لغو شد.');
+          return { handled: 'adm:damage:cancel' };
+        }
+        if (sub === 'damage' && rest[1] === 'apply') {
+          const flow = await takeAdmDamageConfirmation(ctx.db, identity.userId, rest[2] ?? '');
+          if (!flow || flow.step !== 'confirm' || !Number.isFinite(Number(flow.nationId)) || !flow.action) {
+            await answer('چیزی برای تأیید وجود ندارد.', true);
+            return { handled: 'adm:damage:apply:empty' };
+          }
+          try {
+            const res = await applyDamageChange(ctx.db, Number(flow.nationId), String(flow.action) as DamageAction, flow.value === undefined || flow.value === null ? null : Number(flow.value));
+            await auditService(ctx.db, {
+              actor: { userId: identity.userId, telegramId: from.id },
+              action: 'nation.damage_set',
+              targetType: 'nation',
+              targetId: res.nationId,
+              before: { damage_percent: res.prev },
+              after: { damage_percent: res.next },
+              reason: `damage:${res.action}`,
+            });
+            await notify(ctx.db, { nationId: res.nationId, kind: 'admin', title: '📉 تغییر درصد خسارت کشور', body: `خسارت کشور شما توسط مدیریت از ${faNum(res.prev)}٪ به ${faNum(res.next)}٪ تنظیم شد.` });
+            if (res.becameConquest) {
+              const msg = conquestMessageFa(res.name);
+              if (ctx.env?.BOT_TOKEN) {
+                const { publishToChannel } = await import('../services/channelService');
+                await publishToChannel(ctx.db, ctx.env, { kind: 'event', title: `🏴 ${msg.title}`, body: msg.body, nationId: res.nationId }).catch((err) => console.error('[damage] conquest channel publish failed', err));
+              }
+              await ctx.tg.editMessageText(chatId, messageId, [`🏴 ${escapeHtml(msg.title)}`, '', ...msg.body.split('\n').map(escapeHtml)].join('\n'), [[{ text: '📉 بازگشت به فهرست کشورها', callback_data: 'adm:damage' }]]);
+              await answer('کشور فتح شد!');
+              return { handled: 'adm:damage:apply:conquest' };
+            }
+            await ctx.tg.editMessageText(
+              chatId,
+              messageId,
+              [`✅ <b>تأیید تغییرات</b>`, '', `خسارت کشور «${escapeHtml(res.name)}» از <b>${faNum(res.prev)}٪</b> به <b>${faNum(res.next)}٪</b> تنظیم شد.`, `وضعیت کشور: <b>${nationConditionFa(res.next)}</b>`].join('\n'),
+              [
+                [{ text: '📉 بازگشت به فهرست کشورها', callback_data: 'adm:damage' }],
+                [{ text: '🏠 پنل مدیریت', callback_data: 'adm:home' }],
+              ],
+            );
+            await answer('خسارت ثبت شد ✅');
+            return { handled: 'adm:damage:apply' };
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'خطایی رخ داد.';
+            await answer(message, true);
+            return { handled: 'adm:damage:apply:failed' };
+          }
         }
         if (sub === 'wars') {
           await renderAdminWars(ctx, chatId, messageId);
@@ -2023,12 +2477,13 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         }
         if (sub === 'war' && rest[1] === 'end') {
           const warId = Number(rest[2]);
+          const token = randomToken(16);
           await ctx.db.run(
             sql`INSERT INTO bot_flow_states (user_id, state, data, updated_at, expires_at)
-                 VALUES (${identity.userId}, 'admconfirm', ${JSON.stringify({ action: 'war_end', warId })}, ${nowSeconds()}, ${nowSeconds() + 3600})
+                 VALUES (${identity.userId}, 'admconfirm', ${JSON.stringify({ action: 'war_end', warId, confirmToken: token })}, ${nowSeconds()}, ${nowSeconds() + 3600})
                  ON CONFLICT (user_id) DO UPDATE SET state = 'admconfirm', data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
           );
-          await ctx.tg.editMessageText(chatId, messageId, adminConfirmSummary(`🛑 خاتمهٔ ادمین جنگ #${warId}`), ADMIN_CONFIRM_ROWS());
+          await ctx.tg.editMessageText(chatId, messageId, adminConfirmSummary(`🛑 خاتمهٔ ادمین جنگ #${warId}`), ADMIN_CONFIRM_ROWS(token));
           await answer();
           return { handled: 'adm:war:end' };
         }
@@ -2057,31 +2512,43 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         return { handled: 'adm:unknown' };
       }
       case 'admconfirm': {
-        if (!(await isPrimaryAdmin(ctx, ctx.db, from.id))) {
+        if (!isAdmin(identity.role) || !(await isPrimaryAdmin(ctx, ctx.db, from.id))) {
           await answer('این بخش فقط برای مدیر اصلی ربات است.', true);
           return { handled: 'admconfirm:forbidden' };
         }
-        const flow = await ctx.db.first<{ state: string; data: string | null }>(
-          sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${identity.userId}`,
-        );
-        const data = flow?.state === 'admconfirm' ? safeJson(flow?.data) : null;
-        if (rest[0] === 'yes' && data) {
-          await clearFlow(ctx.db, identity.userId);
-          try {
-            const message = await dispatchAdminConfirm(ctx, data, { userId: identity.userId, telegramId: from.id, role: identity.role as 'admin' | 'super_admin' });
-            await ctx.tg.editMessageText(chatId, messageId, message, [[{ text: '👑 بازگشت به پنل مدیریت', callback_data: 'adm:home' }]]);
-            await answer('اعمال شد ✅');
-          } catch (err) {
-            const message = err instanceof Error ? err.message : 'خطا در اعمال عملیات.';
-            await ctx.tg.editMessageText(chatId, messageId, `⚠️ ${escapeHtml(message)}`, [[{ text: '👑 بازگشت به پنل مدیریت', callback_data: 'adm:home' }]]);
-            await answer('خطا', true);
-          }
-          return { handled: 'admconfirm:yes' };
+        const decision = rest[0];
+        const token = rest[1] ?? '';
+        if ((decision !== 'yes' && decision !== 'no') || !/^[a-z0-9]{16}$/.test(token)) {
+          await answer('این دکمه قدیمی است؛ عملیات را دوباره شروع کنید.', true);
+          return { handled: 'admconfirm:invalid' };
         }
-        await clearFlow(ctx.db, identity.userId);
-        await ctx.tg.editMessageText(chatId, messageId, '❌ عملیات لغو شد.', [[{ text: '👑 بازگشت به پنل مدیریت', callback_data: 'adm:home' }]]);
-        await answer();
-        return { handled: 'admconfirm:no' };
+        // Atomically consume exactly the draft shown on this button. An old
+        // confirmation (or cancellation) cannot apply a newer operation.
+        const flow = await ctx.db.first<{ data: string | null }>(
+          sql`DELETE FROM bot_flow_states WHERE user_id = ${identity.userId} AND state = 'admconfirm'
+               AND (expires_at IS NULL OR expires_at > ${nowSeconds()})
+               AND json_valid(data) AND json_extract(data, '$.confirmToken') = ${token} RETURNING data`,
+        );
+        const data = flow?.data ? safeJson(flow.data) : null;
+        if (!data) {
+          await answer('تأیید منقضی شده، تغییر کرده یا قبلاً استفاده شده است.', true);
+          return { handled: 'admconfirm:empty' };
+        }
+        if (decision === 'no') {
+          await ctx.tg.editMessageText(chatId, messageId, '❌ عملیات لغو شد.', [[{ text: '👑 بازگشت به پنل مدیریت', callback_data: 'adm:home' }]]);
+          await answer();
+          return { handled: 'admconfirm:no' };
+        }
+        try {
+          const message = await dispatchAdminConfirm(ctx, data, { userId: identity.userId, telegramId: from.id, role: identity.role as 'admin' | 'super_admin' });
+          await ctx.tg.editMessageText(chatId, messageId, message, [[{ text: '👑 بازگشت به پنل مدیریت', callback_data: 'adm:home' }]]);
+          await answer('اعمال شد ✅');
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'خطا در اعمال عملیات.';
+          await ctx.tg.editMessageText(chatId, messageId, `⚠️ ${escapeHtml(message)}`, [[{ text: '👑 بازگشت به پنل مدیریت', callback_data: 'adm:home' }]]);
+          await answer('خطا', true);
+        }
+        return { handled: 'admconfirm:yes' };
       }
       default:
         await answer('نامعلوم', true);
@@ -2307,15 +2774,16 @@ async function renderWarList(ctx: BotCtx, chatId: number, messageId: number, use
 /* ------------------------- bot attack-plan picker ------------------------ */
 
 interface AttackDraftEntry { templateId: number; quantity: number }
-interface AttackDraft { targetNationId: number; attackType: AttackType; plan: AttackDraftEntry[] }
+interface AttackDraft { targetNationId: number; attackType: AttackType; plan: AttackDraftEntry[]; token: string }
 
 async function loadAttackDraft(db: Db, userId: number): Promise<AttackDraft | null> {
   const row = await db.first<{ state: string; data: string | null }>(
-    sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${userId}`,
+    sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${userId} AND (expires_at IS NULL OR expires_at > ${nowSeconds()})`,
   );
   if (row?.state !== 'atk:plan') return null;
-  const data = safeJson(row.data) as { targetNationId?: unknown; plan?: unknown; attackType?: unknown };
+  const data = safeJson(row.data) as { targetNationId?: unknown; plan?: unknown; attackType?: unknown; token?: unknown };
   const targetNationId = Number(data.targetNationId);
+  const token = String(data.token ?? '');
   const attackType = normalizeAttackType(data.attackType) ?? 'air';
   const rawPlan = Array.isArray(data.plan) ? data.plan : [];
   const plan = rawPlan
@@ -2324,18 +2792,18 @@ async function loadAttackDraft(db: Db, userId: number): Promise<AttackDraft | nu
       return { templateId: Number(entry?.templateId), quantity: Number(entry?.quantity) };
     })
     .filter((e) => Number.isFinite(e.templateId) && e.templateId > 0 && Number.isFinite(e.quantity) && e.quantity > 0);
-  if (!Number.isFinite(targetNationId) || targetNationId <= 0) return null;
-  return { targetNationId, attackType, plan };
+  if (!Number.isFinite(targetNationId) || targetNationId <= 0 || !/^[a-z0-9]{16}$/.test(token)) return null;
+  return { targetNationId, attackType, plan, token };
 }
 
-async function saveAttackDraft(db: Db, userId: number, nationId: number, draft: AttackDraft): Promise<void> {
+async function saveAttackDraft(db: Db, userId: number, nationId: number, draft: Omit<AttackDraft, 'token'>): Promise<void> {
   if (draft.plan.length === 0) {
     await db.run(sql`DELETE FROM bot_flow_states WHERE user_id = ${userId} AND state = 'atk:plan'`);
     return;
   }
   await db.run(
     sql`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
-        VALUES (${userId}, 'atk:plan', ${nationId}, ${JSON.stringify(draft)}, ${nowSeconds()}, ${nowSeconds() + 3600})
+        VALUES (${userId}, 'atk:plan', ${nationId}, ${JSON.stringify({ ...draft, token: randomToken(16) })}, ${nowSeconds()}, ${nowSeconds() + 3600})
         ON CONFLICT (user_id) DO UPDATE SET state = 'atk:plan', nation_id = excluded.nation_id, data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
   );
 }
@@ -2534,7 +3002,7 @@ async function renderAttackPlanPreview(ctx: BotCtx, chatId: number, messageId: n
       'با زدن دکمهٔ زیر حملهٔ موشکی انجام می‌شود؛ هدف از آن خبر دار می‌شود و فرصت واکنش پیدا می‌کند.',
     ].join('\n'),
     [
-      [{ text: '🚀 انجام حمله موشکی', callback_data: `war:go:${targetId}` }],
+      [{ text: '🚀 انجام حمله موشکی', callback_data: `war:go:${targetId}:${draft!.token}` }],
       [{ text: '✏️ ویرایش آرایش', callback_data: `atk:back:${targetId}` }],
       [{ text: '❌ انصراف', callback_data: 'nav:war' }],
     ],
@@ -2552,6 +3020,7 @@ const typeLabel = (t: AttackType) => `${TYPE_LABEL[t].emoji} ${TYPE_LABEL[t].lab
 
 /** اگر نوع حمله بسته باشد، پیام خطا نشان می‌دهد و true برمی‌گرداند */
 async function warTypeClosedGuard(ctx: BotCtx, chatId: number, messageId: number, answer: (t?: string, showAlert?: boolean) => Promise<unknown>, t: 'land' | 'air' | 'naval'): Promise<boolean> {
+  ctx.settings = await loadSettings(ctx.db, { force: true });
   if (isWarAttackOpen(ctx.settings.features, t)) return false;
   const def = WAR_ATTACK_FLAGS.find((f) => f.key === t)!;
   await answer(`🔒 حملهٔ ${def.label} توسط مدیر بسته شده است.`, true);
@@ -2715,7 +3184,7 @@ async function renderTypedAttackPlanPreview(ctx: BotCtx, chatId: number, message
       'با زدن دکمهٔ زیر حمله انجام می‌شود؛ هدف از آن خبر دار می‌شود و فرصت واکنش پیدا می‌کند.',
     ].join('\n'),
     [
-      [{ text: `🚀 اجرای حملهٔ ${typeLabel(attackType)}`, callback_data: `atktype:go:${attackType}:${targetId}` }],
+      [{ text: `🚀 اجرای حملهٔ ${typeLabel(attackType)}`, callback_data: `atktype:go:${attackType}:${targetId}:${draft!.token}` }],
       [{ text: '✏️ ویرایش آرایش', callback_data: `atktype:plan:${attackType}:${targetId}` }],
       [{ text: '❌ انصراف', callback_data: 'atk:type' }],
     ],
@@ -2807,7 +3276,7 @@ async function shopCategoryBody(ctx: BotCtx, nation: NationRow, categoryKey: str
     '',
     statLine('خزانه', coins(nation.treasury)),
     'تعداد خریداری‌شده در پرانتز نمایش داده می‌شود.',
-    ...page.map((i) => `• ${i.nameFa} (موجودی فعلی: ${formatNumber(i.ownedQuantity)})`),
+    ...page.map((i) => `• ${escapeHtml(i.nameFa)} (موجودی: ${formatNumber(i.ownedQuantity)})${i.incomePerDay !== null ? ` — درآمد روزانه: ${coins(i.incomePerDay)}` : ''}`),
   ].join('\n');
   return { text, rows };
 }
@@ -2826,7 +3295,7 @@ async function renderShopItem(ctx: BotCtx, chatId: number, messageId: number, us
     return;
   }
   const item = await ctx.db.first<Record<string, unknown>>(
-    sql`SELECT t.id, t.name_fa, t.unit_fa, t.price, t.description, c.key AS cat, c.label_fa AS cat_label, c.emoji,
+    sql`SELECT t.id, t.name_fa, t.unit_fa, t.price, t.income_per_cycle, t.description, c.key AS cat, c.label_fa AS cat_label, c.emoji,
                COALESCE(i.quantity, 0) AS owned
           FROM equipment_templates t JOIN equipment_categories c ON c.id = t.category_id
           LEFT JOIN nation_inventory i ON i.template_id = t.id AND i.nation_id = ${nation.id}
@@ -2834,8 +3303,13 @@ async function renderShopItem(ctx: BotCtx, chatId: number, messageId: number, us
   );
   if (!item) throw ApiError.notFound('تجهیزات یافت نشد.');
   const price = item.price === null ? null : Number(item.price);
+  // Old or forged callbacks must not display a purchase action for an item
+  // that is no longer offered, is disabled, or is locked to a higher tier.
+  const category = await listCategoryItems(ctx.db, nation, String(item.cat), ctx.settings);
+  const available = category.items.find((entry) => entry.templateId === templateId);
+  const disabledReason = available?.disabledReason ?? (available ? null : 'این کالا غیرفعال است یا فروش آن متوقف شده است.');
   const qtyButtons = [1, 5, 10, 25, 100]
-    .filter((q) => price !== null && q * price <= nation.treasury)
+    .filter((q) => available?.purchasable && price !== null && q * price <= nation.treasury && (available.remainingThisCycle === null || q <= available.remainingThisCycle))
     .map((q) => ({ text: `${q}`, callback_data: `buy:${templateId}:${q}` }));
   await ctx.tg.editMessageText(
     chatId,
@@ -2844,6 +3318,8 @@ async function renderShopItem(ctx: BotCtx, chatId: number, messageId: number, us
       `${item.emoji} <b>${escapeHtml(String(item.name_fa))}</b> (${item.cat_label})`,
       '',
       price === null ? '🔒 قیمت توسط مدیر تعیین نشده است؛ خرید غیرفعال است.' : statLine('قیمت هر عدد', coins(price)),
+      item.income_per_cycle == null ? '' : statLine('درآمد روزانهٔ هر عدد', coins(Number(item.income_per_cycle))),
+      ...(disabledReason ? [`🔒 ${escapeHtml(disabledReason)}`] : []),
       statLine('موجودی شما', `${formatNumber(Number(item.owned))} ${item.unit_fa}`),
       item.description ? `\n${escapeHtml(String(item.description))}` : '',
       '',
@@ -2856,10 +3332,16 @@ async function renderShopItem(ctx: BotCtx, chatId: number, messageId: number, us
 async function confirmPurchaseAsk(ctx: BotCtx, chatId: number, messageId: number, userId: number, templateId: number, quantity: number) {
   const nation = await currentNation(ctx, userId);
   if (!nation) throw ApiError.forbidden('کشوری یافت نشد.');
-  const item = await ctx.db.first<{ name_fa: string; price: number | null; unit_fa: string }>(
-    sql`SELECT name_fa, price, unit_fa FROM equipment_templates WHERE id = ${templateId}`,
+  if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 100000) throw ApiError.validation('تعداد نامعتبر است.');
+  const item = await ctx.db.first<{ name_fa: string; price: number | null; unit_fa: string; category_key: string }>(
+    sql`SELECT t.name_fa, t.price, t.unit_fa, c.key AS category_key FROM equipment_templates t
+          JOIN equipment_categories c ON c.id = t.category_id WHERE t.id = ${templateId}`,
   );
   if (!item) throw ApiError.notFound('تجهیزات یافت نشد.');
+  const category = await listCategoryItems(ctx.db, nation, item.category_key, ctx.settings);
+  const available = category.items.find((entry) => entry.templateId === templateId);
+  if (!available?.purchasable) throw ApiError.forbidden(available?.disabledReason ?? 'این کالا غیرفعال است یا فروش آن متوقف شده است.');
+  if (available.remainingThisCycle !== null && quantity > available.remainingThisCycle) throw ApiError.validation('سقف خرید این دوره کافی نیست.');
   if (item.price === null) throw ApiError.validation('قیمت این تجهیزات هنوز تعیین نشده است.');
   const total = item.price * quantity;
   if (total > nation.treasury) throw ApiError.insufficientFunds(`موجودی خزانه کافی نیست (نیاز: ${coins(total)}).`);
@@ -3088,7 +3570,8 @@ function bankLoanRows(state: Awaited<ReturnType<typeof bankState>>): KeyboardRow
   const loan = state.activeLoan;
   if (loan) {
     return [
-      [{ text: `بازپرداخت وام (${fmt(loan.repayAmount)}$) 💵`, callback_data: 'bank:repay' }],
+      [{ text: `بازپرداخت کامل وام (${fmt(loan.repayAmount)}$) 💵`, callback_data: 'bank:repay' }],
+      [{ text: '💵 پرداخت بخشی از بدهی', callback_data: 'bank:partial' }],
       [{ text: 'بازگشت ⬅ BACK', callback_data: 'bank:home' }],
     ];
   }

@@ -27,6 +27,10 @@ export interface ChannelPostInput {
   statementId?: number | null;
   /** رسانهٔ مخصوص همین گزارش — هرگز تصادفی/نامرتبط انتخاب نمی‌شود */
   media?: ChannelMedia | null;
+  /** Reuse an already-created feed entry instead of inserting a duplicate. */
+  existingAnnouncementId?: number;
+  /** Plain full body used when a statement exceeds Telegram's photo-caption limit. */
+  mediaOverflowText?: string;
 }
 
 export interface ChannelPostResult {
@@ -40,7 +44,7 @@ export interface ChannelPostResult {
  * شکست تحویل کانال هرگز عملیات بازی را Fail نمی‌کند — خبر در فید ذخیره می‌شود.
  */
 export async function publishToChannel(db: Db, env: Env, input: ChannelPostInput): Promise<ChannelPostResult> {
-  const announcementId = await publish(db, {
+  const announcementId = input.existingAnnouncementId ?? await publish(db, {
     kind: input.kind,
     title: input.title,
     body: input.body,
@@ -57,11 +61,23 @@ export async function publishToChannel(db: Db, env: Env, input: ChannelPostInput
   try {
     // گزارش چندرسانه‌ای: عکس/آلبوم با کپشن HTML (کپشن تلگرام حداکثر ۱۰۲۴ نویسه).
     // اگر ارسال رسانه شکست بخورد، همان متن بدون رسانه ارسال می‌شود تا گزارش هرگز گم نشود.
+    const overflow = input.mediaOverflowText !== undefined && text.length > 1024;
     if (input.media && input.media.urls.length > 0) {
-      const caption = text.length <= 1024 ? text : truncate(text, 1024);
+      // A Telegram photo caption cannot hold long statements. Put the title on
+      // the photo and the complete unescaped body immediately below it instead
+      // of silently truncating the player's statement or broken HTML entities.
+      const caption = overflow ? `<b>${escapeHtml(input.title)}</b>` : truncate(text, 1024);
       try {
         if (input.media.kind === 'photo' || input.media.urls.length === 1) {
           const msg = (await tg.sendPhoto(channel, input.media.urls[0]!, caption)) as { message_id?: number } | null;
+          if (overflow) {
+            try {
+              await tg.sendMessage(channel, `${input.mediaOverflowText}\n\n${CHANNEL_TAGLINE}`, { disablePreview: true, parseMode: 'none' });
+            } catch (err) {
+              console.error('[channel] ارسال ادامهٔ بیانیه ناموفق بود:', err instanceof Error ? err.message : err);
+              return { announcementId, messageId: msg?.message_id ?? null, delivered: false };
+            }
+          }
           return { announcementId, messageId: msg?.message_id ?? null, delivered: true };
         }
         const msgs = (await tg.sendMediaGroup(
@@ -73,9 +89,11 @@ export async function publishToChannel(db: Db, env: Env, input: ChannelPostInput
         console.error('[channel] ارسال رسانه ناموفق بود؛ ارسال متنی جایگزین می‌شود:', err instanceof Error ? err.message : err);
       }
     }
-    const msg = (await tg.sendMessage(channel, text, { disablePreview: true })) as
-      | { message_id?: number }
-      | null;
+    const msg = (await tg.sendMessage(
+      channel,
+      overflow ? [input.title, input.mediaOverflowText, CHANNEL_TAGLINE].join('\n\n') : text,
+      { disablePreview: true, ...(overflow ? { parseMode: 'none' as const } : {}) },
+    )) as { message_id?: number } | null;
     return { announcementId, messageId: msg?.message_id ?? null, delivered: true };
   } catch (err) {
     console.error('[channel] ارسال به کانال ناموفق بود:', err instanceof Error ? err.message : err);

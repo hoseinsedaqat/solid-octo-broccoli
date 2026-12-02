@@ -59,7 +59,7 @@
 
 ### D1 — binding و `database_id` (در `wrangler.jsonc`، نه env)
 - **از کجا:** `npx wrangler d1 create world-war-db` → خروجی `database_id` را در `apps/worker/wrangler.jsonc` جای `{{D1_DATABASE_ID}}` بگذارید؛ یا dashboard → Storage & Databases → **D1** → world-war-db → **View details** → `Database ID` (کپی).
-- بعد: `npm run db:migrate:remote && npm run db:seed:remote`
+- نصب تازه: مایگریشن و seed. برای بازی موجود اول بکاپ بگیرید و [`upgrade-0021.md`](upgrade-0021.md) را دنبال کنید؛ seed کاتالوگ ممکن است تنظیمات مدیر را بازنویسی کند.
 
 ---
 

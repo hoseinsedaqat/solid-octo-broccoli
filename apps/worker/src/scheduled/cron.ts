@@ -13,6 +13,7 @@ import { sweepCities } from '../services/cityService';
 import { sweepRepairProjects } from '../services/reconstructionService';
 import { autoDisasterJob } from '../services/disasterService';
 import { publishToChannel } from '../services/channelService';
+import { sweepLoanAnnouncements } from '../services/loanAnnouncementService';
 import { listRankings } from '../services/newsService';
 import type { Env } from '../types';
 
@@ -81,6 +82,7 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   await run('build_sweep', () => buildSweepJob(db, env, now));
   await run('city_sweep', () => citySweepJob(db, env, now));
   await run('repair_sweep', () => repairSweepJob(db, env, now));
+  await run('loan_announcements', async () => ({ processed: await sweepLoanAnnouncements(db, env, now) }));
   if (paused) {
     push({ job: 'ranking', processed: 0, ok: true, detail: 'skipped:quota-guard' });
     push({ job: 'diplomacy_expiry', processed: 0, ok: true, detail: 'skipped:quota-guard' });
@@ -275,6 +277,9 @@ export async function triggerJobsManually(env: Env, db: Db, jobs: string[]): Pro
         break;
       case 'repair_sweep':
         await runOne(job, () => repairSweepJob(db, env, now));
+        break;
+      case 'loan_announcements':
+        await runOne(job, async () => ({ processed: await sweepLoanAnnouncements(db, env, now) }));
         break;
       case 'disasters':
         await runOne(job, () => disasterJob(db, env, now, settings));

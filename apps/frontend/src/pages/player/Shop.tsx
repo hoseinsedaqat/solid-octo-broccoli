@@ -12,6 +12,7 @@ interface CatalogItem {
   unitFa: string;
   description: string;
   price: number | null;
+  incomePerDay: number | null;
   ownedQuantity: number;
   purchasable: boolean;
   disabledReason: string | null;
@@ -90,6 +91,7 @@ export function ShopPage({ params }: { params: { categoryKey?: string } }) {
             {it.description ? <p className="mt-2 line-clamp-2 text-[11px] leading-5 text-slate-400">{it.description}</p> : null}
 
             <div className="mt-2 flex flex-wrap gap-1 text-[10px] text-slate-400">
+              {it.incomePerDay !== null ? <span className="rounded-full bg-white/5 px-2 py-0.5">💰 درآمد روزانه {faMoney(it.incomePerDay)}</span> : null}
               {it.attackPoints !== null && it.attackPoints !== 0 ? <span className="rounded-full bg-white/5 px-2 py-0.5">⚔️ {fa(it.attackPoints)}</span> : null}
               {it.defensePoints !== null && it.defensePoints !== 0 ? <span className="rounded-full bg-white/5 px-2 py-0.5">🛡️ {fa(it.defensePoints)}</span> : null}
               {it.maintenancePerUnit ? <span className="rounded-full bg-white/5 px-2 py-0.5">🧱 نگهداری {fa(it.maintenancePerUnit)}</span> : null}

@@ -110,6 +110,8 @@ export class TelegramApi {
       reply?: KeyboardRow<ReplyKeyboardButton>[];
       removeReplyKeyboard?: boolean;
       disablePreview?: boolean;
+      /** Omit HTML parsing when the caller supplies unescaped plain text. */
+      parseMode?: 'HTML' | 'none';
     } = {},
   ) {
     // Telegram accepts only ONE reply_markup per message: inline buttons win, so a
@@ -128,7 +130,7 @@ export class TelegramApi {
     return this.call('sendMessage', {
       chat_id: chatId,
       text: truncate(text, 4000),
-      parse_mode: 'HTML',
+      ...(opts.parseMode === 'none' ? {} : { parse_mode: 'HTML' }),
       disable_web_page_preview: opts.disablePreview !== false,
       ...(Object.keys(reply_markup).length ? { reply_markup } : {}),
     });
@@ -203,9 +205,13 @@ export class TelegramApi {
         parse_mode: 'HTML',
         ...(inline?.length ? { reply_markup: { inline_keyboard: inline } } : {}),
       });
-    } catch {
-      // "message is not modified" is expected when re-rendering the same view
-      return null;
+    } catch (err) {
+      // A harmless re-render may already show the requested text, but other
+      // failures (invalid HTML, revoked permissions, network errors) must not
+      // silently masquerade as a successfully rendered panel.
+      const description = String((err as { payload?: { description?: string } })?.payload?.description ?? '');
+      if (/message is not modified/i.test(description)) return null;
+      throw err;
     }
   }
 

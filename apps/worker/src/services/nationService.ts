@@ -129,7 +129,7 @@ export async function createNation(
   // درآمد پایه روزانه از tier کشور (کاتالوگ) — نه از ستون‌های بستهٔ اولیه (که فقط برای نمایش قدیمی مانده‌اند)
   const tier = await catalogTierFor(db, opts.catalogKey);
   const baseIncome = TIER_BASE_DAILY_INCOME[tier];
-  // بودجهٔ اولیهٔ خزانه بر اساس tier: VIP ۵M · متوسط ۳M · معمولی ۲M · گروهک ۲M
+  // بودجهٔ اولیهٔ خزانه بر اساس tier: VIP ۲۰M · متوسط ۱۵M · معمولی ۱۴M · گروهک ۱۴M
   const starterTreasury = TIER_STARTER_TREASURY[tier];
   const baseSplit = splitTierBaseIncome(baseIncome);
   const gross = baseSplit.factory + baseSplit.mine;
@@ -150,6 +150,11 @@ export async function createNation(
 
   await db.batch([
     ...invStmts,
+    ...starter.items.filter((i) => i.quantity > 0 && (i.category_key === 'factories' || i.category_key === 'mines')).map((i) =>
+      sql`INSERT INTO nation_starter_industries (nation_id, template_id, quantity)
+           VALUES (${nationId}, ${i.equipment_template_id}, ${i.quantity})
+           ON CONFLICT (nation_id, template_id) DO UPDATE SET quantity = excluded.quantity`,
+    ),
     sql`INSERT INTO nation_economy (nation_id, factory_income, mine_income, starter_factory_count, starter_mine_count,
                                     gross_income, net_income, total_income, starter_factory_template_income, starter_mine_template_income,
                                     starter_flat_factories, starter_flat_mines, updated_at)

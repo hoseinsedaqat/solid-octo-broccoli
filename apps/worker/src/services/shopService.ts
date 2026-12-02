@@ -17,6 +17,8 @@ export interface CatalogItem {
   unitFa: string;
   description: string;
   price: number | null;
+  /** درآمد روزانهٔ هر کارخانه/معدن فعال (دلار) */
+  incomePerDay: number | null;
   /** حداقل سطح کشور برای خرید ('group'|'regular'|'medium'|'vip') — NULL یعنی بدون محدودیت */
   minTier: string | null;
   ownedQuantity: number;
@@ -45,7 +47,7 @@ export async function listCategories(db: Db): Promise<CatalogCategory[]> {
   const rows = await db.all<CatalogCategory & { is_active: number }>(
     sql`SELECT c.key AS key, c.label_fa AS labelFa, c.shop_label_fa AS shopLabelFa, c.emoji AS emoji, c.role AS role,
                c.sort_order AS sortOrder,
-               COUNT(t.id) AS itemCount,
+               SUM(CASE WHEN t.is_active = 1 AND (c.key NOT IN ('factories','mines') OR t.is_for_sale = 1) THEN 1 ELSE 0 END) AS itemCount,
                SUM(CASE WHEN t.price IS NOT NULL AND t.is_for_sale = 1 AND t.is_active = 1 THEN 1 ELSE 0 END) AS purchasableCount
           FROM equipment_categories c
           LEFT JOIN equipment_templates t ON t.category_id = c.id
@@ -70,13 +72,14 @@ export async function listCategoryItems(
 
   const rows = await db.all<Record<string, unknown>>(
     sql`SELECT t.id AS templateId, t.code, t.name_fa AS nameFa, t.unit_fa AS unitFa, t.description,
-               t.price, t.attack_points AS attackPoints, t.defense_points AS defensePoints,
+               t.price, t.income_per_cycle AS incomePerDay, t.attack_points AS attackPoints, t.defense_points AS defensePoints,
                t.purchase_limit_per_cycle AS purchaseLimitPerCycle, t.maintenance_per_unit AS maintenancePerUnit,
                t.is_for_sale AS isForSale, t.is_active AS isActive, t.min_tier AS minTier,
                COALESCE(i.quantity, 0) AS ownedQuantity
           FROM equipment_templates t
           LEFT JOIN nation_inventory i ON i.template_id = t.id AND i.nation_id = ${nation.id}
          WHERE t.category_id = ${category.id} AND t.is_active = 1
+           AND (${category.key} NOT IN ('factories', 'mines') OR t.is_for_sale = 1)
          ORDER BY t.name_fa`,
   );
 
@@ -110,6 +113,7 @@ export async function listCategoryItems(
       unitFa: String(r.unitFa),
       description: String(r.description ?? ''),
       price,
+      incomePerDay: r.incomePerDay == null ? null : Number(r.incomePerDay),
       minTier,
       ownedQuantity: owned,
       purchasable: disabledReason === null,

@@ -1,4 +1,6 @@
+import { GAME_SETTING_KEYS } from '@ww/shared';
 import type { Db } from '../core/db';
+import { uuid } from '../core/ids';
 import { sql } from '../core/sql';
 import { nowSeconds } from '../core/format';
 import { ApiError } from '../core/errors';
@@ -6,7 +8,7 @@ import type { Env } from '../types';
 import type { NationRow } from '../db/queries';
 import { loadInventory } from '../db/queries';
 import { mulberry32 } from '../game-engine/battle';
-import { normalizeAttackPlan, resolveAttackPlan, validateAttackPlan, type AttackPlanEntry } from './warService';
+import { normalizeAttackPlan, resolveAttackPlan, validateAttackPlan } from './warService';
 import { publishToChannel, DEFENSE_WINDOW_SECONDS } from './channelService';
 import { attackMediaUrls } from './mediaService';
 import { buildAttackReport } from './attackReport';
@@ -14,9 +16,8 @@ import { notify } from './notificationService';
 import { TelegramApi, escapeHtml } from '../bot/telegram';
 import { ensureNationExt } from '../db/queries';
 import { populationState } from './populationService';
-import { audit } from './auditService';
 import { normalizeAttackType, attackCategoryAllowed, typeMultiplier } from './attackTypeService';
-import { assertWarAttackOpen } from './warControlService';
+import { assertWarAttackOpen, warAttackFlagFor } from './warControlService';
 import { loadSettings } from '../core/settings';
 
 export type StrikeReaction = 'air_defense' | 'intercept' | 'jets' | 'radar' | 'counter' | 'none';
@@ -61,18 +62,6 @@ async function ownerTelegramId(db: Db, nationId: number): Promise<number | null>
   return row ? Number(row.telegram_user_id) : null;
 }
 
-async function deductInventory(db: Db, nationId: number, plan: AttackPlanEntry[], at: number): Promise<void> {
-  const inventory = await loadInventory(db, nationId);
-  const byId = new Map(inventory.map((i) => [i.templateId, i]));
-  const stmts = [];
-  for (const e of plan) {
-    const inv = byId.get(e.templateId);
-    if (!inv) continue;
-    stmts.push(sql`UPDATE nation_inventory SET quantity = MAX(0, quantity - ${e.quantity}), updated_at = ${at} WHERE id = ${inv.id}`);
-  }
-  if (stmts.length) await db.batch(stmts);
-}
-
 /** مقادیر مصرفی دفاعی هر نوع واکنش (از موجودی واقعی کم می‌شود) */
 const DEFENSE_COST: Record<Exclude<StrikeReaction, 'none' | 'counter'>, { categories: string[]; fraction: number }> = {
   air_defense: { categories: ['ground_air_defense', 'naval_air_defense'], fraction: 0.06 },
@@ -89,8 +78,9 @@ export async function createStrike(
   targetNationId: number,
   planRaw: unknown,
   actor: { userId: number; telegramId: number },
-  opts: { attackType?: string | null } = {},
+  opts: { attackType?: string | null; draftToken: string },
 ) {
+  if (!/^[a-z0-9]{16}$/.test(opts.draftToken)) throw ApiError.conflict('پیش‌نمایش حمله قدیمی است.');
   if (attacker.id === targetNationId) throw ApiError.forbidden('حمله به کشور خود امکان‌پذیر نیست.');
   if (attacker.status !== 'active') throw ApiError.forbidden('وضعیت کشور شما اجازه حمله ندارد.');
 
@@ -104,7 +94,7 @@ export async function createStrike(
 
   const attackType = normalizeAttackType(opts.attackType) ?? 'air';
   // «کنترل وضعیت جنگ‌ها»: حملهٔ تازه از نوع بسته‌شده رد می‌شود (تاریخچه دست نمی‌خورد)
-  assertWarAttackOpen(await loadSettings(db), attackType);
+  assertWarAttackOpen(await loadSettings(db, { force: true }), attackType);
   const resolved = await resolveAttackPlan(db, plan);
   const fired = resolved.reduce((n, e) => n + e.quantity, 0);
   if (fired <= 0) throw ApiError.validation('مهمات انتخابی معتبر نیست.');
@@ -116,21 +106,67 @@ export async function createStrike(
   }
 
   const at = nowSeconds();
-  // موشک‌ها شلیک شدند — از انبار خارج می‌شوند
-  await deductInventory(db, attacker.id, plan, at);
-
   const equipmentJson = JSON.stringify(resolved.map((r) => ({ templateId: r.templateId, quantity: r.quantity, nameFa: r.nameFa, emoji: r.emoji, categoryKey: r.categoryKey })));
   const seed = ((at >>> 0) ^ (attacker.id * 2654435761) ^ (target.id * 40503)) >>> 0;
   const deadline = at + DEFENSE_WINDOW_SECONDS;
+  const requestKey = uuid();
+  const flagPath = `$.${warAttackFlagFor(attackType)}`;
+  const report = buildAttackReport({
+    type: attackType,
+    stage: 'launch',
+    fired,
+    attacker: { name: attacker.name, flag: attacker.flag },
+    defender: { name: target.name, flag: target.flag },
+    equipment: resolved,
+  });
 
-  const row = await db.first<{ id: number }>(
+  // Check the exact preview, persisted attack flag and *all* quantities at
+  // insertion. The strike, deductions, feed, notification, audit and draft
+  // consumption share one transaction, so replaying a preview cannot fire twice
+  // or erase a newer flow, even when enough inventory exists for both attempts.
+  const results = await db.batch([
     sql`INSERT INTO missile_strikes (attacker_nation_id, defender_nation_id, attacker_name, attacker_flag, defender_name, defender_flag,
-                                      equipment_json, missiles_fired, reaction_deadline, seed, created_at, attack_type)
-         VALUES (${attacker.id}, ${target.id}, ${attacker.name}, ${attacker.flag}, ${target.name}, ${target.flag},
-                 ${equipmentJson}, ${fired}, ${deadline}, ${seed}, ${at}, ${attackType})
+                                      equipment_json, missiles_fired, reaction_deadline, seed, created_at, attack_type, request_key)
+         SELECT ${attacker.id}, ${target.id}, ${attacker.name}, ${attacker.flag}, ${target.name}, ${target.flag},
+                ${equipmentJson}, ${fired}, ${deadline}, ${seed}, ${at}, ${attackType}, ${requestKey}
+          WHERE COALESCE((SELECT CASE WHEN json_valid(value) THEN json_extract(value, ${flagPath}) ELSE NULL END
+                            FROM game_settings WHERE key = ${GAME_SETTING_KEYS.features}), 1) <> 0
+            AND (SELECT COUNT(*) FROM nations WHERE id IN (${attacker.id}, ${target.id}) AND status = 'active') = 2
+            AND EXISTS (
+              SELECT 1 FROM bot_flow_states WHERE user_id = ${actor.userId} AND nation_id = ${attacker.id}
+                AND state = 'atk:plan' AND (expires_at IS NULL OR expires_at > ${at})
+                AND json_valid(data) AND json_extract(data, '$.token') = ${opts.draftToken}
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM json_each(${JSON.stringify(plan)}) p
+              LEFT JOIN nation_inventory i ON i.nation_id = ${attacker.id} AND i.template_id = json_extract(p.value, '$.templateId')
+              WHERE i.id IS NULL OR i.quantity < json_extract(p.value, '$.quantity')
+            )
          RETURNING id`,
-  );
+    ...plan.map((entry) => sql`UPDATE nation_inventory SET quantity = quantity - ${entry.quantity}, updated_at = ${at}
+          WHERE nation_id = ${attacker.id} AND template_id = ${entry.templateId}
+            AND EXISTS (SELECT 1 FROM missile_strikes WHERE request_key = ${requestKey})`),
+    sql`INSERT INTO notifications (nation_id, user_id, kind, title, body, data, is_read, created_at)
+         SELECT n.id, n.owner_user_id, 'war', '🚨 حمله موشکی به کشور شما',
+                ${`${attacker.name} طی یک حمله ${fired.toLocaleString('en-US')} فروند مهمات شلیک کرد.`}, json_object('strikeId', s.id), 0, ${at}
+           FROM nations n JOIN missile_strikes s ON s.request_key = ${requestKey} WHERE n.id = ${target.id}`,
+    sql`INSERT INTO announcements (kind, title, body, audience, nation_id, target_nation_id, is_active, created_at)
+         SELECT 'war', ${report.title.slice(0, 120)}, ${report.body.slice(0, 1200)}, 'nation', ${attacker.id}, ${target.id}, 1, ${at}
+           FROM missile_strikes s WHERE s.request_key = ${requestKey} RETURNING id`,
+    sql`INSERT INTO audit_logs (actor_user_id, actor_telegram_id, action, target_type, target_id, after_json, created_at)
+         SELECT ${actor.userId}, ${actor.telegramId}, 'strike.launch', 'strike', s.id,
+                json_object('attackerId', ${attacker.id}, 'targetId', ${target.id}, 'fired', ${fired}), ${at}
+           FROM missile_strikes s WHERE s.request_key = ${requestKey}`,
+    sql`DELETE FROM bot_flow_states WHERE user_id = ${actor.userId} AND nation_id = ${attacker.id} AND state = 'atk:plan'
+          AND json_valid(data) AND json_extract(data, '$.token') = ${opts.draftToken}
+          AND EXISTS (SELECT 1 FROM missile_strikes WHERE request_key = ${requestKey})`,
+  ]);
+  const row = results[0]?.results?.[0] as { id?: number } | undefined;
   const strikeId = Number(row?.id ?? 0);
+  if (!strikeId) {
+    assertWarAttackOpen(await loadSettings(db, { force: true }), attackType);
+    throw ApiError.conflict('پیش‌نمایش، موجودی یا وضعیت کشور تغییر کرده است؛ آرایش حمله را دوباره بررسی کنید.');
+  }
 
   // نوتیف داخلی + پیام خصوصی به صاحب کشور هدف (best effort)
   const alertText = [
@@ -151,43 +187,32 @@ export async function createStrike(
     [{ text: REACTION_LABEL.radar, callback_data: `strike:react:${strikeId}:radar` }, { text: REACTION_LABEL.counter, callback_data: `strike:react:${strikeId}:counter` }],
   ];
 
-  await notify(db, {
-    nationId: target.id,
-    kind: 'war',
-    title: '🚨 حمله موشکی به کشور شما',
-    body: `${attacker.name} طی یک حمله ${fired.toLocaleString('en-US')} فروند مهمات شلیک کرد.`,
-    data: { strikeId },
-  });
-
-  const defenderTg = await ownerTelegramId(db, target.id);
-  if (defenderTg && env.BOT_TOKEN) {
-    try {
+  // Everything above is committed. Telegram is external and best effort: a
+  // delivery failure must not imply the strike and ammunition were rolled back.
+  try {
+    const defenderTg = await ownerTelegramId(db, target.id);
+    if (defenderTg && env.BOT_TOKEN) {
       await new TelegramApi(env.BOT_TOKEN, env.TELEGRAM_API_BASE).sendMessage(defenderTg, alertText, { inline: reactionKeyboard });
-    } catch (err) {
-      console.error('[strike] پیام خصوصی مدافع ارسال نشد:', err instanceof Error ? err.message : err);
     }
+  } catch (err) {
+    console.error('[strike] پیام خصوصی مدافع ارسال نشد:', err instanceof Error ? err.message : err);
   }
 
-  // گزارش اولیه در کانال رسمی — با رسانهٔ مخصوص نوع حمله (هرگز تصادفی)
-  const report = buildAttackReport({
-    type: attackType,
-    stage: 'launch',
-    fired,
-    attacker: { name: attacker.name, flag: attacker.flag },
-    defender: { name: target.name, flag: target.flag },
-    equipment: resolved,
-  });
+  const announcement = results[plan.length + 2]?.results?.[0] as { id?: number } | undefined;
   const media = attackMediaUrls(env, attackType);
-  await publishToChannel(db, env, {
-    kind: 'war',
-    title: report.title,
-    body: report.body,
-    nationId: attacker.id,
-    targetNationId: target.id,
-    media: media ? { kind: 'media_group', urls: media } : null,
-  });
-
-  await audit(db, { actor, action: 'strike.launch', targetType: 'strike', targetId: strikeId, after: { attackerId: attacker.id, targetId: target.id, fired } });
+  try {
+    await publishToChannel(db, env, {
+      kind: 'war',
+      title: report.title,
+      body: report.body,
+      nationId: attacker.id,
+      targetNationId: target.id,
+      media: media ? { kind: 'media_group', urls: media } : null,
+      existingAnnouncementId: Number(announcement?.id),
+    });
+  } catch (err) {
+    console.error('[strike] انتشار کانال ناموفق بود:', err instanceof Error ? err.message : err);
+  }
 
   return { strikeId, fired, deadline };
 }

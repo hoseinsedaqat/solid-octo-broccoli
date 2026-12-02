@@ -32,7 +32,7 @@ describe('war proposals (auto-accepted)', () => {
     expect(res.json.status).toBe('active'); // حمله خودکار پذیرفته می‌شود
     expect(res.json.preview.attackerWinChance).toBeGreaterThan(0);
     expect(res.json.preview.entryCost).toBe(0); // warEntryTaxRate default
-    expect(await treasury(nationA)).toBe(2_000_000); // خزانهٔ اولیهٔ کشور معمولی (۲ میلیون) — بدون کسر هزینهٔ جنگ
+    expect(await treasury(nationA)).toBe(14_000_000); // خزانهٔ اولیهٔ کشور معمولی (۱۴ میلیون) — بدون کسر هزینهٔ جنگ
 
     // the old respond endpoint no longer applies to new wars
     const respond = await world.api('POST', `/api/war/${warId}/respond`, { token: tokenB, body: { accept: true } });

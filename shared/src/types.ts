@@ -57,6 +57,7 @@ export interface InventoryItem {
 export interface ShopItem extends Omit<InventoryItem, 'quantity'> {
   templateId: number;
   ownedQuantity: number;
+  incomePerDay: number | null;
   purchasable: boolean;
   disabledReason: string | null;
 }

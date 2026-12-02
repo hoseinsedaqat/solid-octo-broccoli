@@ -1,5 +1,6 @@
 import { sql } from '../core/sql';
 import { nowSeconds } from '../core/format';
+import { randomToken } from '../core/ids';
 import { EQUIPMENT_CATEGORIES } from '@ww/shared';
 import { escapeHtml, type InlineKeyboardButton, type KeyboardRow } from './telegram';
 import type { OpsCtx } from './opsCtx';
@@ -43,16 +44,18 @@ async function saveFlow(db: OpsCtx['db'], userId: number, data: Record<string, u
   );
 }
 /** حالت admconfirm — دقیقاً همان چیزی که شاخهٔ admconfirm:yes در روتر اصلی انتظار دارد */
-async function saveConfirmFlow(db: OpsCtx['db'], userId: number, data: Record<string, unknown>, nationId: number | null = null) {
+async function saveConfirmFlow(db: OpsCtx['db'], userId: number, data: Record<string, unknown>, nationId: number | null = null): Promise<string> {
   const now = nowSeconds();
+  const token = randomToken(16);
   await db.run(
     sqlTag`INSERT INTO bot_flow_states (user_id, state, nation_id, data, updated_at, expires_at)
-           VALUES (${userId}, 'admconfirm', ${nationId}, ${JSON.stringify(data)}, ${now}, ${now + 3600})
+           VALUES (${userId}, 'admconfirm', ${nationId}, ${JSON.stringify({ ...data, confirmToken: token })}, ${now}, ${now + 3600})
            ON CONFLICT (user_id) DO UPDATE SET state = 'admconfirm', nation_id = excluded.nation_id, data = excluded.data, updated_at = excluded.updated_at, expires_at = excluded.expires_at`,
   );
+  return token;
 }
 async function readFlow(db: OpsCtx['db'], userId: number): Promise<Record<string, any> | null> {
-  const row = await db.first<{ data: string | null }>(sqlTag`SELECT data FROM bot_flow_states WHERE user_id = ${userId}`);
+  const row = await db.first<{ data: string | null }>(sqlTag`SELECT data FROM bot_flow_states WHERE user_id = ${userId} AND (expires_at IS NULL OR expires_at > ${nowSeconds()})`);
   if (!row) return null;
   try { return JSON.parse(row.data ?? '{}'); } catch { return null; }
 }
@@ -74,6 +77,8 @@ export async function handleAdminCallback(
   from: { id: number },
   rest: string[],
 ): Promise<boolean> {
+  // قید سخت: هیچ کال‌بک مدیریتی برای بازیکن عادی اجرا نمی‌شود (کال‌بک‌ها forgeable هستند)
+  if (identity.role !== 'admin' && identity.role !== 'super_admin') return false;
   const chatId = cb.message?.chat.id ?? identity.telegramId;
   const messageId = cb.message?.message_id ?? null;
   const userId = identity.userId;
@@ -158,7 +163,7 @@ export async function handleAdminCallback(
     if (kind === 'disaster') {
       const disasterType = String(flow?.disasterType ?? 'earthquake');
       await saveFlow(ctx.db, userId, { step: 'disaster_severity', disasterType, nationId }, nationId);
-      await edit(ctx, chatId, messageId, `🌪️ خسارت — ${label}\n\nشدت خسارت را بین ۱ تا ۱۰۰ وارد کنید:`, [[M('❌ انصراف', 'flow:cancel')]]);
+      await edit(ctx, chatId, messageId, `🌪️ خسارت — ${label}\n\nشدت خسارت را بین ۴ تا ۷ وارد کنید:`, [[M('❌ انصراف', 'flow:cancel')]]);
       await answer();
       return true;
     }
@@ -175,10 +180,10 @@ export async function handleAdminCallback(
         sqlTag`SELECT id, first_name, username, telegram_user_id FROM users WHERE telegram_user_id = ${telegramId}`,
       );
       if (!user) { await answer('بازیکن یافت نشد.', true); return true; }
+      const token = await saveConfirmFlow(ctx.db, userId, { action: 'assignnation', telegramId, nationId, nationName: nation.name }, nationId);
       await edit(ctx, chatId, messageId,
         adminConfirmSummary(`🏴 تعیین کشور <b>${escapeHtml(nation.name)}</b> ${nation.flag} برای بازیکن <code>${telegramId}</code>`),
-        ADMIN_CONFIRM_ROWS());
-      await saveConfirmFlow(ctx.db, userId, { action: 'assignnation', telegramId, nationId, nationName: nation.name }, nationId);
+        ADMIN_CONFIRM_ROWS(token));
       await answer();
       return true;
     }

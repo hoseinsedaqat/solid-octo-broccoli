@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STARTER_ECONOMY, RECONSTRUCTION_DEFS, reconstructionCost, splitTierBaseIncome, TIER_BASE_DAILY_INCOME } from '@ww/shared';
-import { all, botCallback, botText, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
+import { all, botCallback, botText, lastInlineCallback, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
 
 /**
  * «🏗️ بازسازی کشور» — تست یکپارچگی end-to-end:
@@ -82,7 +82,7 @@ describe('🌪️ ثبت خسارت از فاجعهٔ واقعی', () => {
     await botCallback(world, TID_ADMIN, 'adm:disaster:type:earthquake');
     await botText(world, TID_ADMIN, String(nation));
     await botText(world, TID_ADMIN, '5');
-    await botCallback(world, TID_ADMIN, 'admconfirm:yes');
+    await botCallback(world, TID_ADMIN, lastInlineCallback(world, 'admconfirm:yes:', TID_ADMIN));
     expect(sentTexts().some((t) => t.includes('اعمال شد'))).toBe(true);
 
     const sites = await all<{ category: string; damage_percent: number; source: string }>(
@@ -249,7 +249,7 @@ describe('🤖 مسیر ربات — مدیریت کشور', () => {
     await botCallback(world, TID_ADMIN, 'adm:disaster:type:flood');
     await botText(world, TID_ADMIN, String(nation));
     await botText(world, TID_ADMIN, '5');
-    await botCallback(world, TID_ADMIN, 'admconfirm:yes');
+    await botCallback(world, TID_ADMIN, lastInlineCallback(world, 'admconfirm:yes:', TID_ADMIN));
     expect(sentTexts().some((t) => t.includes('اعمال شد'))).toBe(true);
 
     world.sent.length = 0;

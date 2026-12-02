@@ -51,13 +51,13 @@ describe('درآمد پایه روزانه بر اساس نوع کشور', () =>
     expect(Number(econ.mine_income)).toBe(100_000);
   });
 
-  it('کارخانهٔ فولاد: مطابق مثال قانون — ۱M درآمد روزانه و قیمت ۹۰۰k', async () => {
+  it('کارخانهٔ فولاد: مطابق مشخصات — ۱۲M درآمد روزانه و قیمت ۹M', async () => {
     const steel = await first<{ income_per_cycle: number; price: number }>(
       world.db,
       `SELECT income_per_cycle, price FROM equipment_templates WHERE code = 'steel_plant'`,
     );
-    expect(Number(steel!.income_per_cycle)).toBe(1_000_000);
-    expect(Number(steel!.price)).toBe(900_000);
+    expect(Number(steel!.income_per_cycle)).toBe(12_000_000);
+    expect(Number(steel!.price)).toBe(9_000_000);
   });
 
   it('آهن/طلا/الماس/اورانیوم/لیتیوم/مس/زغال‌سنگ طبق قانون جدید کارخانه‌ها و معادن', async () => {
@@ -66,8 +66,8 @@ describe('درآمد پایه روزانه بر اساس نوع کشور', () =>
       `SELECT code, income_per_cycle, price FROM equipment_templates WHERE code IN ('iron_mine','copper_mine','gold_mine','diamond_mine','uranium_mine','lithium_mine','coal_mine')`,
     );
     const byCode = new Map(mines.map((m) => [m.code, m]));
-    const expectedIncome: Record<string, number> = { iron_mine: 900_000, copper_mine: 1_100_000, gold_mine: 1_300_000, diamond_mine: 1_600_000, uranium_mine: 1_500_000, lithium_mine: 1_250_000, coal_mine: 1_000_000 };
-    const expectedPrice: Record<string, number> = { iron_mine: 900_000, copper_mine: 950_000, gold_mine: 1_000_000, diamond_mine: 1_100_000, uranium_mine: 1_080_000, lithium_mine: 1_000_000, coal_mine: 920_000 };
+    const expectedIncome: Record<string, number> = { iron_mine: 9_000_000, copper_mine: 10_000_000, gold_mine: 13_000_000, diamond_mine: 13_000_000, uranium_mine: 12_000_000, lithium_mine: 11_000_000, coal_mine: 8_000_000 };
+    const expectedPrice: Record<string, number> = { iron_mine: 7_000_000, copper_mine: 8_000_000, gold_mine: 9_000_000, diamond_mine: 9_000_000, uranium_mine: 9_000_000, lithium_mine: 8_000_000, coal_mine: 7_000_000 };
     for (const [code, income] of Object.entries(expectedIncome)) {
       const row = byCode.get(code)!;
       expect(Number(row.income_per_cycle), code).toBe(income);
@@ -75,14 +75,14 @@ describe('درآمد پایه روزانه بر اساس نوع کشور', () =>
     }
   });
 
-  it('کارخانه‌های اعلام‌شده طبق قانون جدید هستند (۹۰۰k–۱.۱M / ۹۰۰k–۱.۶M)', async () => {
+  it('کارخانه‌های اعلام‌شده طبق قانون جدید هستند (۷–۱۰M قیمت / ۸–۱۳M درآمد)', async () => {
     const factories = await all<{ code: string; income_per_cycle: number; price: number }>(
       world.db,
       `SELECT code, income_per_cycle, price FROM equipment_templates WHERE code IN ('food_factory','steel_plant','car_factory','pharma_factory','electronics_factory','aircraft_plant','shipyard_factory')`,
     );
     const byCode = new Map(factories.map((m) => [m.code, m]));
-    const expectedIncome: Record<string, number> = { food_factory: 1_000_000, steel_plant: 1_000_000, car_factory: 1_200_000, pharma_factory: 1_100_000, electronics_factory: 1_400_000, aircraft_plant: 1_600_000, shipyard_factory: 1_450_000 };
-    const expectedPrice: Record<string, number> = { food_factory: 930_000, steel_plant: 900_000, car_factory: 1_000_000, pharma_factory: 960_000, electronics_factory: 1_040_000, aircraft_plant: 1_100_000, shipyard_factory: 1_060_000 };
+    const expectedIncome: Record<string, number> = { food_factory: 9_000_000, steel_plant: 12_000_000, car_factory: 13_000_000, pharma_factory: 11_000_000, electronics_factory: 13_000_000, aircraft_plant: 13_000_000, shipyard_factory: 12_000_000 };
+    const expectedPrice: Record<string, number> = { food_factory: 8_000_000, steel_plant: 9_000_000, car_factory: 10_000_000, pharma_factory: 9_000_000, electronics_factory: 10_000_000, aircraft_plant: 10_000_000, shipyard_factory: 10_000_000 };
     for (const [code, income] of Object.entries(expectedIncome)) {
       const row = byCode.get(code)!;
       expect(Number(row.income_per_cycle), code).toBe(income);
@@ -90,19 +90,24 @@ describe('درآمد پایه روزانه بر اساس نوع کشور', () =>
     }
   });
 
-  it('قانون جدید به‌طور کامل صدق می‌کند: همهٔ کارخانه‌ها/معادن ۹۰۰k–۱.۱M قیمت و ۹۰۰k–۱.۶M درآمد دارند', async () => {
-    const rows = await all<{ code: string; price: number; income_per_cycle: number }>(
+  it('مشخصات به‌طور کامل صدق می‌کند: تمام ۲۵ ساختمان فعالِ فروش در باند مشخصات هستند', async () => {
+    const rows = await all<{ code: string; price: number; income_per_cycle: number; category_key: string }>(
       world.db,
-      `SELECT t.code, t.price, t.income_per_cycle
+      `SELECT t.code, t.price, t.income_per_cycle, c.key AS category_key
          FROM equipment_templates t JOIN equipment_categories c ON c.id = t.category_id
-        WHERE c.key IN ('factories','mines')`,
+        WHERE c.key IN ('factories','mines') AND t.is_for_sale = 1 AND t.is_active = 1`,
     );
-    expect(rows.length).toBeGreaterThanOrEqual(50);
+    expect(rows.length).toBe(25);
     for (const r of rows) {
-      expect(Number(r.price), `${r.code} price`).toBeGreaterThanOrEqual(900_000);
-      expect(Number(r.price), `${r.code} price`).toBeLessThanOrEqual(1_100_000);
-      expect(Number(r.income_per_cycle), `${r.code} income`).toBeGreaterThanOrEqual(900_000);
-      expect(Number(r.income_per_cycle), `${r.code} income`).toBeLessThanOrEqual(1_600_000);
+      if (r.category_key === 'mines') {
+        expect(Number(r.price), `${r.code} price`).toBeGreaterThanOrEqual(7_000_000);
+        expect(Number(r.price), `${r.code} price`).toBeLessThanOrEqual(9_000_000);
+      } else {
+        expect(Number(r.price), `${r.code} price`).toBeGreaterThanOrEqual(8_000_000);
+        expect(Number(r.price), `${r.code} price`).toBeLessThanOrEqual(10_000_000);
+      }
+      expect(Number(r.income_per_cycle), `${r.code} income`).toBeGreaterThanOrEqual(8_000_000);
+      expect(Number(r.income_per_cycle), `${r.code} income`).toBeLessThanOrEqual(13_000_000);
     }
   });
 
@@ -114,12 +119,12 @@ describe('درآمد پایه روزانه بر اساس نوع کشور', () =>
     );
     const byCode = new Map(rows.map((r) => [r.code, r]));
     const expected: Record<string, [number, number]> = {
-      steel_plant: [900_000, 1_000_000],
-      car_factory: [1_000_000, 1_200_000],
-      aircraft_plant: [1_100_000, 1_600_000],
-      iron_mine: [900_000, 900_000],
-      gold_mine: [1_000_000, 1_300_000],
-      diamond_mine: [1_100_000, 1_600_000],
+      steel_plant: [9_000_000, 12_000_000],
+      car_factory: [10_000_000, 13_000_000],
+      aircraft_plant: [10_000_000, 13_000_000],
+      iron_mine: [7_000_000, 9_000_000],
+      gold_mine: [9_000_000, 13_000_000],
+      diamond_mine: [9_000_000, 13_000_000],
     };
     for (const [code, [price, income]] of Object.entries(expected)) {
       expect(Number(byCode.get(code)!.price), `${code} price`).toBe(price);
@@ -189,7 +194,7 @@ describe('اتصال واقعی: خرید کارخانه ⇒ همان روز د�
     await run(world.db, `UPDATE nations SET income_anchor_at = income_anchor_at - ? WHERE id = ?`, 86400 + 60, nationReg);
     const res = await world.api('POST', '/api/player/bank/income-claim', { token: login.token, body: {} });
     expect(res.status, JSON.stringify(res.json)).toBe(200);
-    // درآمد پایه ۲۵۰k + کاتالوگ کارخانه ۱M به‌ازای کارخانهٔ اضافه‌شده
-    expect(Number(res.json.total)).toBe(1_250_000);
+    // درآمد پایه ۲۵۰k + کاتالوگ کارخانه ۱۲M به‌ازای کارخانهٔ اضافه‌شده
+    expect(Number(res.json.total)).toBe(12_250_000);
   });
 });

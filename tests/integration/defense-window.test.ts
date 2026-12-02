@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { all, botCallback, botText, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
+import { all, botCallback, botText, lastInlineCallback, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
 
 /**
  * «سیستم مهلت دفاع در برابر حمله» — تست یکپارچگی:
@@ -46,7 +46,7 @@ async function launchStrike(count: number): Promise<number> {
   await botCallback(world, TID_A, `atk:tpl:${nationB}:${missileTpl}`);
   await botCallback(world, TID_A, `atk:qty:${nationB}:${missileTpl}:${count}`);
   await botCallback(world, TID_A, `atk:preview:${nationB}`);
-  await botCallback(world, TID_A, `war:go:${nationB}`);
+  await botCallback(world, TID_A, lastInlineCallback(world, `war:go:${nationB}:`, TID_A));
   const row = await first<{ id: number }>(
     world.db,
     `SELECT id FROM missile_strikes WHERE attacker_nation_id = ? AND defender_nation_id = ? ORDER BY id DESC LIMIT 1`,

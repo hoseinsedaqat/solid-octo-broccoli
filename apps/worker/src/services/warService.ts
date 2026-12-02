@@ -3,13 +3,13 @@ import { ApiError } from '../core/errors';
 import { nowSeconds, toIso, humanDuration } from '../core/format';
 import { seedFromString, uuid, warTxKey } from '../core/ids';
 import type { Db } from '../core/db';
-import type { SettingsBundle } from '../core/settings';
+import { loadSettings, type SettingsBundle } from '../core/settings';
 import { computeNation, loadInventory, loadCategoryWeights, warLabel, type NationRow } from '../db/queries';
 import { computePower } from '../game-engine/scoring';
 import { previewBattle, simulateBattle, type Combatant } from '../game-engine/battle';
 import { normalizeAttackType, attackCategoryAllowed } from './attackTypeService';
-import { assertWarAttackOpen } from './warControlService';
-import { DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN } from '@ww/shared';
+import { assertWarAttackOpen, warAttackFlagFor } from './warControlService';
+import { DEFENSE_ARRANGEMENT_KEYS, DEFENSE_FORTIFICATION_TOKEN, GAME_SETTING_KEYS } from '@ww/shared';
 import { audit } from './auditService';
 import { notify } from './notificationService';
 import { publishToChannel } from './channelService';
@@ -87,8 +87,10 @@ export function normalizeAttackPlan(raw: unknown): AttackPlanEntry[] | null {
     const quantity = Number((item as AttackPlanEntry)?.quantity);
     if (!Number.isFinite(templateId) || !Number.isFinite(quantity)) throw ApiError.validation('آرایش حمله نامعتبر است.');
     if (templateId <= 0 || quantity <= 0) throw ApiError.validation('آرایش حمله نامعتبر است.');
+    const id = Math.floor(templateId);
     const qty = Math.floor(quantity);
-    merged.set(Math.floor(templateId), (merged.get(Math.floor(templateId)) ?? 0) + qty);
+    if (id < 1 || qty < 1) throw ApiError.validation('آرایش حمله نامعتبر است.');
+    merged.set(id, (merged.get(id) ?? 0) + qty);
   }
   const entries = [...merged.entries()].map(([templateId, quantity]) => ({ templateId, quantity }));
   if (entries.length === 0) return null;
@@ -422,7 +424,7 @@ export async function proposeWar(
   if (!settings.features.warEnabled) throw ApiError.disabled('جنگ');
   const attackType = normalizeAttackType(attackTypeRaw) ?? 'air';
   // «کنترل وضعیت جنگ‌ها»: جنگ تازه از نوع بسته‌شده رد می‌شود (جنگ‌های در جریان و تاریخچه دست نمی‌خورند)
-  assertWarAttackOpen(settings, attackType);
+  assertWarAttackOpen(await loadSettings(db, { force: true }), attackType);
   if (attacker.id === targetNationId) throw ApiError.forbidden('حمله به کشور خود امکان‌پذیر نیست.');
   if (attacker.status !== 'active') throw ApiError.forbidden('وضعیت کشور شما اجازه اعلام جنگ ندارد.');
 
@@ -484,50 +486,98 @@ export async function proposeWar(
   const at = nowSeconds();
   const seed = seedFromString(`war:${attacker.id}:${targetNationId}:${at}`);
 
-  // the war is created ACTIVE — the defender no longer confirms (گیم‌پلی: حمله = جنگ فی‌الحال)
-  const war = await db.first<{ id: number }>(
-    sql`INSERT INTO wars (attacker_nation_id, defender_nation_id, status, initiated_by, attacker_power, defender_power,
-                          attacker_win_chance, max_rounds, entry_cost, indemnity_offered, seed, proposed_at, accepted_at, started_at, next_round_at, ends_at, attack_plan, attack_plan_remaining, attack_type)
-         VALUES (${attacker.id}, ${targetNationId}, 'active', 'attacker', ${att.attackPower}, ${def.defensePower},
-                 ${preview.attackerWinChance}, ${settings.battle.maxRounds}, ${entryCost}, ${indemnity}, ${seed}, ${at}, ${at}, ${at}, ${at}, ${at + settings.battle.minWarDurationSeconds * settings.battle.maxRounds},
-                 ${plan ? JSON.stringify(plan) : null}, ${plan ? JSON.stringify(plan) : null}, ${attackType})
-         RETURNING id`,
-  );
-  const warId = Number(war?.id ?? 0);
-  if (!warId) throw ApiError.conflict('درخواست جنگ تکراری است یا کشور هدف درگیر جنگ است.');
-
+  // The persisted control, countries, balance and committed inventory are
+  // rechecked at insertion. All kickoff writes use this unique request key
+  // and share one D1 transaction: a failing announcement/ledger write cannot
+  // leave an orphaned active war or deduct a stale balance.
+  const requestKey = uuid();
+  const flagPath = `$.${warAttackFlagFor(attackType)}`;
+  const storedPlan = plan ? JSON.stringify(plan) : null;
   const kickoff = [
+    sql`INSERT INTO wars (attacker_nation_id, defender_nation_id, status, initiated_by, attacker_power, defender_power,
+                          attacker_win_chance, max_rounds, entry_cost, indemnity_offered, seed, proposed_at, accepted_at, started_at, next_round_at, ends_at, attack_plan, attack_plan_remaining, attack_type, request_key)
+         SELECT ${attacker.id}, ${targetNationId}, 'active', 'attacker', ${att.attackPower}, ${def.defensePower},
+                ${preview.attackerWinChance}, ${settings.battle.maxRounds}, ${entryCost}, MIN(${indemnity}, a.treasury), ${seed}, ${at}, ${at}, ${at}, ${at}, ${at + settings.battle.minWarDurationSeconds * settings.battle.maxRounds},
+                ${storedPlan}, ${storedPlan}, ${attackType}, ${requestKey}
+           FROM nations a JOIN nations d ON d.id = ${targetNationId}
+          WHERE a.id = ${attacker.id} AND a.status = 'active' AND d.status = 'active'
+            AND a.treasury >= ${entryCost} AND (${entryCost === 0 ? 1 : 0} = 1 OR a.treasury = ${attacker.treasury})
+            AND COALESCE((SELECT CASE WHEN json_valid(value) THEN json_extract(value, ${flagPath}) ELSE NULL END
+                            FROM game_settings WHERE key = ${GAME_SETTING_KEYS.features}), 1) <> 0
+            AND COALESCE((SELECT CASE WHEN json_valid(value) THEN json_extract(value, '$.warEnabled') ELSE NULL END
+                            FROM game_settings WHERE key = ${GAME_SETTING_KEYS.features}), 1) <> 0
+            AND (SELECT COUNT(*) FROM wars WHERE (attacker_nation_id = a.id OR defender_nation_id = a.id)
+                  AND status IN ('proposed','accepted','active','peace_requested')) < ${settings.battle.maxActiveWarsPerNation}
+            AND (SELECT COUNT(*) FROM wars WHERE defender_nation_id = d.id
+                  AND status IN ('proposed','accepted','active')) < ${settings.battle.maxAttackersPerTarget}
+            AND NOT EXISTS (SELECT 1 FROM diplomatic_relations WHERE nation_id = a.id AND other_nation_id = d.id AND status = 'peace_treaty')
+            AND (${settings.diplomacy.allowNeutralAttacks ? 1 : 0} = 1 OR EXISTS
+                  (SELECT 1 FROM diplomatic_relations WHERE nation_id = a.id AND other_nation_id = d.id AND status IN ('enemy', 'negotiating')))
+            AND (${settings.battle.warCooldownSeconds} <= 0 OR NOT EXISTS
+                  (SELECT 1 FROM wars WHERE attacker_nation_id = a.id AND status = 'ended' AND ended_at > ${at - settings.battle.warCooldownSeconds}))
+            AND NOT EXISTS (
+              SELECT 1 FROM json_each(${storedPlan ?? '[]'}) p
+              LEFT JOIN nation_inventory i ON i.nation_id = a.id AND i.template_id = json_extract(p.value, '$.templateId')
+              WHERE i.id IS NULL OR i.quantity < json_extract(p.value, '$.quantity')
+            )
+         RETURNING id, indemnity_offered`,
     sql`INSERT INTO diplomatic_requests (kind, status, from_nation_id, to_nation_id, message, expires_at, created_at, handled_at)
-         VALUES ('war', 'accepted', ${attacker.id}, ${targetNationId},
-                 ${`حمله با پیشنهاد غرامت ${indemnity.toLocaleString('en-US')}$`},
-                 ${at + settings.diplomacy.requestExpirySeconds}, ${at}, ${at})
-         ON CONFLICT DO NOTHING`,
-    sql`UPDATE diplomatic_relations SET status = 'enemy', updated_at = ${at}
-         WHERE nation_id = ${attacker.id} AND other_nation_id = ${targetNationId}`,
+         SELECT 'war', 'accepted', w.attacker_nation_id, w.defender_nation_id,
+                'حمله با پیشنهاد غرامت ' || w.indemnity_offered || '$',
+                ${at + settings.diplomacy.requestExpirySeconds}, ${at}, ${at}
+           FROM wars w WHERE w.request_key = ${requestKey} ON CONFLICT DO NOTHING`,
     sql`INSERT INTO diplomatic_relations (nation_id, other_nation_id, status, created_at, updated_at)
-         VALUES (${targetNationId}, ${attacker.id}, 'enemy', ${at}, ${at})
+         SELECT w.attacker_nation_id, w.defender_nation_id, 'enemy', ${at}, ${at}
+           FROM wars w WHERE w.request_key = ${requestKey}
          ON CONFLICT (nation_id, other_nation_id) DO UPDATE SET status = 'enemy', updated_at = ${at}`,
-    sql`UPDATE nations SET status = 'at_war' WHERE id IN (${attacker.id}, ${target.id})`,
+    sql`INSERT INTO diplomatic_relations (nation_id, other_nation_id, status, created_at, updated_at)
+         SELECT w.defender_nation_id, w.attacker_nation_id, 'enemy', ${at}, ${at}
+           FROM wars w WHERE w.request_key = ${requestKey}
+         ON CONFLICT (nation_id, other_nation_id) DO UPDATE SET status = 'enemy', updated_at = ${at}`,
+    sql`UPDATE nations SET status = 'at_war', updated_at = ${at}
+         WHERE id IN (${attacker.id}, ${target.id}) AND EXISTS (SELECT 1 FROM wars WHERE request_key = ${requestKey})`,
   ];
   if (entryCost > 0) {
     kickoff.push(
       sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key,
                                     reference_type, reference_id, reason, created_at)
-           VALUES (${uuid()}, ${attacker.id}, 'war_cost', ${-entryCost}, ${attacker.treasury}, ${attacker.treasury - entryCost}, 'coin',
-                   ${warTxKey('entry', warId, 'attacker')}, 'war', ${warId}, 'هزینه ورود به جنگ', ${at})`,
-      sql`UPDATE nations SET treasury = treasury - ${entryCost}, updated_at = ${at} WHERE id = ${attacker.id}`,
+           SELECT ${uuid()}, n.id, 'war_cost', ${-entryCost}, n.treasury, n.treasury - ${entryCost}, 'coin',
+                  'war:entry:' || w.id || ':attacker', 'war', w.id, 'هزینه ورود به جنگ', ${at}
+             FROM nations n JOIN wars w ON w.request_key = ${requestKey}
+            WHERE n.id = ${attacker.id}`,
+      sql`UPDATE nations SET treasury = treasury - ${entryCost}, updated_at = ${at}
+           WHERE id = ${attacker.id} AND EXISTS (SELECT 1 FROM wars WHERE request_key = ${requestKey})`,
     );
   }
   kickoff.push(
     sql`INSERT INTO announcements (kind, title, body, audience, nation_id, created_at)
-         VALUES ('war', 'جنگ آغاز شد', ${`⚔️ ${attacker.flag} ${attacker.name} در برابر ${target.flag} ${target.name} — احتمال پیروزی مهاجم ${Math.round(preview.attackerWinChance * 100)}٪`}, 'global', ${attacker.id}, ${at})`,
+         SELECT 'war', 'جنگ آغاز شد', ${`⚔️ ${attacker.flag} ${attacker.name} در برابر ${target.flag} ${target.name} — احتمال پیروزی مهاجم ${Math.round(preview.attackerWinChance * 100)}٪`},
+                'global', w.attacker_nation_id, ${at} FROM wars w WHERE w.request_key = ${requestKey}`,
+    sql`INSERT INTO audit_logs (actor_user_id, actor_telegram_id, action, target_type, target_id, after_json, created_at)
+         SELECT ${actor.userId}, ${actor.telegramId}, 'war.propose', 'war', w.id,
+                json_object('targetNationId', w.defender_nation_id, 'indemnity', w.indemnity_offered, 'autoAccepted', json('true')), ${at}
+           FROM wars w WHERE w.request_key = ${requestKey}`,
   );
-  await db.batch(kickoff);
+  const results = await db.batch(kickoff);
+  const war = results[0]?.results?.[0] as { id: number; indemnity_offered: number } | undefined;
+  const warId = Number(war?.id ?? 0);
+  if (!warId) {
+    const fresh = await loadSettings(db, { force: true });
+    if (!fresh.features.warEnabled) throw ApiError.disabled('جنگ');
+    assertWarAttackOpen(fresh, attackType);
+    throw ApiError.conflict('موجودی، خزانه یا وضعیت کشور تغییر کرده است؛ دوباره تلاش کنید.');
+  }
 
-  await sendWarWarning(db, target, botToken, attacker, `${Math.round(preview.attackerWinChance * 100)}`, warId, plan);
-  await sendDefenseMobilized(db, target, botToken, attacker.name, warId);
-  await audit(db, { actor, action: 'war.propose', targetType: 'war', targetId: warId, after: { targetNationId, indemnity, autoAccepted: true } });
-  return { warId, preview: { ...preview, indemnity }, status: 'active' };
+  // Notifications are best effort once the transaction has committed; a push
+  // failure must not make the API imply the war or its fee was rolled back.
+  try {
+    await sendWarWarning(db, target, botToken, attacker, `${Math.round(preview.attackerWinChance * 100)}`, warId, plan);
+    await sendDefenseMobilized(db, target, botToken, attacker.name, warId);
+  } catch (err) {
+    console.error('[war] اعلان جنگ ارسال نشد:', err instanceof Error ? err.message : err);
+  }
+  return { warId, preview: { ...preview, indemnity: Number(war!.indemnity_offered) }, status: 'active' };
+
 }
 
 export async function respondToWar(db: Db, warId: number, accept: boolean, nation: NationRow, settings: SettingsBundle, botToken?: string) {

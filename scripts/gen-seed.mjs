@@ -64,7 +64,7 @@ const E = C.STARTER_ECONOMY;
 const setup = C.splitTierBaseIncome(C.TIER_BASE_DAILY_INCOME.regular);
 push(
   `INSERT OR IGNORE INTO starter_templates (id, name, description, treasury, factory_income, mine_income, income_cycle_seconds, is_default, is_active)
-   VALUES (1, 'بسته اولیه استاندارد', 'خزانه سند طراحی + درآمد پایه کشور معمولی (تعادل جدید اقتصاد)', ${E.treasury}, ${setup.factory}, ${setup.mine}, ${E.incomeCycleSeconds}, 1, 1);`,
+   VALUES (1, 'بسته اولیه استاندارد', 'خزانه ۱۴ میلیون + درآمد پایه کشور معمولی', ${E.treasury}, ${setup.factory}, ${setup.mine}, ${E.incomeCycleSeconds}, 1, 1);`,
 );
 let sid = 1;
 for (const items of Object.values(perCategory)) {

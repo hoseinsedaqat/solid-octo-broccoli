@@ -578,8 +578,10 @@ function StatementReview() {
             {s.reviewNote ? <p className="mt-1 text-[10px] text-warn">یادداشت قبلی: {s.reviewNote}</p> : null}
             <div className="mt-2 flex flex-wrap items-center gap-1">
               <input className="ww-input !py-1 text-xs" placeholder="یادداشت مدیر (اختیاری)" value={note[String(s.id)] ?? ''} onChange={(e) => setNote((n) => ({ ...n, [String(s.id)]: e.target.value }))} maxLength={200} />
-              <Btn variant="primary" loading={busy === s.id} onClick={() => review(s.id, 'approve')}>✅ تأیید</Btn>
-              <Btn loading={busy === s.id} onClick={() => review(s.id, 'reject')}>↩️ رد</Btn>
+              {s.status === 'pending_review' ? (<>
+                <Btn variant="primary" loading={busy === s.id} onClick={() => review(s.id, 'approve')}>✅ تأیید</Btn>
+                <Btn loading={busy === s.id} onClick={() => review(s.id, 'reject')}>↩️ رد</Btn>
+              </>) : null}
               {s.status === 'published' ? (
                 <Btn variant="danger" loading={busy === s.id} onClick={() => review(s.id, 'remove')}>🗑 حذف از دیوار</Btn>
               ) : null}

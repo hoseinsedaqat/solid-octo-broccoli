@@ -11,6 +11,9 @@ export interface EconomySnapshot {
   mineIncome: number;
   starterFactoryCount: number;
   starterMineCount: number;
+  /** Initial units still owned and active; purchases cannot replace their base income. */
+  activeStarterFactories?: number;
+  activeStarterMines?: number;
   factoryCount: number;
   mineCount: number;
   upkeepBase: number;
@@ -80,14 +83,18 @@ export function computeCycleIncome(snap: EconomySnapshot, rules: EconomyRules): 
   const flatMines = snap.nullIncomeMines ?? snap.mineCount;
   const starterFlatFactories = snap.starterFlatFactories ?? snap.starterFactoryCount;
   const starterFlatMines = snap.starterFlatMines ?? snap.starterMineCount;
-  // the design-doc flat income IS the starter pack's output: it scales down when the nation
-  // loses units (any kind) and stays full while the whole pack survives
-  const factoryFraction = snap.starterFactoryCount > 0 ? clamp(snap.factoryCount / snap.starterFactoryCount, 0, 1) : 1;
-  const mineFraction = snap.starterMineCount > 0 ? clamp(snap.mineCount / snap.starterMineCount, 0, 1) : 1;
+  // The flat base belongs to the starter units, not purchased units. Only
+  // starter units that remain owned and active contribute to that base.
+  const factoryFraction = snap.starterFactoryCount > 0
+    ? clamp((snap.activeStarterFactories ?? snap.factoryCount) / snap.starterFactoryCount, 0, 1)
+    : (snap.activeStarterFactories === undefined ? 1 : 0);
+  const mineFraction = snap.starterMineCount > 0
+    ? clamp((snap.activeStarterMines ?? snap.mineCount) / snap.starterMineCount, 0, 1)
+    : (snap.activeStarterMines === undefined ? 1 : 0);
   const extraFactories = Math.max(0, flatFactories - starterFlatFactories);
   const extraMines = Math.max(0, flatMines - starterFlatMines);
-  const templateFactoryIncome = Math.max(0, snap.templateFactoryIncome ?? 0);
-  const templateMineIncome = Math.max(0, snap.templateMineIncome ?? 0);
+  const templateFactoryIncome = Math.max(0, snap.templateFactoryIncome ?? 0) * cycleSeconds / 86_400;
+  const templateMineIncome = Math.max(0, snap.templateMineIncome ?? 0) * cycleSeconds / 86_400;
 
   const baseFactoryIncome = snap.factoryIncome * factoryFraction;
   const baseMineIncome = snap.mineIncome * mineFraction;
