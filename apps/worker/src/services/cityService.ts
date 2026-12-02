@@ -19,6 +19,7 @@ import { publishToChannel } from './channelService';
 import { cityPreviewUrl } from './mediaService';
 import { escapeHtml } from '../bot/telegram';
 import type { Env } from '../types';
+import { deliverConstructionNotice } from './constructionNoticeService';
 
 export interface CityRow {
   id: number;
@@ -139,51 +140,40 @@ export async function cityAssetLines(db: Db, nationId: number, now = nowSeconds(
 
 /** پروژه‌های شهرِ سررسیده را تکمیل می‌کند — پیام تکمیل دقیقاً طبق مشخصات */
 export async function sweepCities(db: Db, nationId: number, now = nowSeconds(), env?: Partial<Env>): Promise<number> {
-  const due = await db.all<CityRow>(
-    sql`SELECT id, nation_id, name, status, created_at, completes_at, built_at FROM nation_cities
-         WHERE nation_id = ${nationId} AND status = 'building' AND completes_at <= ${now}`,
-  );
+  const due = await db.all<CityRow>(sql`SELECT id, nation_id, name, status, created_at, completes_at, built_at FROM nation_cities
+    WHERE nation_id = ${nationId} AND status = 'building' AND completes_at <= ${now} ORDER BY completes_at, id`);
+  let completed = 0;
   for (const city of due) {
-    const nation = await db.first<{ id: number; name: string; flag: string }>(
-      sql`SELECT id, name, flag FROM nations WHERE id = ${nationId}`,
-    );
-    if (!nation) continue;
-    await db.run(sql`UPDATE nation_cities SET status = 'active', built_at = ${now}, updated_at = ${now} WHERE id = ${city.id}`);
-    const completion = completionTextFa(nation, city.name);
-    // پیام خصوصی به صاحب کشور (best effort)
-    const owner = await db.first<{ telegram_user_id: number | null }>(
-      sql`SELECT u.telegram_user_id FROM nations n JOIN users u ON u.id = n.owner_user_id WHERE n.id = ${nationId}`,
-    );
-    if (owner?.telegram_user_id && env?.BOT_TOKEN) {
-      try {
-        const { TelegramApi } = await import('../bot/telegram');
-        const photo = cityPreviewUrl(env);
-        if (photo) await new TelegramApi(env.BOT_TOKEN, env.TELEGRAM_API_BASE).sendPhoto(Number(owner.telegram_user_id), photo, completion);
-        else await new TelegramApi(env.BOT_TOKEN, env.TELEGRAM_API_BASE).sendMessage(Number(owner.telegram_user_id), completion);
-      } catch (err) {
-        console.error('[cities] پیام تکمیل شهر ارسال نشد:', err instanceof Error ? err.message : err);
-      }
+    const eventId = `city:${city.id}`; const attempt = uuid();
+    const title = '🏙️ شهر ساخته شد'; const body = `«${city.name}» تکمیل شد؛ درآمد روزانه: ${faNum(CITY_DAILY_INCOME)}$`;
+    const res = await db.batch([
+      sql`UPDATE nation_cities SET status = 'active', built_at = completes_at, updated_at = ${now}, completion_key = ${attempt}
+        WHERE id = ${city.id} AND nation_id = ${nationId} AND status = 'building' AND completes_at <= ${now} RETURNING id`,
+      sql`INSERT INTO construction_notices (event_id, nation_id, user_id, telegram_id, title, body, attempt_key, completed_at, created_at, status, next_attempt_at)
+        SELECT ${eventId}, c.nation_id, n.owner_user_id, u.telegram_user_id, ${title}, ${body}, ${attempt}, c.completes_at, ${now},
+          CASE WHEN u.telegram_user_id IS NULL THEN 'none' ELSE 'pending' END, ${now}
+        FROM nation_cities c JOIN nations n ON n.id = c.nation_id LEFT JOIN users u ON u.id = n.owner_user_id
+        WHERE c.id = ${city.id} AND c.completion_key = ${attempt}`,
+      sql`INSERT INTO notifications (nation_id, user_id, kind, title, body, data, is_read, created_at)
+        SELECT nation_id, user_id, 'build', title, body, json_object('constructionEvent', event_id), 0, ${now}
+        FROM construction_notices WHERE event_id = ${eventId} AND attempt_key = ${attempt}`,
+      sql`INSERT INTO audit_logs (action, target_type, target_id, after_json, reason, created_at)
+        SELECT 'city.build_complete', 'nation', nation_id, json_object('cityId', ${city.id}, 'name', ${city.name}, 'eventId', event_id), ${body}, ${now}
+        FROM construction_notices WHERE event_id = ${eventId} AND attempt_key = ${attempt}`,
+    ]);
+    if (!res[0]?.results?.length) continue;
+    completed++;
+    if (env?.BOT_TOKEN) {
+      try { await deliverConstructionNotice(db, env, eventId, now); }
+      catch (err) { console.error('[cities] private notice queued:', err instanceof Error ? err.message : err); }
     }
-    // اعلام رسمی در کانال Worldwar140
-    try {
-      const photo = cityPreviewUrl(env);
-      await publishToChannel(db, (env ?? {}) as Env, {
-        kind: 'news',
-        title: '🏙️ شهر جدید ساخته شد!',
-        body: completion,
-        nationId: nation.id,
-        media: photo ? { kind: 'photo', urls: [photo] } : null,
-      });
-    } catch (err) {
-      console.error('[cities] اعلام شهر در کانال ناموفق بود:', err instanceof Error ? err.message : err);
-    }
-    await audit(db, { actor: null, action: 'city.build_complete', targetType: 'nation', targetId: nationId, after: { cityId: Number(city.id), name: city.name }, reason: `تکمیل ساخت شهر «${city.name}»` });
-    await notify(db, { nationId, kind: 'build', title: '🏙️ شهر ساخته شد', body: `«${city.name}» تکمیل شد؛ درآمد روزانه: ${faNum(CITY_DAILY_INCOME)}$` });
+    const nation = await db.first<{ id: number; name: string; flag: string }>(sql`SELECT id, name, flag FROM nations WHERE id = ${nationId}`);
+    if (nation) await announceCityCompletedInline(db, nation, city.name, Number(city.id), now, env);
   }
-  return due.length;
+  return completed;
 }
 
-/** ساخت شهر اختصاصی: کسر هزینه، ثبت پروژهٔ ۲۴ ساعته (BUILD_SPEED=0 = آنی) */
+/** ساخت شهر اختصاصی: کسر هزینه، ثبت پروژهٔ ۳۰ دقیقه‌ای (BUILD_SPEED=0 = آنی) */
 export async function createCity(
   db: Db,
   nation: NationRow,
@@ -209,18 +199,23 @@ export async function createCity(
   const completesAt = now + durationSeconds;
   const txUuid = uuid();
   try {
-    await db.batch([
-      sql`INSERT INTO nation_cities (nation_id, name, status, created_at, completes_at, updated_at)
-           VALUES (${nation.id}, ${name}, ${durationSeconds === 0 ? 'active' : 'building'}, ${now}, ${completesAt}, ${now})`,
-      sql`UPDATE nations SET treasury = treasury - ${CITY_COST}, updated_at = ${now} WHERE id = ${nation.id}`,
+    const result = await db.batch([
+      sql`INSERT INTO nation_cities (nation_id, name, status, created_at, completes_at, updated_at, completion_key)
+           SELECT ${nation.id}, ${name}, 'building', ${now}, ${completesAt}, ${now}, ${txUuid}
+           WHERE (SELECT COUNT(*) FROM nation_cities WHERE nation_id = ${nation.id} AND status IN ('building','active'))
+             < (${CITY_BASE_CAPACITY} + COALESCE((SELECT MAX(0, COALESCE(level, 1)) FROM nation_buildings WHERE nation_id = ${nation.id} AND building_key = ${CITY_CAPACITY_RAILWAY_KEY}), 0))
+           RETURNING id`,
+      sql`UPDATE nations SET treasury = treasury - ${CITY_COST}, updated_at = ${now} WHERE id = ${nation.id} AND EXISTS (SELECT 1 FROM nation_cities WHERE nation_id = ${nation.id} AND completion_key = ${txUuid})`,
       sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
                                     idempotency_key, reference_type, reference_id, reason, meta, created_at)
-           VALUES (${txUuid}, ${nation.id}, 'purchase', ${-CITY_COST}, ${nation.treasury}, ${nation.treasury - CITY_COST}, 'coin',
+           SELECT ${txUuid}, n.id, 'purchase', ${-CITY_COST}, n.treasury + ${CITY_COST}, n.treasury, 'coin',
                    ${`city:${nation.id}:${name.toLowerCase()}`}, 'city', NULL,
                    ${`🏙️ ساخت شهر اختصاصی: ${name}`},
-                   ${JSON.stringify({ cityName: name, durationSeconds })}, ${now})`,
-      sql`UPDATE nation_economy SET total_spent = total_spent + ${CITY_COST}, updated_at = ${now} WHERE nation_id = ${nation.id}`,
+                   ${JSON.stringify({ cityName: name, durationSeconds })}, ${now} FROM nations n
+           WHERE n.id = ${nation.id} AND EXISTS (SELECT 1 FROM nation_cities WHERE nation_id = ${nation.id} AND completion_key = ${txUuid})`,
+      sql`UPDATE nation_economy SET total_spent = total_spent + ${CITY_COST}, updated_at = ${now} WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM transactions WHERE uuid = ${txUuid})`,
     ]);
+    if (!result[0]?.results?.length) throw ApiError.conflict('ظرفیت شهرهای شما تکمیل است.');
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (/UNIQUE constraint failed: nation_cities/i.test(message)) {
@@ -236,9 +231,8 @@ export async function createCity(
   );
   const cityId = Number(cityRow?.id ?? 0);
   if (durationSeconds === 0) {
-    // آنی: built_at را همین‌جا ثبت کن و اعلام تکمیل را بفرست
-    await db.run(sql`UPDATE nation_cities SET built_at = ${now} WHERE id = ${cityId}`);
-    await announceCityCompletedInline(db, nation, name, cityId, now, env);
+    // Development/test speed-up uses the same completion transaction.
+    await sweepCities(db, nation.id, now, env);
   } else {
     await audit(db, { actor: null, action: 'city.build_started', targetType: 'nation', targetId: nation.id, before: { treasury: nation.treasury }, after: { treasury: nation.treasury - CITY_COST, city: name, durationSeconds }, reason: `شروع ساخت شهر «${name}»` });
     await notify(db, { nationId: nation.id, kind: 'build', title: '🏙️ ساخت شهر آغاز شد', body: `«${name}» در حال ساخت است؛ ${humanDuration(durationSeconds)} تا تکمیل باقی مانده. هزینه: ${faNum(CITY_COST)}$` });
@@ -256,7 +250,7 @@ export async function createCity(
 }
 
 /** اعلام تکمیل برای حالت آنی (BUILD_SPEED=0) — بدون passer از جدول پروژه‌ها */
-async function announceCityCompletedInline(db: Db, nation: NationRow, name: string, cityId: number, now: number, env?: Partial<Env>) {
+async function announceCityCompletedInline(db: Db, nation: { id: number; name: string; flag: string }, name: string, _cityId: number, _now: number, env?: Partial<Env>) {
   const completion = completionTextFa(nation, name);
   try {
     const photo = cityPreviewUrl(env);
@@ -264,8 +258,6 @@ async function announceCityCompletedInline(db: Db, nation: NationRow, name: stri
   } catch (err) {
     console.error('[cities] اعلام شهر در کانال ناموفق بود:', err instanceof Error ? err.message : err);
   }
-  await audit(db, { actor: null, action: 'city.build_complete', targetType: 'nation', targetId: nation.id, after: { cityId, name }, reason: `تکمیل ساخت شهر «${name}»` });
-  await notify(db, { nationId: nation.id, kind: 'build', title: '🏙️ شهر ساخته شد', body: `«${name}» تکمیل شد؛ درآمد روزانه: ${faNum(CITY_DAILY_INCOME)}$` });
 }
 
 /** تغییر نام شهر — فقط شهرهای خودِ کشور */

@@ -38,6 +38,7 @@ beforeAll(async () => {
   // معمولی via onboarding; گروهک و متوسط از کاتالوگ؛ VIP با «تعیین کشور بازیکن» ادمین (مسیر رسمی ساخت VIP)
   nationReg = await onboardViaBot(world, TID_REG, 'چکش‌آهن', 'کاوه');
   nationReg2 = await onboardViaBot(world, TID_REG2, 'سپیدکوه', 'شیر');
+  await run(world.db, `INSERT INTO nation_land_border_overrides (nation_a,nation_b,created_at) VALUES (?,?,strftime('%s','now'))`, Math.min(nationReg,nationReg2), Math.max(nationReg,nationReg2));
   await botText(world, TID_MED, '/start');
   await botCallback(world, TID_MED, 'claim:med_jpn');
   nationMed = Number((await first<{ id: number }>(world.db, `SELECT id FROM nations WHERE owner_user_id = (SELECT id FROM users WHERE telegram_user_id = ?)`, TID_MED))!.id);
@@ -489,6 +490,7 @@ describe('🌐 مسیر جنگ مینی‌اپ (وب) — /api/war/propose', () 
     // کشور جدید می‌سازیم تا از کشورهای درگیرِ جنگِ قبلی (at_war) دور باشیم
     const TID_REG3 = 960_106;
     const nationReg3 = await onboardViaBot(world, TID_REG3, 'سهیل', 'آرش');
+    await run(world.db, `INSERT INTO nation_land_border_overrides (nation_a,nation_b,created_at) VALUES (?,?,strftime('%s','now'))`, Math.min(nationReg3,nationMed), Math.max(nationReg3,nationMed));
     await run(world.db, `DELETE FROM nation_inventory WHERE nation_id = ? AND template_id = ?`, nationReg3, tplId);
     await run(world.db, `INSERT INTO nation_inventory (nation_id, template_id, quantity) VALUES (?, ?, 5)`, nationReg3, tplId);
     const reg3Token = (await world.api('POST', '/api/auth/dev-login', { body: { telegramId: TID_REG3 } })).json.token;

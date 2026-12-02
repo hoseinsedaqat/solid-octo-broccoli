@@ -1,4 +1,4 @@
-import { TRANSACTION_TYPE_LABELS_FA, type TransactionType } from '@ww/shared';
+import { RESOURCES, TRANSACTION_TYPE_LABELS_FA, type TransactionType } from '@ww/shared';
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
@@ -8,6 +8,7 @@ import { computeNation, type NationRow } from '../db/queries';
 import type { SettingsBundle } from '../core/settings';
 import { audit } from './auditService';
 import { notify as pushNotification } from './notificationService';
+import { sweepNationMediaProjects } from './mediaProjectService';
 
 /**
  * index of the most recently COMPLETED income cycle.
@@ -41,92 +42,125 @@ export interface CreditResult {
  *     has a UNIQUE index — if it already exists the whole batch aborts;
  *  3. everything runs inside a single D1 batch (one SQLite transaction).
  */
-export async function creditCycle(db: Db, nation: NationRow, settings: SettingsBundle, now = nowSeconds()): Promise<CreditResult> {
-  const override = await db.first<{ income_cycle_seconds: number | null }>(
-    sql`SELECT income_cycle_seconds FROM nation_settings WHERE nation_id = ${nation.id}`,
-  );
+export async function creditCycle(db: Db, nation: NationRow, settings: SettingsBundle, now = nowSeconds(), dueAsOf = now): Promise<CreditResult> {
+  const override = await db.first<{ income_cycle_seconds: number | null }>(sql`SELECT income_cycle_seconds FROM nation_settings WHERE nation_id = ${nation.id}`);
   const cycleSeconds = Math.max(60, override?.income_cycle_seconds ?? settings.economy.incomeCycleSeconds);
-  const due = completedCycleIndex(nation.income_anchor_at, cycleSeconds, now);
+  const due = completedCycleIndex(nation.income_anchor_at, cycleSeconds, dueAsOf);
   const lastCredited = Number(nation.last_income_cycle ?? -1);
-  if (due <= lastCredited) {
-    return { nationId: nation.id, status: 'not_due', cycleIndex: lastCredited, gross: 0, tax: 0, maintenance: 0, net: 0, treasuryAfter: nation.treasury };
+  if (due <= lastCredited) return { nationId: nation.id, status: 'not_due', cycleIndex: lastCredited, gross: 0, tax: 0, maintenance: 0, net: 0, treasuryAfter: nation.treasury };
+
+  // Complete due projects before computing income. Historical cycles include
+  // only media projects already active at the end of that particular cycle.
+  const { sweepBuildProjects } = await import('./buildService');
+  const { sweepCities } = await import('./cityService');
+  await sweepBuildProjects(db, nation.id, now);
+  await sweepCities(db, nation.id, now);
+  await sweepNationMediaProjects(db, nation.id, now);
+  if (await db.first(sql`SELECT 1 FROM media_projects WHERE nation_id = ${nation.id} AND status = 'building' AND completes_at <= ${now}
+    UNION ALL SELECT 1 FROM nation_build_projects WHERE nation_id = ${nation.id} AND completes_at <= ${now}
+    UNION ALL SELECT 1 FROM nation_cities WHERE nation_id = ${nation.id} AND status = 'building' AND completes_at <= ${now} LIMIT 1`)) {
+    throw ApiError.conflict('پروژه‌های سررسیده هنوز در حال تسویه‌اند؛ دوباره تلاش کنید.');
   }
-  const cycleIndex = lastCredited + 1; // oldest-first, one per call => resumable
-  const computed = await computeNation(db, nation, settings);
+  const cycleIndex = lastCredited + 1;
+  const cycleEnd = Number(nation.income_anchor_at) + (cycleIndex + 1) * cycleSeconds;
+  const computed = await computeNation(db, nation, settings, { projectAsOf: cycleEnd });
   const { grossIncome, taxCost, maintenanceCost } = computed.income;
-
-  let net = grossIncome - taxCost - maintenanceCost;
-  if (net < 0) net = -Math.min(-net, nation.treasury); // never push the treasury below zero (DB CHECK mirrors this)
-
+  const rawNet = grossIncome - taxCost - maintenanceCost;
   const key = revenueCycleKey(nation.id, cycleIndex);
+  const attempt = uuid();
   const txUuid = uuid();
-  const at = nowSeconds();
+  // Economic production uses the facilities that existed at this cycle's end.
+  // Manual extraction remains a separate paid, timed, user-confirmed action.
+  const mines: Record<string, string> = { oil: 'oil_field', gas: '', iron: 'iron_mine', gold: 'gold_mine', uranium: 'uranium_mine', diamond: 'diamond_mine' };
+  const productionDefs = JSON.stringify(RESOURCES.map((r) => ({ key: r.key, capacity: r.capacity, wells: r.wells,
+    base: r.key === 'oil' ? 5 : r.key === 'gas' ? 6 : 0, mine: mines[r.key] ?? '' })));
 
-  if (net === 0) {
-    await db.batch([
-      sql`INSERT OR IGNORE INTO revenue_cycles (nation_id, cycle_index, cycle_key, gross_amount, tax_amount, maintenance_amount, net_amount, status, computed_at, credited_at)
-           VALUES (${nation.id}, ${cycleIndex}, ${key}, ${grossIncome}, ${taxCost}, ${maintenanceCost}, 0, 'skipped', ${at}, ${at})`,
-      sql`UPDATE nations SET last_income_cycle = ${cycleIndex}, last_income_at = ${at}, updated_at = ${at} WHERE id = ${nation.id}`,
-    ]);
-    return { nationId: nation.id, status: 'skipped', cycleIndex, gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net: 0, treasuryAfter: nation.treasury };
-  }
-
-  try {
-    await db.batch([
-      sql`INSERT OR IGNORE INTO revenue_cycles (nation_id, cycle_index, cycle_key, gross_amount, tax_amount, maintenance_amount, net_amount, status, computed_at)
-           VALUES (${nation.id}, ${cycleIndex}, ${key}, ${grossIncome}, ${taxCost}, ${maintenanceCost}, ${net}, 'pending', ${at})`,
-      sql`UPDATE nations
-             SET treasury = treasury + COALESCE((SELECT net_amount FROM revenue_cycles WHERE cycle_key = ${key} AND status = 'pending'), 0),
-                 last_income_cycle = ${cycleIndex},
-                 last_income_at = ${at},
-                 updated_at = ${at}
-           WHERE id = ${nation.id}`,
-      sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
-                                    idempotency_key, reference_type, reference_id, reason, meta, created_at)
-           VALUES (${txUuid}, ${nation.id}, 'revenue', ${net}, ${nation.treasury},
-                   (SELECT treasury FROM nations WHERE id = ${nation.id}), 'coin',
-                   ${key}, 'revenue_cycle',
-                   (SELECT id FROM revenue_cycles WHERE cycle_key = ${key}),
-                   ${`درآمد دوره ${cycleIndex + 1}`},
-                   ${JSON.stringify({ gross: grossIncome, tax: taxCost, maintenance: maintenanceCost })}, ${at})`,
-      sql`UPDATE revenue_cycles
-              SET status = 'credited', credited_at = ${at},
-                  transaction_id = (SELECT id FROM transactions WHERE idempotency_key = ${key})
-            WHERE cycle_key = ${key} AND status = 'pending'`,
-      sql`UPDATE nation_economy
-              SET total_income = total_income + ${Math.max(0, net)},
-                  total_tax = total_tax + ${taxCost},
-                  updated_at = ${at}
-            WHERE nation_id = ${nation.id}`,
-      sql`INSERT INTO nation_stat_history (nation_id, day, treasury, income, power, equipment, created_at)
-           VALUES (${nation.id}, ${dayKey(at)},
-                   (SELECT treasury FROM nations WHERE id = ${nation.id}), ${net},
-                   (SELECT military_power FROM nations WHERE id = ${nation.id}),
-                   (SELECT equipment_count FROM nations WHERE id = ${nation.id}), ${at})
-           ON CONFLICT (nation_id, day) DO UPDATE SET
-             treasury = excluded.treasury, income = nation_stat_history.income + excluded.income,
-             power = excluded.power, equipment = excluded.equipment`,
-    ]);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (/UNIQUE constraint failed: (revenue_cycles|transactions)/i.test(message)) {
-      const balance = await db.first<{ treasury: number }>(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
-      return { nationId: nation.id, status: 'no_change', cycleIndex, gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net: 0, treasuryAfter: Number(balance?.treasury ?? nation.treasury) };
-    }
-    throw err;
-  }
-
+  // All reads needed to charge treasury and advance the cycle are repeated in
+  // the transaction. A unique attempt marker prevents an ignored/replayed
+  // INSERT from updating the nation, ledger or aggregates belonging to another
+  // attempt. The net is clamped against the real balance inside the batch.
+  const results = await db.batch([
+    sql`INSERT OR IGNORE INTO revenue_cycles (nation_id, cycle_index, cycle_key, gross_amount, tax_amount, maintenance_amount,
+      net_amount, status, computed_at, credited_at, attempt_key)
+      SELECT n.id, ${cycleIndex}, ${key}, ${grossIncome}, ${taxCost}, ${maintenanceCost}, MAX(-n.treasury, ${rawNet}),
+        CASE WHEN MAX(-n.treasury, ${rawNet}) = 0 THEN 'skipped' ELSE 'pending' END, ${now},
+        CASE WHEN MAX(-n.treasury, ${rawNet}) = 0 THEN ${now} ELSE NULL END, ${attempt}
+      FROM nations n LEFT JOIN nation_settings ns ON ns.nation_id = n.id
+      WHERE n.id = ${nation.id} AND n.last_income_cycle = ${lastCredited} AND n.income_anchor_at = ${nation.income_anchor_at}
+        AND MAX(60, COALESCE(ns.income_cycle_seconds, ${settings.economy.incomeCycleSeconds})) = ${cycleSeconds}
+        AND n.income_anchor_at + (${cycleIndex} + 1) * ${cycleSeconds} <= ${dueAsOf}
+      RETURNING cycle_index, net_amount, status`,
+    sql`INSERT INTO revenue_resource_production (cycle_id, nation_id, resource_key, quantity, capacity, cycle_end, created_at)
+      SELECT c.id, c.nation_id, r.resource_key,
+        MIN(CAST(r.reserves AS INTEGER), MAX(0, CAST(
+          CAST(json_extract(j.value, '$.capacity') AS REAL) * ${cycleSeconds} / 86400.0 /
+          CAST(json_extract(j.value, '$.wells') AS REAL) * (
+            COALESCE((SELECT h.active_wells FROM resource_facility_history h WHERE h.nation_id = c.nation_id
+              AND h.resource_key = r.resource_key AND h.effective_at <= ${cycleEnd} ORDER BY h.effective_at DESC, h.id DESC LIMIT 1),
+              CAST(json_extract(j.value, '$.base') AS INTEGER))
+            + COALESCE((SELECT SUM(h.quantity) FROM resource_inventory_history h JOIN equipment_templates t ON t.id = h.template_id
+              JOIN equipment_categories cat ON cat.id = t.category_id
+              WHERE h.nation_id = c.nation_id AND h.effective_at <= ${cycleEnd} AND cat.key = 'mines'
+                AND t.code = json_extract(j.value, '$.mine')
+                AND COALESCE((SELECT th.is_active FROM resource_template_activity_history th WHERE th.template_id = t.id
+                  AND th.effective_at <= ${cycleEnd} ORDER BY th.effective_at DESC, th.id DESC LIMIT 1), 0) = 1
+                AND h.id = (SELECT hh.id FROM resource_inventory_history hh WHERE hh.nation_id = h.nation_id AND hh.template_id = h.template_id
+                  AND hh.effective_at <= ${cycleEnd} ORDER BY hh.effective_at DESC, hh.id DESC LIMIT 1)), 0)
+          ) AS INTEGER))),
+        MAX(0, CAST(CAST(json_extract(j.value, '$.capacity') AS REAL) * ${cycleSeconds} / 86400.0 /
+          CAST(json_extract(j.value, '$.wells') AS REAL) * (
+            COALESCE((SELECT h.active_wells FROM resource_facility_history h WHERE h.nation_id = c.nation_id
+              AND h.resource_key = r.resource_key AND h.effective_at <= ${cycleEnd} ORDER BY h.effective_at DESC, h.id DESC LIMIT 1),
+              CAST(json_extract(j.value, '$.base') AS INTEGER))
+            + COALESCE((SELECT SUM(h.quantity) FROM resource_inventory_history h JOIN equipment_templates t ON t.id = h.template_id
+              JOIN equipment_categories cat ON cat.id = t.category_id
+              WHERE h.nation_id = c.nation_id AND h.effective_at <= ${cycleEnd} AND cat.key = 'mines'
+                AND t.code = json_extract(j.value, '$.mine')
+                AND COALESCE((SELECT th.is_active FROM resource_template_activity_history th WHERE th.template_id = t.id
+                  AND th.effective_at <= ${cycleEnd} ORDER BY th.effective_at DESC, th.id DESC LIMIT 1), 0) = 1
+                AND h.id = (SELECT hh.id FROM resource_inventory_history hh WHERE hh.nation_id = h.nation_id AND hh.template_id = h.template_id
+                  AND hh.effective_at <= ${cycleEnd} ORDER BY hh.effective_at DESC, hh.id DESC LIMIT 1)), 0)
+          ) AS INTEGER)), ${cycleEnd}, ${now}
+      FROM revenue_cycles c JOIN nation_resources r ON r.nation_id = c.nation_id JOIN json_each(${productionDefs}) j
+        ON json_extract(j.value, '$.key') = r.resource_key
+      WHERE c.cycle_key = ${key} AND c.attempt_key = ${attempt}
+        AND ${cycleEnd} >= (SELECT activated_at FROM resource_production_policy WHERE id = 1)`,
+    sql`UPDATE nation_resources SET reserves = reserves - (SELECT p.quantity FROM revenue_resource_production p
+          JOIN revenue_cycles c ON c.id = p.cycle_id WHERE c.cycle_key = ${key} AND c.attempt_key = ${attempt} AND p.resource_key = nation_resources.resource_key),
+        stock = stock + (SELECT p.quantity FROM revenue_resource_production p JOIN revenue_cycles c ON c.id = p.cycle_id
+          WHERE c.cycle_key = ${key} AND c.attempt_key = ${attempt} AND p.resource_key = nation_resources.resource_key), updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM revenue_resource_production p JOIN revenue_cycles c ON c.id = p.cycle_id
+        WHERE c.cycle_key = ${key} AND c.attempt_key = ${attempt} AND p.resource_key = nation_resources.resource_key)`,
+    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
+      idempotency_key, reference_type, reference_id, reason, meta, created_at)
+      SELECT ${txUuid}, n.id, 'revenue', r.net_amount, n.treasury, n.treasury + r.net_amount, 'coin',
+        r.cycle_key, 'revenue_cycle', r.id, ${`درآمد دوره ${cycleIndex + 1}`},
+        json_object('gross', r.gross_amount, 'tax', r.tax_amount, 'maintenance', r.maintenance_amount), ${now}
+      FROM revenue_cycles r JOIN nations n ON n.id = r.nation_id
+      WHERE r.cycle_key = ${key} AND r.attempt_key = ${attempt} AND r.status = 'pending'`,
+    sql`UPDATE nations SET treasury = treasury + (SELECT net_amount FROM revenue_cycles WHERE cycle_key = ${key} AND attempt_key = ${attempt}),
+      last_income_cycle = ${cycleIndex}, last_income_at = ${now}, updated_at = ${now}
+      WHERE id = ${nation.id} AND last_income_cycle = ${lastCredited}
+        AND EXISTS (SELECT 1 FROM revenue_cycles WHERE cycle_key = ${key} AND attempt_key = ${attempt})`,
+    sql`UPDATE revenue_cycles SET status = 'credited', credited_at = ${now},
+      transaction_id = (SELECT id FROM transactions WHERE idempotency_key = ${key})
+      WHERE cycle_key = ${key} AND attempt_key = ${attempt} AND status = 'pending'`,
+    sql`UPDATE nation_economy SET total_income = total_income + MAX(0, (SELECT net_amount FROM revenue_cycles WHERE cycle_key = ${key} AND attempt_key = ${attempt})),
+      total_tax = total_tax + ${taxCost}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM revenue_cycles WHERE cycle_key = ${key} AND attempt_key = ${attempt} AND status = 'credited')`,
+    sql`INSERT INTO nation_stat_history (nation_id, day, treasury, income, power, equipment, created_at)
+      SELECT n.id, ${dayKey(now)}, n.treasury, r.net_amount, n.military_power, n.equipment_count, ${now}
+      FROM nations n JOIN revenue_cycles r ON r.nation_id = n.id
+      WHERE r.cycle_key = ${key} AND r.attempt_key = ${attempt} AND r.status = 'credited'
+      ON CONFLICT (nation_id, day) DO UPDATE SET treasury = excluded.treasury, income = nation_stat_history.income + excluded.income,
+        power = excluded.power, equipment = excluded.equipment`,
+  ]);
+  const inserted = results[0]?.results?.[0] as { net_amount: number; status: string } | undefined;
   const balance = await db.first<{ treasury: number }>(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
-  return {
-    nationId: nation.id,
-    status: 'credited',
-    cycleIndex,
-    gross: grossIncome,
-    tax: taxCost,
-    maintenance: maintenanceCost,
-    net,
-    treasuryAfter: Number(balance?.treasury ?? nation.treasury),
-  };
+  if (!inserted) return { nationId: nation.id, status: 'no_change', cycleIndex, gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net: 0, treasuryAfter: Number(balance?.treasury ?? nation.treasury) };
+  const net = Number(inserted.net_amount);
+  return { nationId: nation.id, status: inserted.status === 'skipped' ? 'skipped' : 'credited', cycleIndex,
+    gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net, treasuryAfter: Number(balance?.treasury ?? nation.treasury) };
 }
 
 export interface TxRow {

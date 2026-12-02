@@ -35,8 +35,11 @@ beforeAll(async () => {
                       VALUES (?, 10000, 0.1, 10500, 'active', ?, ?)`, nationId, now - 100, now + 100);
   // Older installations might have initialized only part of their market.
   await run(world.db, `DELETE FROM equipment_templates WHERE code IN ('bauxite_mine', 'car_factory')`);
-  const migration = MIGRATIONS.find((m) => m.name === '0021_nation_damage_and_industry.sql')!;
-  await execScript(world.db, migration.sql);
+  // A deployed worker uses the full current schema, so exercise *all* new
+  // migrations against the populated old database before invoking new code.
+  const start = MIGRATIONS.findIndex((m) => m.name === '0021_nation_damage_and_industry.sql');
+  for (const migration of MIGRATIONS.slice(start)) await execScript(world.db, migration.sql);
+  expect((await world.db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
   token = (await world.login(TID)).token;
 }, 240_000);
 

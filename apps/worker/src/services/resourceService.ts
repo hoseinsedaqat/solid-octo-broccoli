@@ -21,6 +21,52 @@ const partnerDef = (key: string) => TRADE_PARTNERS.find((p) => p.key === key) ??
 const recipeDef = (key: string) => REFINERY_RECIPES.find((r) => r.key === key) ?? null;
 const contractTypeDef = (key: string) => CONTRACT_TYPES.find((t) => t.key === key) ?? null;
 
+const EXTRACTION_SECONDS = 1_800;
+type ResourceConfirmGuard = { userId: number };
+const mineCode: Record<string, string> = { oil: 'oil_field', gas: '', iron: 'iron_mine', gold: 'gold_mine', uranium: 'uranium_mine', diamond: 'diamond_mine' };
+const requestKey = (id?: string) => {
+  const key = id ?? uuid();
+  if (!/^[a-zA-Z0-9_-]{16,80}$/.test(key)) throw ApiError.validation('شناسه درخواست نامعتبر است.');
+  return key;
+};
+
+async function ensureResourceWells(db: Db, nationId: number, now: number) {
+  await db.batch([
+    sql`INSERT OR IGNORE INTO nation_resource_facilities (nation_id, resource_key, active_wells, updated_at)
+      VALUES (${nationId}, 'oil', 5, ${now})`,
+    sql`INSERT OR IGNORE INTO nation_resource_facilities (nation_id, resource_key, active_wells, updated_at)
+      VALUES (${nationId}, 'gas', 6, ${now})`,
+  ]);
+}
+
+interface ResourceAction { id: string; nation_id: number; request_id: string; kind: string; item_key: string; partner_key: string | null; unit_price: number | null; quantity: number; amount: number; created_at: number }
+async function existingResourceAction(db: Db, nationId: number, requestId: string, kind: string, key: string, quantity: number, partner: string | null = null): Promise<ResourceAction | null> {
+  const row = await db.first<ResourceAction>(sql`SELECT * FROM resource_actions WHERE nation_id = ${nationId} AND request_id = ${requestId}`);
+  if (row && (row.kind !== kind || row.item_key !== key || Number(row.quantity) !== quantity || (row.partner_key ?? null) !== partner)) {
+    throw ApiError.conflict('شناسه درخواست قبلاً برای عملیاتی دیگر استفاده شده است.');
+  }
+  return row;
+}
+
+/** Settle each extraction exactly once; both the claim and stock credit are atomic. */
+export async function settleExtractions(db: Db, nationId: number, now = nowSeconds()): Promise<number> {
+  const due = await db.all<{ id: string; resource_key: string; quantity: number }>(sql`SELECT id, resource_key, quantity FROM nation_extraction_ops
+    WHERE nation_id = ${nationId} AND settled_at IS NULL AND completes_at <= ${now} ORDER BY completes_at, id`);
+  let count = 0;
+  for (const op of due) {
+    const marker = uuid();
+    const result = await db.batch([
+      sql`UPDATE nation_extraction_ops SET settled_at = ${now}, completion_key = ${marker}
+        WHERE id = ${op.id} AND nation_id = ${nationId} AND settled_at IS NULL AND completes_at <= ${now} RETURNING id`,
+      sql`INSERT INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at)
+        SELECT nation_id, resource_key, 0, quantity, ${now} FROM nation_extraction_ops WHERE id = ${op.id} AND completion_key = ${marker}
+        ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + excluded.stock, updated_at = excluded.updated_at`,
+    ]);
+    if (result[0]?.results?.length) count++;
+  }
+  return count;
+}
+
 async function stockOf(db: Db, nationId: number, key: string): Promise<number> {
   const row = await db.first<{ stock: number }>(sql`SELECT stock FROM nation_resources WHERE nation_id = ${nationId} AND resource_key = ${key}`);
   return Number(row?.stock ?? 0);
@@ -46,66 +92,58 @@ async function ledger(
   );
 }
 
-/** عملیات پالایش سررسیدشده را تسویه می‌کند (تسویهٔ تنبل — idempotent) */
+/** Claim and credit each refinery output together, including legacy operations. */
 export async function settleRefineries(db: Db, nationId: number, now = nowSeconds()): Promise<number> {
-  const due = await db.all<{ id: number; output_key: string; output_qty: number }>(
-    sql`SELECT id, output_key, output_qty FROM nation_refinery_ops WHERE nation_id = ${nationId} AND settled_at IS NULL AND completes_at <= ${now}`,
-  );
-  if (due.length === 0) return 0;
-  const batch: ReturnType<typeof sql>[] = [];
+  const due = await db.all<{ id: number }>(sql`SELECT id FROM nation_refinery_ops WHERE nation_id = ${nationId} AND settled_at IS NULL AND completes_at <= ${now}`);
+  let count = 0;
   for (const op of due) {
-    batch.push(
-      sql`UPDATE nation_refinery_ops SET settled_at = ${now} WHERE id = ${op.id} AND settled_at IS NULL`,
+    const marker = uuid();
+    const result = await db.batch([
+      sql`UPDATE nation_refinery_ops SET settled_at = ${now}, completion_key = ${marker}
+        WHERE id = ${op.id} AND nation_id = ${nationId} AND settled_at IS NULL AND completes_at <= ${now} RETURNING id`,
       sql`INSERT INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at)
-           VALUES (${nationId}, ${op.output_key}, 0, ${op.output_qty}, ${now})
-           ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + ${op.output_qty}, updated_at = ${now}`,
-    );
+        SELECT nation_id, output_key, 0, output_qty, ${now} FROM nation_refinery_ops WHERE id = ${op.id} AND completion_key = ${marker}
+        ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + excluded.stock, updated_at = excluded.updated_at`,
+    ]);
+    if (result[0]?.results?.length) count++;
   }
-  await db.batch(batch);
-  return due.length;
+  return count;
 }
 
-/** قراردادهای آتی سررسیدشده را تسویه می‌کند: صادرات → پول خزانه؛ واردات → کالا در انبار */
+/** Settle each due contract with a unique claim marker in the same transaction. */
 export async function settleContracts(db: Db, nationId: number, now = nowSeconds()): Promise<number> {
-  const nation = await db.first<NationRow>(sql`SELECT * FROM nations WHERE id = ${nationId}`);
-  if (!nation) return 0;
-  const due = await db.all<{ id: number; side: string; resource_key: string; quantity: number; unit_price: number; total: number; partner_key: string }>(
-    sql`SELECT id, side, resource_key, quantity, unit_price, total, partner_key FROM nation_contracts
-         WHERE nation_id = ${nationId} AND status = 'active' AND completes_at <= ${now}`,
-  );
-  if (due.length === 0) return 0;
-  for (const c of due) {
-    const batch: ReturnType<typeof sql>[] = [];
-    batch.push(sql`UPDATE nation_contracts SET status = 'completed', settled_at = ${now} WHERE id = ${c.id} AND status = 'active'`);
-    if (c.side === 'export') {
-      batch.push(sql`UPDATE nations SET treasury = treasury + ${c.total}, updated_at = ${now} WHERE id = ${nationId}`);
-      batch.push(
-        sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
-                                      idempotency_key, reference_type, reference_id, reason, meta, created_at)
-             VALUES (${uuid()}, ${nationId}, 'contract', ${c.total}, ${nation.treasury}, ${nation.treasury + c.total}, 'coin',
-                     ${`contract-settle:${c.id}`}, 'contract', ${c.id},
-                     ${`تسویه قرارداد صادرات ${c.quantity.toLocaleString('en-US')} واحد ${c.resource_key}`},
-                     ${JSON.stringify({ side: 'export', resourceKey: c.resource_key, quantity: c.quantity, unitPrice: c.unit_price })}, ${now})`,
-      );
-      batch.push(sql`UPDATE nation_economy SET total_income = total_income + ${c.total}, updated_at = ${now} WHERE nation_id = ${nationId}`);
-    } else {
-      batch.push(
-        sql`INSERT INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at)
-             VALUES (${nationId}, ${c.resource_key}, 0, ${c.quantity}, ${now})
-             ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + ${c.quantity}, updated_at = ${now}`,
-      );
-    }
-    batch.push(
+  const due = await db.all<{ id: number }>(sql`SELECT id FROM nation_contracts WHERE nation_id = ${nationId} AND status = 'active' AND completes_at <= ${now}`);
+  let count = 0;
+  for (const contract of due) {
+    const marker = uuid(); const txKey = `contract-settle:${contract.id}`;
+    const result = await db.batch([
+      sql`UPDATE nation_contracts SET status = 'completed', settled_at = ${now}, completion_key = ${marker}
+        WHERE id = ${contract.id} AND nation_id = ${nationId} AND status = 'active' AND completes_at <= ${now} RETURNING id`,
+      sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key,
+        reference_type, reference_id, reason, meta, created_at)
+        SELECT ${uuid()}, n.id, 'contract', c.total, n.treasury, n.treasury + c.total, 'coin', ${txKey}, 'contract', c.id,
+          'تسویه قرارداد صادرات', json_object('side', c.side, 'resourceKey', c.resource_key, 'quantity', c.quantity, 'unitPrice', c.unit_price), ${now}
+        FROM nation_contracts c JOIN nations n ON n.id = c.nation_id WHERE c.id = ${contract.id} AND c.completion_key = ${marker} AND c.side = 'export'`,
+      sql`UPDATE nations SET treasury = (SELECT balance_after FROM transactions WHERE idempotency_key = ${txKey}), updated_at = ${now}
+        WHERE id = ${nationId} AND EXISTS (SELECT 1 FROM nation_contracts WHERE id = ${contract.id} AND completion_key = ${marker} AND side = 'export')`,
+      sql`UPDATE nation_economy SET total_income = total_income + (SELECT total FROM nation_contracts WHERE id = ${contract.id}), updated_at = ${now}
+        WHERE nation_id = ${nationId} AND EXISTS (SELECT 1 FROM nation_contracts WHERE id = ${contract.id} AND completion_key = ${marker} AND side = 'export')`,
+      sql`INSERT INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at)
+        SELECT nation_id, resource_key, 0, quantity, ${now} FROM nation_contracts WHERE id = ${contract.id} AND completion_key = ${marker} AND side = 'import'
+        ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + excluded.stock, updated_at = excluded.updated_at`,
       sql`INSERT INTO trade_log (nation_id, kind, resource_key, partner_key, quantity, unit_price, total, created_at)
-           VALUES (${nationId}, 'contract_settle', ${c.resource_key}, ${c.partner_key}, ${c.quantity}, ${c.unit_price}, ${c.total}, ${now})`,
-    );
-    await db.batch(batch);
+        SELECT nation_id, 'contract_settle', resource_key, partner_key, quantity, unit_price, total, ${now}
+        FROM nation_contracts WHERE id = ${contract.id} AND completion_key = ${marker}`,
+    ]);
+    if (result[0]?.results?.length) count++;
   }
-  return due.length;
+  return count;
 }
 
 /** وضعیت کامل منابع کشور — با تسویهٔ تنبل پالایشگاه و قراردادها */
 export async function resourceState(db: Db, nation: NationRow, now = nowSeconds()) {
+  await ensureResourceWells(db, nation.id, now);
+  await settleExtractions(db, nation.id, now);
   await settleRefineries(db, nation.id, now);
   await settleContracts(db, nation.id, now);
 
@@ -117,6 +155,16 @@ export async function resourceState(db: Db, nation: NationRow, now = nowSeconds(
   const fresh = await db.first<{ treasury: number }>(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
   const treasury = Number(fresh?.treasury ?? nation.treasury);
 
+  const facilities = await db.all<{ resource_key: string; active_wells: number }>(sql`SELECT resource_key, active_wells FROM nation_resource_facilities WHERE nation_id = ${nation.id}`);
+  const mines = await db.all<{ code: string; quantity: number }>(sql`SELECT t.code, i.quantity FROM nation_inventory i JOIN equipment_templates t ON t.id = i.template_id
+    JOIN equipment_categories c ON c.id = t.category_id WHERE i.nation_id = ${nation.id} AND c.key = 'mines' AND t.is_active = 1`);
+  const extractionOps = (await db.all<{ id: string; resource_key: string; quantity: number; completes_at: number }>(sql`SELECT id, resource_key, quantity, completes_at
+    FROM nation_extraction_ops WHERE nation_id = ${nation.id} AND settled_at IS NULL ORDER BY completes_at`)).map((op) => ({
+      id: op.id, resourceKey: op.resource_key, quantity: Number(op.quantity), completesAt: toIso(Number(op.completes_at)),
+      completesInSeconds: Math.max(0, Number(op.completes_at) - now),
+    }));
+  const activeWells = (key: string) => Number(facilities.find((f) => f.resource_key === key)?.active_wells ?? 0)
+    + Number(mines.find((m) => m.code === mineCode[key])?.quantity ?? 0);
   const resources = RESOURCES.map((r) => ({
     key: r.key,
     emoji: r.emoji,
@@ -124,8 +172,8 @@ export async function resourceState(db: Db, nation: NationRow, now = nowSeconds(
     unitFa: r.unitFa,
     market: r.market,
     extractCost: r.extractCost,
-    capacity: r.capacity,
-    wells: r.wells,
+    capacity: Math.floor(r.capacity * activeWells(r.key) / r.wells),
+    wells: activeWells(r.key),
     reserves: byKey.get(r.key)?.reserves ?? 0,
     stock: byKey.get(r.key)?.stock ?? 0,
   }));
@@ -171,6 +219,7 @@ export async function resourceState(db: Db, nation: NationRow, now = nowSeconds(
     resources,
     products,
     refineryOps,
+    extractionOps,
     tradeTotals: {
       exportTotal: Number(tradeTotals?.export_total ?? 0),
       importTotal: Number(tradeTotals?.import_total ?? 0),
@@ -182,119 +231,224 @@ export async function resourceState(db: Db, nation: NationRow, now = nowSeconds(
   };
 }
 
-/** استخراج از میدان — هزینه ثابت هر عملیات، مقدار در هر عملیات ≤ ظرفیت */
-export async function extract(db: Db, nation: NationRow, key: string, amount: number, now = nowSeconds()) {
+/** Begin timed extraction; reserves and money are reserved immediately. */
+export async function extract(db: Db, nation: NationRow, key: string, amount: number, now = nowSeconds(), idempotencyKey?: string, guard?: ResourceConfirmGuard) {
   const def = resourceDef(key);
   if (!def) throw ApiError.validation('منبع انتخاب‌شده معتبر نیست.');
-  const qty = Math.floor(Number(amount));
-  if (!Number.isFinite(qty) || qty <= 0) throw ApiError.validation('مقدار استخراج نامعتبر است.');
-  if (qty > def.capacity) throw ApiError.validation(`حداکثر ظرفیت هر عملیات ${def.capacity.toLocaleString('en-US')} واحد است.`);
-  if (nation.treasury < def.extractCost) throw ApiError.validation('موجودی ناکافی است.');
-  const row = await db.first<{ reserves: number }>(sql`SELECT reserves FROM nation_resources WHERE nation_id = ${nation.id} AND resource_key = ${def.key}`);
-  const reserves = Number(row?.reserves ?? 0);
-  if (reserves < qty) throw ApiError.validation('ذخایر این منبع کافی نیست.');
-
-  const batch: ReturnType<typeof sql>[] = [
-    sql`UPDATE nation_resources SET reserves = reserves - ${qty}, stock = stock + ${qty}, updated_at = ${now}
-         WHERE nation_id = ${nation.id} AND resource_key = ${def.key} AND reserves >= ${qty}`,
-    sql`UPDATE nations SET treasury = treasury - ${def.extractCost}, updated_at = ${now} WHERE id = ${nation.id}`,
-  ];
-  await ledger(batch, nation, 'resource_extract', -def.extractCost, `استخراج ${qty.toLocaleString('en-US')} ${def.unitFa} ${def.nameFa}`, 'resource', null, now, { resourceKey: def.key, quantity: qty });
-  batch.push(sql`UPDATE nation_economy SET total_spent = total_spent + ${def.extractCost}, updated_at = ${now} WHERE nation_id = ${nation.id}`);
-  await db.batch(batch);
-  await audit(db, { actor: null, action: 'resource.extract', targetType: 'nation', targetId: nation.id, before: { reserves, treasury: nation.treasury }, after: { reserves: reserves - qty, stockDelta: qty }, reason: `استخراج ${def.nameFa}` });
-  return { resourceKey: def.key, extracted: qty, cost: def.extractCost, reservesLeft: reserves - qty };
-}
-
-/** فروش در بازار منابع — اگر شریک تجاری داده شود، در لاگ تجارت ثبت می‌شود */
-export async function sellResource(db: Db, nation: NationRow, key: string, amount: number, partnerKey: string | null = null, now = nowSeconds()) {
-  const def = resourceDef(key);
-  if (!def) throw ApiError.validation('منبع انتخاب‌شده معتبر نیست.');
-  const qty = Number(amount);
-  if (!Number.isFinite(qty) || qty <= 0) throw ApiError.validation('مقدار فروش نامعتبر است.');
-  const income = Math.floor(qty * def.market);
-  const stock = await stockOf(db, nation.id, def.key);
-  if (stock < qty) throw ApiError.validation('موجودی این منبع در انبار کافی نیست.');
-
-  const isTrade = partnerKey !== null && partnerDef(partnerKey) !== null;
-  const batch: ReturnType<typeof sql>[] = [
-    sql`UPDATE nation_resources SET stock = stock - ${qty}, updated_at = ${now}
-         WHERE nation_id = ${nation.id} AND resource_key = ${def.key} AND stock >= ${qty}`,
-    sql`UPDATE nations SET treasury = treasury + ${income}, updated_at = ${now} WHERE id = ${nation.id}`,
-  ];
-  await ledger(batch, nation, isTrade ? 'trade_export' : 'resource_sale', income,
-    `${isTrade ? 'صادرات' : 'فروش'} ${qty.toLocaleString('en-US')} ${def.unitFa} ${def.nameFa}`,
-    'resource', null, now, { resourceKey: def.key, quantity: qty, unitPrice: def.market, partnerKey: partnerKey ?? undefined });
-  batch.push(sql`UPDATE nation_economy SET total_income = total_income + ${income}, updated_at = ${now} WHERE nation_id = ${nation.id}`);
-  if (isTrade && partnerKey) {
-    batch.push(
-      sql`INSERT INTO trade_log (nation_id, kind, resource_key, partner_key, quantity, unit_price, total, created_at)
-           VALUES (${nation.id}, 'export', ${def.key}, ${partnerKey}, ${qty}, ${def.market}, ${income}, ${now})`,
-    );
+  const qty = Number(amount); const requestId = requestKey(idempotencyKey);
+  if (!Number.isSafeInteger(qty) || qty <= 0 || qty > 1_000_000_000) throw ApiError.validation('مقدار استخراج باید عدد صحیح مثبت باشد.');
+  const previous = await existingResourceAction(db, nation.id, requestId, 'extract', key, qty);
+  if (previous) return extractionResult(db, previous, now);
+  await ensureResourceWells(db, nation.id, now);
+  await settleExtractions(db, nation.id, now);
+  const id = uuid(); const txKey = `resource:${nation.id}:${requestId}`;
+  const result = await db.batch([
+    sql`INSERT OR IGNORE INTO resource_actions (id, nation_id, request_id, kind, item_key, quantity, amount, created_at)
+      SELECT ${id}, n.id, ${requestId}, 'extract', ${def.key}, ${qty}, ${def.extractCost}, ${now}
+      FROM nations n JOIN nation_resources r ON r.nation_id = n.id AND r.resource_key = ${def.key}
+      WHERE n.id = ${nation.id} AND n.owner_user_id = ${nation.owner_user_id} AND n.status NOT IN ('dissolved','banned','frozen')
+        AND n.treasury >= ${def.extractCost} AND r.reserves >= ${qty}
+        AND ${qty} <= CAST(${def.capacity} * (COALESCE((SELECT active_wells FROM nation_resource_facilities
+          WHERE nation_id = n.id AND resource_key = ${def.key}), 0) + COALESCE((SELECT SUM(i.quantity) FROM nation_inventory i
+          JOIN equipment_templates t ON t.id = i.template_id JOIN equipment_categories c ON c.id = t.category_id
+          WHERE i.nation_id = n.id AND c.key = 'mines' AND t.is_active = 1 AND t.code = ${mineCode[def.key]}), 0)) / ${def.wells} AS INTEGER)
+        AND NOT EXISTS (SELECT 1 FROM nation_extraction_ops WHERE nation_id = n.id AND resource_key = ${def.key} AND settled_at IS NULL)
+        AND (${guard?.userId ?? null} IS NULL OR EXISTS (SELECT 1 FROM bot_flow_states f WHERE f.user_id = ${guard?.userId ?? null}
+          AND f.nation_id = n.id AND f.state = 'resource:confirm' AND (f.expires_at IS NULL OR f.expires_at > ${now}) AND json_valid(f.data)
+          AND json_extract(f.data, '$.token') = ${requestId} AND json_extract(f.data, '$.kind') = 'extract'
+          AND json_extract(f.data, '$.key') = ${def.key} AND json_extract(f.data, '$.qty') = ${qty}))
+      RETURNING id`,
+    sql`INSERT INTO nation_extraction_ops (id, nation_id, resource_key, quantity, started_at, completes_at)
+      SELECT id, nation_id, item_key, quantity, ${now}, ${now + EXTRACTION_SECONDS} FROM resource_actions WHERE id = ${id}`,
+    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key, reference_type, reason, meta, created_at)
+      SELECT ${uuid()}, n.id, 'resource_extract', -a.amount, n.treasury, n.treasury - a.amount, 'coin', ${txKey}, 'resource_extraction',
+        ${`استخراج ${def.nameFa}`}, json_object('actionId', a.id, 'resourceKey', a.item_key, 'quantity', a.quantity), ${now}
+      FROM resource_actions a JOIN nations n ON n.id = a.nation_id WHERE a.id = ${id}`,
+    sql`UPDATE nations SET treasury = (SELECT balance_after FROM transactions WHERE idempotency_key = ${txKey}), updated_at = ${now}
+      WHERE id = ${nation.id} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+    sql`UPDATE nation_resources SET reserves = reserves - ${qty}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND resource_key = ${def.key} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+    sql`UPDATE nation_economy SET total_spent = total_spent + ${def.extractCost}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+    sql`INSERT INTO audit_logs (action, target_type, target_id, after_json, created_at)
+      SELECT 'resource.extract_started', 'nation', ${nation.id}, meta, ${now} FROM transactions WHERE idempotency_key = ${txKey}`,
+    sql`DELETE FROM bot_flow_states WHERE user_id = ${guard?.userId ?? null} AND nation_id = ${nation.id} AND state = 'resource:confirm'
+      AND json_valid(data) AND json_extract(data, '$.token') = ${requestId} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+  ]);
+  if (!result[0]?.results?.length) {
+    const replay = await existingResourceAction(db, nation.id, requestId, 'extract', key, qty);
+    if (replay) return extractionResult(db, replay, now);
+    throw ApiError.conflict('ذخایر، ظرفیت تأسیسات فعال یا موجودی کافی نیست، یا استخراج همین منبع در جریان است.');
   }
-  await db.batch(batch);
-  await audit(db, { actor: null, action: isTrade ? 'trade.export' : 'resource.sell', targetType: 'nation', targetId: nation.id, before: { stock, treasury: nation.treasury }, after: { stock: stock - qty, treasury: nation.treasury + income }, reason: `${isTrade ? 'صادرات' : 'فروش'} ${def.nameFa}` });
-  return { resourceKey: def.key, sold: qty, unitPrice: def.market, total: income, treasury: nation.treasury + income };
+  const action = await existingResourceAction(db, nation.id, requestId, 'extract', key, qty);
+  return extractionResult(db, action!, now);
+}
+async function extractionResult(db: Db, action: ResourceAction, now: number) {
+  const op = await db.first<{ completes_at: number; settled_at: number | null }>(sql`SELECT completes_at, settled_at FROM nation_extraction_ops WHERE id = ${action.id}`);
+  const reserves = await db.first<{ reserves: number }>(sql`SELECT reserves FROM nation_resources WHERE nation_id = ${action.nation_id} AND resource_key = ${action.item_key}`);
+  return { resourceKey: action.item_key, extracted: Number(action.quantity), cost: Number(action.amount), reservesLeft: Number(reserves?.reserves ?? 0),
+    operationId: action.id, completesAt: toIso(Number(op?.completes_at ?? action.created_at + EXTRACTION_SECONDS)),
+    completesInSeconds: op?.settled_at ? 0 : Math.max(0, Number(op?.completes_at ?? action.created_at + EXTRACTION_SECONDS) - now) };
 }
 
-/** واردات از شرکای تجاری — قیمت بازار + هزینهٔ حمل ثابت */
-export async function importResource(db: Db, nation: NationRow, key: string, quantity: number, partnerKey: string, now = nowSeconds()) {
+/** Sell once at the authoritative market price, checking stock in the same transaction. */
+export async function sellResource(db: Db, nation: NationRow, key: string, amount: number, partnerKey: string | null = null, now = nowSeconds(), idempotencyKey?: string, guard?: ResourceConfirmGuard) {
+  const def = resourceDef(key);
+  if (!def) throw ApiError.validation('منبع انتخاب‌شده معتبر نیست.');
+  if (partnerKey && !partnerDef(partnerKey)) throw ApiError.validation('شریک تجاری معتبر نیست.');
+  const qty = Number(amount); const requestId = requestKey(idempotencyKey);
+  if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000_000 || !Number.isSafeInteger(Math.floor(qty * def.market))) throw ApiError.validation('مقدار فروش نامعتبر است.');
+  const income = Math.floor(qty * def.market);
+  if (income <= 0) throw ApiError.validation('ارزش فروش باید مثبت باشد.');
+  const previous = await existingResourceAction(db, nation.id, requestId, 'sell', key, qty, partnerKey);
+  if (previous) return saleResult(db, previous, def.market);
+  await settleExtractions(db, nation.id, now);
+  const id = uuid(); const txKey = `resource:${nation.id}:${requestId}`;
+  const result = await db.batch([
+    sql`INSERT OR IGNORE INTO resource_actions (id, nation_id, request_id, kind, item_key, partner_key, unit_price, quantity, amount, created_at)
+      SELECT ${id}, n.id, ${requestId}, 'sell', ${key}, ${partnerKey}, ${def.market}, ${qty}, ${income}, ${now}
+      FROM nations n JOIN nation_resources r ON r.nation_id = n.id AND r.resource_key = ${key}
+      WHERE n.id = ${nation.id} AND n.owner_user_id = ${nation.owner_user_id} AND n.status NOT IN ('dissolved','banned','frozen')
+        AND r.stock >= ${qty} AND n.treasury + ${income} <= ${Number.MAX_SAFE_INTEGER}
+        AND (${guard?.userId ?? null} IS NULL OR EXISTS (SELECT 1 FROM bot_flow_states f WHERE f.user_id = ${guard?.userId ?? null}
+          AND f.nation_id = n.id AND f.state = 'resource:confirm' AND (f.expires_at IS NULL OR f.expires_at > ${now}) AND json_valid(f.data)
+          AND json_extract(f.data, '$.token') = ${requestId} AND json_extract(f.data, '$.kind') = 'sell'
+          AND json_extract(f.data, '$.key') = ${key} AND json_extract(f.data, '$.qty') = ${qty})) RETURNING id`,
+    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key, reference_type, reason, meta, created_at)
+      SELECT ${uuid()}, n.id, ${partnerKey ? 'trade_export' : 'resource_sale'}, a.amount, n.treasury, n.treasury + a.amount, 'coin', ${txKey}, 'resource_sale',
+        ${`${partnerKey ? 'صادرات' : 'فروش'} ${def.nameFa}`}, json_object('actionId', a.id, 'resourceKey', a.item_key, 'quantity', a.quantity, 'unitPrice', ${def.market}, 'partnerKey', a.partner_key), ${now}
+      FROM resource_actions a JOIN nations n ON n.id = a.nation_id WHERE a.id = ${id}`,
+    sql`UPDATE nation_resources SET stock = stock - ${qty}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND resource_key = ${key} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+    sql`UPDATE nations SET treasury = (SELECT balance_after FROM transactions WHERE idempotency_key = ${txKey}), updated_at = ${now}
+      WHERE id = ${nation.id} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+    sql`UPDATE nation_economy SET total_income = total_income + ${income}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+    sql`INSERT INTO trade_log (nation_id, kind, resource_key, partner_key, quantity, unit_price, total, created_at)
+      SELECT nation_id, 'export', item_key, partner_key, quantity, ${def.market}, amount, ${now}
+      FROM resource_actions WHERE id = ${id} AND partner_key IS NOT NULL`,
+    sql`INSERT INTO audit_logs (action, target_type, target_id, after_json, created_at)
+      SELECT ${partnerKey ? 'trade.export' : 'resource.sell'}, 'nation', ${nation.id}, meta, ${now} FROM transactions WHERE idempotency_key = ${txKey}`,
+    sql`DELETE FROM bot_flow_states WHERE user_id = ${guard?.userId ?? null} AND nation_id = ${nation.id} AND state = 'resource:confirm'
+      AND json_valid(data) AND json_extract(data, '$.token') = ${requestId} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+  ]);
+  if (!result[0]?.results?.length) {
+    const replay = await existingResourceAction(db, nation.id, requestId, 'sell', key, qty, partnerKey);
+    if (replay) return saleResult(db, replay, def.market);
+    throw ApiError.conflict('موجودی منبع یا وضعیت کشور برای این فروش کافی نیست.');
+  }
+  const action = await existingResourceAction(db, nation.id, requestId, 'sell', key, qty, partnerKey);
+  return saleResult(db, action!, def.market);
+}
+async function saleResult(db: Db, action: ResourceAction, unitPrice: number) {
+  const fresh = await db.first<{ treasury: number }>(sql`SELECT treasury FROM nations WHERE id = ${action.nation_id}`);
+  return { resourceKey: action.item_key, sold: Number(action.quantity), unitPrice: Number(action.unit_price ?? unitPrice), total: Number(action.amount), treasury: Number(fresh?.treasury ?? 0), operationId: action.id };
+}
+
+/** Buy at the market price; the request, debit, resource credit and ledger commit together. */
+export async function importResource(db: Db, nation: NationRow, key: string, quantity: number, partnerKey: string, now = nowSeconds(), idempotencyKey?: string) {
   const def = resourceDef(key);
   if (!def) throw ApiError.validation('منبع انتخاب‌شده معتبر نیست.');
   const partner = partnerDef(partnerKey);
   if (!partner) throw ApiError.validation('کشور فروشنده معتبر نیست.');
-  const qty = Number(quantity);
-  if (!Number.isFinite(qty) || qty <= 0) throw ApiError.validation('مقدار خرید نامعتبر است.');
-  const goods = Math.floor(qty * def.market);
-  const total = goods + IMPORT_SHIPPING_FEE;
-  if (nation.treasury < total) throw ApiError.validation('موجودی ناکافی است.');
-
-  const batch: ReturnType<typeof sql>[] = [
-    sql`UPDATE nations SET treasury = treasury - ${total}, updated_at = ${now} WHERE id = ${nation.id}`,
+  const qty = Number(quantity); const requestId = requestKey(idempotencyKey);
+  const goods = Math.floor(qty * def.market); const total = goods + IMPORT_SHIPPING_FEE;
+  if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000_000 || !Number.isSafeInteger(total) || total <= 0) throw ApiError.validation('مقدار خرید نامعتبر است.');
+  const previous = await existingResourceAction(db, nation.id, requestId, 'import', key, qty, partnerKey);
+  if (previous) return importResult(db, previous);
+  const id = uuid(); const txKey = `resource:${nation.id}:${requestId}`;
+  const result = await db.batch([
+    sql`INSERT OR IGNORE INTO resource_actions (id, nation_id, request_id, kind, item_key, partner_key, unit_price, quantity, amount, created_at)
+      SELECT ${id}, n.id, ${requestId}, 'import', ${key}, ${partnerKey}, ${def.market}, ${qty}, ${total}, ${now}
+      FROM nations n WHERE n.id = ${nation.id} AND n.owner_user_id = ${nation.owner_user_id}
+        AND n.status NOT IN ('dissolved','banned','frozen') AND n.treasury >= ${total} RETURNING id`,
+    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key, reference_type, reason, meta, created_at)
+      SELECT ${uuid()}, n.id, 'trade_import', -a.amount, n.treasury, n.treasury - a.amount, 'coin', ${txKey}, 'trade',
+        ${`واردات ${def.nameFa} از ${partner.nameFa}`}, json_object('actionId', a.id, 'resourceKey', a.item_key, 'quantity', a.quantity, 'unitPrice', a.unit_price, 'shippingFee', ${IMPORT_SHIPPING_FEE}, 'partnerKey', a.partner_key), ${now}
+      FROM resource_actions a JOIN nations n ON n.id = a.nation_id WHERE a.id = ${id}`,
+    sql`UPDATE nations SET treasury = (SELECT balance_after FROM transactions WHERE idempotency_key = ${txKey}), updated_at = ${now}
+      WHERE id = ${nation.id} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
     sql`INSERT INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at)
-         VALUES (${nation.id}, ${def.key}, 0, ${qty}, ${now})
-         ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + ${qty}, updated_at = ${now}`,
-  ];
-  await ledger(batch, nation, 'trade_import', -total,
-    `واردات ${qty.toLocaleString('en-US')} ${def.unitFa} ${def.nameFa} از ${partner.nameFa}`,
-    'trade', null, now, { resourceKey: def.key, quantity: qty, unitPrice: def.market, shippingFee: IMPORT_SHIPPING_FEE, partnerKey });
-  batch.push(sql`UPDATE nation_economy SET total_spent = total_spent + ${total}, updated_at = ${now} WHERE nation_id = ${nation.id}`);
-  batch.push(
+      SELECT nation_id, item_key, 0, quantity, ${now} FROM resource_actions WHERE id = ${id}
+      ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + excluded.stock, updated_at = excluded.updated_at`,
+    sql`UPDATE nation_economy SET total_spent = total_spent + ${total}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
     sql`INSERT INTO trade_log (nation_id, kind, resource_key, partner_key, quantity, unit_price, total, created_at)
-         VALUES (${nation.id}, 'import', ${def.key}, ${partnerKey}, ${qty}, ${def.market}, ${total}, ${now})`,
-  );
-  await db.batch(batch);
-  await audit(db, { actor: null, action: 'trade.import', targetType: 'nation', targetId: nation.id, before: { treasury: nation.treasury }, after: { treasury: nation.treasury - total }, reason: `واردات ${def.nameFa} از ${partner.nameFa}` });
-  return { resourceKey: def.key, quantity: qty, goods, shippingFee: IMPORT_SHIPPING_FEE, total, treasury: nation.treasury - total };
+      SELECT nation_id, 'import', item_key, partner_key, quantity, unit_price, amount, ${now} FROM resource_actions WHERE id = ${id}`,
+    sql`INSERT INTO audit_logs (action, target_type, target_id, after_json, created_at)
+      SELECT 'trade.import', 'nation', ${nation.id}, meta, ${now} FROM transactions WHERE idempotency_key = ${txKey}`,
+  ]);
+  if (!result[0]?.results?.length) {
+    const replay = await existingResourceAction(db, nation.id, requestId, 'import', key, qty, partnerKey);
+    if (replay) return importResult(db, replay);
+    throw ApiError.conflict('موجودی خزانه یا وضعیت کشور برای این خرید کافی نیست.');
+  }
+  return importResult(db, (await existingResourceAction(db, nation.id, requestId, 'import', key, qty, partnerKey))!);
+}
+async function importResult(db: Db, action: ResourceAction) {
+  const fresh = await db.first<{ treasury: number }>(sql`SELECT treasury FROM nations WHERE id = ${action.nation_id}`);
+  return { resourceKey: action.item_key, quantity: Number(action.quantity), goods: Number(action.amount) - IMPORT_SHIPPING_FEE,
+    shippingFee: IMPORT_SHIPPING_FEE, total: Number(action.amount), treasury: Number(fresh?.treasury ?? 0), operationId: action.id };
 }
 
-/** شروع یک عملیات پالایش — ۳۰ دقیقه تا تسویهٔ تنبل */
-export async function startRefinery(db: Db, nation: NationRow, recipeKey: string, now = nowSeconds()) {
+/** Begin a timed refinery operation with an explicit input amount. */
+export async function startRefinery(db: Db, nation: NationRow, recipeKey: string, now = nowSeconds(), quantity?: number, idempotencyKey?: string, guard?: ResourceConfirmGuard) {
   const recipe = recipeDef(recipeKey);
   if (!recipe) throw ApiError.validation('دستور پالایش انتخاب‌شده معتبر نیست.');
-  const stock = await stockOf(db, nation.id, recipe.inputKey);
-  if (stock < recipe.inputQty) throw ApiError.validation('موجودی مادهٔ خام کافی نیست.');
-  if (nation.treasury < recipe.cost) throw ApiError.validation('موجودی ناکافی است.');
-  const inputDef = resourceDef(recipe.inputKey)!;
-
-  const batch: ReturnType<typeof sql>[] = [
-    sql`UPDATE nation_resources SET stock = stock - ${recipe.inputQty}, updated_at = ${now}
-         WHERE nation_id = ${nation.id} AND resource_key = ${recipe.inputKey} AND stock >= ${recipe.inputQty}`,
-    sql`UPDATE nations SET treasury = treasury - ${recipe.cost}, updated_at = ${now} WHERE id = ${nation.id}`,
-    sql`INSERT INTO nation_refinery_ops (nation_id, recipe_key, input_key, input_qty, output_key, output_qty, cost, started_at, completes_at)
-         VALUES (${nation.id}, ${recipe.key}, ${recipe.inputKey}, ${recipe.inputQty}, ${recipe.outputKey}, ${recipe.outputQty}, ${recipe.cost}, ${now}, ${now + recipe.minutes * 60})`,
-  ];
-  await ledger(batch, nation, 'refinery', -recipe.cost,
-    `پالایش ${recipe.inputQty.toLocaleString('en-US')} ${inputDef.unitFa} ${inputDef.nameFa}`,
-    'refinery', null, now, { recipeKey: recipe.key, inputKey: recipe.inputKey, outputKey: recipe.outputKey, outputQty: recipe.outputQty });
-  batch.push(sql`UPDATE nation_economy SET total_spent = total_spent + ${recipe.cost}, updated_at = ${now} WHERE nation_id = ${nation.id}`);
-  await db.batch(batch);
-  await audit(db, { actor: null, action: 'refinery.start', targetType: 'nation', targetId: nation.id, reason: `پالایش ${recipe.key}`, after: { inputQty: recipe.inputQty, cost: recipe.cost } });
-  return { recipeKey: recipe.key, inputKey: recipe.inputKey, inputQty: recipe.inputQty, outputKey: recipe.outputKey, outputQty: recipe.outputQty, cost: recipe.cost, completesInSeconds: recipe.minutes * 60 };
+  const qty = Number(quantity ?? recipe.inputQty); const requestId = requestKey(idempotencyKey);
+  if (!Number.isSafeInteger(qty) || qty < 2 || qty > 1_000_000_000) throw ApiError.validation('مقدار پالایش باید عدد صحیح معتبر باشد.');
+  const output = Math.floor(qty * recipe.outputQty / recipe.inputQty);
+  const cost = Math.ceil(qty * recipe.cost / recipe.inputQty);
+  const previous = await existingResourceAction(db, nation.id, requestId, 'refine', recipe.key, qty);
+  if (previous) return refineryResult(db, previous, now);
+  const id = uuid(); const txKey = `resource:${nation.id}:${requestId}`;
+  const result = await db.batch([
+    sql`INSERT OR IGNORE INTO resource_actions (id, nation_id, request_id, kind, item_key, quantity, amount, created_at)
+      SELECT ${id}, n.id, ${requestId}, 'refine', ${recipe.key}, ${qty}, ${cost}, ${now}
+      FROM nations n JOIN nation_resources r ON r.nation_id = n.id AND r.resource_key = ${recipe.inputKey}
+      WHERE n.id = ${nation.id} AND n.owner_user_id = ${nation.owner_user_id} AND n.status NOT IN ('dissolved','banned','frozen')
+        AND n.treasury >= ${cost} AND r.stock >= ${qty}
+        AND (${guard?.userId ?? null} IS NULL OR EXISTS (SELECT 1 FROM bot_flow_states f WHERE f.user_id = ${guard?.userId ?? null}
+          AND f.nation_id = n.id AND f.state = 'resource:confirm' AND (f.expires_at IS NULL OR f.expires_at > ${now}) AND json_valid(f.data)
+          AND json_extract(f.data, '$.token') = ${requestId} AND json_extract(f.data, '$.kind') = 'refine'
+          AND json_extract(f.data, '$.key') = ${recipe.key} AND json_extract(f.data, '$.qty') = ${qty})) RETURNING id`,
+    sql`INSERT INTO nation_refinery_ops (nation_id, recipe_key, input_key, input_qty, output_key, output_qty, cost, started_at, completes_at, action_id)
+      SELECT nation_id, ${recipe.key}, ${recipe.inputKey}, ${qty}, ${recipe.outputKey}, ${output}, ${cost}, ${now}, ${now + recipe.minutes * 60}, id
+      FROM resource_actions WHERE id = ${id}`,
+    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key, reference_type, reason, meta, created_at)
+      SELECT ${uuid()}, n.id, 'refinery', -a.amount, n.treasury, n.treasury - a.amount, 'coin', ${txKey}, 'resource_refinery',
+        ${`پالایش ${recipe.inputKey}`}, json_object('actionId', a.id, 'recipeKey', a.item_key, 'inputQty', a.quantity, 'outputQty', ${output}), ${now}
+      FROM resource_actions a JOIN nations n ON n.id = a.nation_id WHERE a.id = ${id}`,
+    sql`UPDATE nation_resources SET stock = stock - ${qty}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND resource_key = ${recipe.inputKey} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+    sql`UPDATE nations SET treasury = (SELECT balance_after FROM transactions WHERE idempotency_key = ${txKey}), updated_at = ${now}
+      WHERE id = ${nation.id} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+    sql`UPDATE nation_economy SET total_spent = total_spent + ${cost}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+    sql`INSERT INTO audit_logs (action, target_type, target_id, after_json, created_at)
+      SELECT 'refinery.start', 'nation', ${nation.id}, meta, ${now} FROM transactions WHERE idempotency_key = ${txKey}`,
+    sql`DELETE FROM bot_flow_states WHERE user_id = ${guard?.userId ?? null} AND nation_id = ${nation.id} AND state = 'resource:confirm'
+      AND json_valid(data) AND json_extract(data, '$.token') = ${requestId} AND EXISTS (SELECT 1 FROM resource_actions WHERE id = ${id})`,
+  ]);
+  if (!result[0]?.results?.length) {
+    const replay = await existingResourceAction(db, nation.id, requestId, 'refine', recipe.key, qty);
+    if (replay) return refineryResult(db, replay, now);
+    throw ApiError.conflict('موجودی ماده خام یا خزانه برای پالایش کافی نیست.');
+  }
+  const action = await existingResourceAction(db, nation.id, requestId, 'refine', recipe.key, qty);
+  return refineryResult(db, action!, now);
+}
+async function refineryResult(db: Db, action: ResourceAction, now: number) {
+  const op = await db.first<{ input_key: string; output_key: string; output_qty: number; completes_at: number; settled_at: number | null }>(
+    sql`SELECT input_key, output_key, output_qty, completes_at, settled_at FROM nation_refinery_ops WHERE action_id = ${action.id}`);
+  if (!op) throw ApiError.internal('عملیات پالایش یافت نشد.');
+  return { recipeKey: action.item_key, inputKey: op.input_key, inputQty: Number(action.quantity), outputKey: op.output_key,
+    outputQty: Number(op.output_qty), cost: Number(action.amount), operationId: action.id,
+    completesInSeconds: op.settled_at ? 0 : Math.max(0, Number(op.completes_at) - now) };
 }
 
-/** ایجاد قرارداد آتی ۷ روزه — صادرات: کالا در امضای قرارداد امانت می‌شود؛ واردات: کل مبلغ پرداخت می‌شود */
-export async function createContract(db: Db, nation: NationRow, input: { side: string; contractType: string; resourceKey: string; partnerKey: string; quantity: number }, now = nowSeconds()) {
+/** Start a seven-day contract, reserving the actual goods or money atomically. */
+export async function createContract(db: Db, nation: NationRow, input: { side: string; contractType: string; resourceKey: string; partnerKey: string; quantity: number; requestId?: string }, now = nowSeconds()) {
   const def = resourceDef(String(input.resourceKey));
   if (!def) throw ApiError.validation('منبع معامله معتبر نیست.');
   const type = contractTypeDef(String(input.contractType));
@@ -302,71 +456,67 @@ export async function createContract(db: Db, nation: NationRow, input: { side: s
   const partner = partnerDef(String(input.partnerKey));
   if (!partner) throw ApiError.validation('کشور طرف قرارداد معتبر نیست.');
   if (input.side !== 'export' && input.side !== 'import') throw ApiError.validation('جهت قرارداد معتبر نیست.');
-  const qty = Number(input.quantity);
-  if (!Number.isFinite(qty) || qty <= 0) throw ApiError.validation('مقدار قرارداد نامعتبر است.');
-  const total = Math.floor(qty * def.market);
-  const completesAt = now + CONTRACT_TERM_DAYS * 86400;
-
-  const batch: ReturnType<typeof sql>[] = [];
-  if (input.side === 'export') {
-    const stock = await stockOf(db, nation.id, def.key);
-    if (stock < qty) throw ApiError.validation('موجودی این منبع در انبار کافی نیست.');
-    batch.push(sql`UPDATE nation_resources SET stock = stock - ${qty}, updated_at = ${now}
-                    WHERE nation_id = ${nation.id} AND resource_key = ${def.key} AND stock >= ${qty}`);
-  } else {
-    if (nation.treasury < total) throw ApiError.validation('موجودی ناکافی است.');
-    batch.push(sql`UPDATE nations SET treasury = treasury - ${total}, updated_at = ${now} WHERE id = ${nation.id}`);
-  }
-  batch.push(
-    sql`INSERT INTO nation_contracts (nation_id, side, contract_type, resource_key, partner_key, quantity, unit_price, total, status, created_at, completes_at)
-         VALUES (${nation.id}, ${input.side}, ${type.key}, ${def.key}, ${partner.key}, ${qty}, ${def.market}, ${total}, 'active', ${now}, ${completesAt})`,
-  );
-  if (input.side === 'export') {
-    // امانت کالا پول نیست؛ فقط لاگ
-  } else {
-    await ledger(batch, nation, 'contract', -total,
-      `قرارداد واردات ${qty.toLocaleString('en-US')} ${def.unitFa} ${def.nameFa} از ${partner.nameFa}`,
-      'contract', null, now, { side: 'import', resourceKey: def.key, quantity: qty, unitPrice: def.market });
-    batch.push(sql`UPDATE nation_economy SET total_spent = total_spent + ${total}, updated_at = ${now} WHERE nation_id = ${nation.id}`);
-  }
-  batch.push(
+  const qty = Number(input.quantity); const total = Math.floor(qty * def.market);
+  if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000_000 || !Number.isSafeInteger(total) || total <= 0) throw ApiError.validation('مقدار قرارداد نامعتبر است.');
+  const marker = uuid(); const requestId = requestKey(input.requestId); const txKey = `contract-create:${marker}`;
+  const result = await db.batch([
+    sql`INSERT OR IGNORE INTO nation_contracts (nation_id, side, contract_type, resource_key, partner_key, quantity, unit_price, total, status, created_at, completes_at, completion_key, request_id)
+      SELECT n.id, ${input.side}, ${type.key}, ${def.key}, ${partner.key}, ${qty}, ${def.market}, ${total}, 'active', ${now}, ${now + CONTRACT_TERM_DAYS * 86400}, ${marker}, ${requestId}
+      FROM nations n WHERE n.id = ${nation.id} AND n.owner_user_id = ${nation.owner_user_id} AND n.status NOT IN ('dissolved','banned','frozen')
+        AND ((${input.side} = 'export' AND EXISTS (SELECT 1 FROM nation_resources r WHERE r.nation_id = n.id AND r.resource_key = ${def.key} AND r.stock >= ${qty}))
+          OR (${input.side} = 'import' AND n.treasury >= ${total})) RETURNING id`,
+    sql`UPDATE nation_resources SET stock = stock - ${qty}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND resource_key = ${def.key} AND EXISTS (SELECT 1 FROM nation_contracts WHERE completion_key = ${marker} AND side = 'export')`,
+    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key, reference_type, reference_id, reason, meta, created_at)
+      SELECT ${uuid()}, n.id, 'contract', -c.total, n.treasury, n.treasury - c.total, 'coin', ${txKey}, 'contract', c.id,
+        ${`قرارداد واردات ${def.nameFa} از ${partner.nameFa}`}, json_object('side', c.side, 'resourceKey', c.resource_key, 'quantity', c.quantity, 'unitPrice', c.unit_price), ${now}
+      FROM nation_contracts c JOIN nations n ON n.id = c.nation_id WHERE c.completion_key = ${marker} AND c.side = 'import'`,
+    sql`UPDATE nations SET treasury = (SELECT balance_after FROM transactions WHERE idempotency_key = ${txKey}), updated_at = ${now}
+      WHERE id = ${nation.id} AND EXISTS (SELECT 1 FROM nation_contracts WHERE completion_key = ${marker} AND side = 'import')`,
+    sql`UPDATE nation_economy SET total_spent = total_spent + ${total}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM nation_contracts WHERE completion_key = ${marker} AND side = 'import')`,
     sql`INSERT INTO trade_log (nation_id, kind, resource_key, partner_key, quantity, unit_price, total, created_at)
-         VALUES (${nation.id}, 'contract_create', ${def.key}, ${partner.key}, ${qty}, ${def.market}, ${total}, ${now})`,
-  );
-  await db.batch(batch);
-  const row = await db.first<{ id: number }>(sql`SELECT id FROM nation_contracts WHERE nation_id = ${nation.id} ORDER BY id DESC LIMIT 1`);
-  await audit(db, { actor: null, action: 'contract.create', targetType: 'nation', targetId: nation.id, after: { side: input.side, resourceKey: def.key, quantity: qty, total }, reason: `قرارداد ${type.nameFa}` });
-  return { contractId: Number(row?.id ?? 0), side: input.side, resourceKey: def.key, quantity: qty, unitPrice: def.market, total, completesInDays: CONTRACT_TERM_DAYS };
+      SELECT nation_id, 'contract_create', resource_key, partner_key, quantity, unit_price, total, ${now} FROM nation_contracts WHERE completion_key = ${marker}`,
+    sql`INSERT INTO audit_logs (action, target_type, target_id, after_json, reason, created_at)
+      SELECT 'contract.create', 'nation', nation_id, json_object('contractId', id, 'side', side, 'resourceKey', resource_key, 'quantity', quantity, 'total', total),
+        ${`قرارداد ${type.nameFa}`}, ${now} FROM nation_contracts WHERE completion_key = ${marker}`,
+  ]);
+  const inserted = result[0]?.results?.[0] as { id: number } | undefined;
+  // A concurrent retry may have won the INSERT, including when settlement or
+  // cancellation has since changed completion_key. Match the entire request.
+  const row = await db.first<{id: number; side: string; contract_type: string; resource_key: string; partner_key: string; quantity: number; unit_price: number; total: number}>(
+    sql`SELECT id, side, contract_type, resource_key, partner_key, quantity, unit_price, total FROM nation_contracts WHERE nation_id = ${nation.id} AND request_id = ${requestId}`);
+  if (!row) throw ApiError.conflict('موجودی، خزانه یا وضعیت کشور برای ایجاد قرارداد کافی نیست.');
+  if (row.side !== input.side || row.contract_type !== type.key || row.resource_key !== def.key || row.partner_key !== partner.key || Number(row.quantity) !== qty) {
+    throw ApiError.conflict('شناسه درخواست قبلاً برای قرارداد دیگری استفاده شده است.');
+  }
+  return { contractId: Number(row.id), side: row.side, resourceKey: row.resource_key, quantity: Number(row.quantity), unitPrice: Number(row.unit_price), total: Number(row.total), completesInDays: CONTRACT_TERM_DAYS, replay: !inserted };
 }
 
-/** لغو قرارداد فعال — صادرات: کالا برمی‌گردد؛ واردات: مبلغ بازمی‌گردد */
+/** Cancel and refund exactly once, atomically with the status change. */
 export async function cancelContract(db: Db, nation: NationRow, contractId: number, now = nowSeconds()) {
-  const row = await db.first<{ id: number; side: string; resource_key: string; quantity: number; total: number; status: string; partner_key: string }>(
-    sql`SELECT id, side, resource_key, quantity, total, status, partner_key FROM nation_contracts WHERE id = ${contractId} AND nation_id = ${nation.id}`,
-  );
-  if (!row) throw ApiError.notFound('قرارداد یافت نشد.');
-  if (String(row.status) !== 'active') throw ApiError.conflict('این قرارداد دیگر فعال نیست.');
-
-  const batch: ReturnType<typeof sql>[] = [sql`UPDATE nation_contracts SET status = 'cancelled', settled_at = ${now} WHERE id = ${row.id} AND status = 'active'`];
-  if (String(row.side) === 'export') {
-    batch.push(
-      sql`INSERT INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at)
-           VALUES (${nation.id}, ${row.resource_key}, 0, ${Number(row.quantity)}, ${now})
-           ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + ${Number(row.quantity)}, updated_at = ${now}`,
-    );
-  } else {
-    batch.push(sql`UPDATE nations SET treasury = treasury + ${Number(row.total)}, updated_at = ${now} WHERE id = ${nation.id}`);
-    await ledger(batch, nation, 'contract', Number(row.total),
-      `لغو قرارداد واردات — بازگشت ${Number(row.total).toLocaleString('en-US')}$`,
-      'contract', Number(row.id), now, { side: 'import', cancelled: true });
-  }
-  batch.push(
+  const marker = uuid(); const txKey = `contract-cancel:${contractId}`;
+  const result = await db.batch([
+    sql`UPDATE nation_contracts SET status = 'cancelled', settled_at = ${now}, completion_key = ${marker}
+      WHERE id = ${contractId} AND nation_id = ${nation.id} AND status = 'active'
+        AND EXISTS (SELECT 1 FROM nations n WHERE n.id = nation_contracts.nation_id AND n.owner_user_id = ${nation.owner_user_id} AND n.status NOT IN ('dissolved','banned','frozen'))
+      RETURNING id`,
+    sql`INSERT INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at)
+      SELECT nation_id, resource_key, 0, quantity, ${now} FROM nation_contracts WHERE id = ${contractId} AND completion_key = ${marker} AND side = 'export'
+      ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + excluded.stock, updated_at = excluded.updated_at`,
+    sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency, idempotency_key, reference_type, reference_id, reason, meta, created_at)
+      SELECT ${uuid()}, n.id, 'contract', c.total, n.treasury, n.treasury + c.total, 'coin', ${txKey}, 'contract', c.id,
+        'لغو قرارداد واردات — بازگشت وجه', json_object('side', c.side, 'cancelled', 1), ${now}
+      FROM nation_contracts c JOIN nations n ON n.id = c.nation_id WHERE c.id = ${contractId} AND c.completion_key = ${marker} AND c.side = 'import'`,
+    sql`UPDATE nations SET treasury = (SELECT balance_after FROM transactions WHERE idempotency_key = ${txKey}), updated_at = ${now}
+      WHERE id = ${nation.id} AND EXISTS (SELECT 1 FROM nation_contracts WHERE id = ${contractId} AND completion_key = ${marker} AND side = 'import')`,
     sql`INSERT INTO trade_log (nation_id, kind, resource_key, partner_key, quantity, unit_price, total, created_at)
-         VALUES (${nation.id}, 'contract_cancel', ${row.resource_key}, ${row.partner_key}, ${Number(row.quantity)}, 0, ${Number(row.total)}, ${now})`,
-  );
-  await db.batch(batch);
-  await audit(db, { actor: null, action: 'contract.cancel', targetType: 'nation', targetId: nation.id, after: { contractId: row.id }, reason: 'لغو قرارداد' });
-  return { contractId: row.id, cancelled: true };
+      SELECT nation_id, 'contract_cancel', resource_key, partner_key, quantity, 0, total, ${now} FROM nation_contracts WHERE id = ${contractId} AND completion_key = ${marker}`,
+    sql`INSERT INTO audit_logs (action, target_type, target_id, after_json, reason, created_at)
+      SELECT 'contract.cancel', 'nation', nation_id, json_object('contractId', id), 'لغو قرارداد', ${now} FROM nation_contracts WHERE id = ${contractId} AND completion_key = ${marker}`,
+  ]);
+  if (!result[0]?.results?.length) throw ApiError.conflict('قرارداد پیدا نشد، قبلاً تسویه یا لغو شده است.');
+  return { contractId, cancelled: true };
 }
 
 export async function listContracts(db: Db, nation: NationRow, now = nowSeconds()) {

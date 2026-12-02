@@ -7,7 +7,6 @@ import { escapeHtml, coins } from './telegram';
 import { backButton, formatNumber, pager } from './ui';
 import { spendTreasury, creditTreasury } from '../services/coinSpend';
 import { determineCountry, assignExistingNation } from '../services/assignCountryService';
-import { setFxSpreadPct } from '../services/currencyService';
 import { setUserStatus, adminAdjustInventory, adminUpdateNation, adminListEquipment } from '../services/adminService';
 import { recomputeRankings } from '../db/queries';
 import { publishRankingsToChannel } from './warOps';
@@ -52,13 +51,17 @@ export function adminPanelRows(primary = true): KeyboardRow<InlineKeyboardButton
     [btn('🏴 تعیین کشور بازیکن', 'adm:assignstart'), btn('✏️ تغییر نام کشور', 'adm:pickflow:rename')],
     [btn('🎁 ارسال جایزه', 'adm:pickflow:reward'), btn('🏳️ تغییر پرچم کشور', 'adm:pickflow:flag')],
     [M('💱 کنترل بازار ارز', 'adm:fx'), btn('🗑️ حذف کشور', 'adm:pickflow:delete')],
+    [btn('🚗 کنترل قیمت بازار خودرو', 'adm:carprices')],
     [btn('📰 اخبار جهان', 'adm:flow:news_text'), btn('📢 ارسال پیام همگانی', 'adm:flow:broadcast_text')],
     [btn('⚔️ مدیریت جنگ‌ها', 'adm:wars'), btn('🏆 مدیریت رتبه‌بندی', 'adm:rankings')],
     [M('🎛️ کنترل وضعیت جنگ‌ها', 'adm:warstatus'), btn('📉 مدیریت درصد خسارت کشورها', 'adm:damage')],
     [btn('🌪️ مدیریت خسارات', 'adm:disasters'), btn('⚙️ تنظیمات بازی', 'adm:settings')],
   ];
   if (primary) {
+    rows.push([btn('💰 پرداخت و سود کشورها', 'adm:finance')]);
+    rows.push([btn('🎁 مدیریت پک‌ها', 'adm:packs')]);
     rows.push([btn('🏦 وضعیت اعلان‌های وام', 'adm:loanqueue')]);
+    rows.push([btn('📨 بررسی پیام‌های نامشخص', 'adm:notices')]);
     rows.push([btn('🟢 روشن کردن ربات', 'adm:bot:on'), btn('🔴 خاموش کردن ربات', 'adm:bot:off')]);
   }
   rows.push([M('🏠 بازگشت به منوی اصلی', 'm')]);
@@ -295,12 +298,8 @@ export async function handleAdminFlowText(
       if (name.length < 3) return { state: 'error', message: 'نام کشور حداقل ۳ نویسه باشد.' };
       return { state: 'confirm', data: { action: 'assign', telegramId: flow.telegramId, name }, summary: `🏴 تعیین/ساخت کشور «<b>${escapeHtml(name)}</b>» برای تلگرام <code>${flow.telegramId}</code>` };
     }
-    case 'fxspread': {
-      const pct = Number(String(text).replace('٪', '%').replace('%', '').trim());
-      if (!Number.isFinite(pct) || pct < 0.5 || pct > 10) return { state: 'error', message: 'گستردگی باید عددی بین ۰.۵ تا ۱۰ باشد.' };
-      await setFxSpreadPct(ctx.db, pct);
-      return { state: 'done', message: `✅ گستردگی خرید/فروش بازار ارز روی <b>${pct}٪</b> تنظیم شد.` };
-    }
+    case 'fxspread':
+      return { state: 'done', message: 'بازهٔ بازار ۳۰ دقیقه است و اختلاف نرخ‌ها در نوسان خودکار حفظ می‌شود.' };
     case 'disaster_nation': {
       const id = nationId(text);
       if (!id || !(await nationExists(id))) return { state: 'error', message: 'شناسهٔ کشور نامعتبر است.' };

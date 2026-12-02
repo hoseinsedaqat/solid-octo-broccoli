@@ -5,11 +5,10 @@ import { ApiError } from '../core/errors';
 import { nowSeconds, toIso, humanDuration } from '../core/format';
 import { uuid } from '../core/ids';
 import type { NationRow } from '../db/queries';
-import { audit } from './auditService';
-import { notify } from './notificationService';
 import { publishToChannel } from './channelService';
 import { escapeHtml } from '../bot/telegram';
 import { citySummary } from './cityService';
+import { deliverConstructionNotice } from './constructionNoticeService';
 import type { Env } from '../types';
 
 export interface BuildingView {
@@ -52,7 +51,8 @@ export interface BuildProjectView {
 }
 
 /** سرعت‌گیر پروژه‌های ساخت برای محیط توسعه/تست — BUILD_SPEED=0 پروژه را آنی تکمیل می‌کند (پیش‌فرض ۱×) */
-export function buildSpeed(env: { BUILD_SPEED?: string | undefined } | null | undefined): number {
+export function buildSpeed(env: { BUILD_SPEED?: string | undefined; APP_ENV?: string | undefined } | null | undefined): number {
+  if (env?.APP_ENV === 'production') return 1;
   const raw = Number(env?.BUILD_SPEED ?? '1');
   if (!Number.isFinite(raw) || raw < 0) return 1;
   return Math.min(raw, 100);
@@ -126,71 +126,67 @@ function projectHash(nationId: number, key: string, kind: string, level: number)
 
 /** پروژه‌های سررسیده را می‌بندد و اثرشان را اعمال می‌کند؛ هر مسیر خواندن/نوشتن ساخت‌وساز از اینجا رد می‌شود */
 export async function sweepBuildProjects(db: Db, nationId: number, now = nowSeconds(), env?: Partial<Env>): Promise<number> {
-  const due = await db.all<{
-    id: string;
-    building_key: string;
-    kind: 'build' | 'upgrade';
-    level: number;
-    cost: number;
-  }>(
-    sql`SELECT id, building_key, kind, level, cost FROM nation_build_projects
-         WHERE nation_id = ${nationId} AND completes_at <= ${now}
-         ORDER BY completes_at ASC`,
+  const due = await db.all<{ id: string; building_key: string; kind: 'build' | 'upgrade'; level: number; cost: number; completes_at: number }>(
+    sql`SELECT id, building_key, kind, level, cost, completes_at FROM nation_build_projects
+      WHERE nation_id = ${nationId} AND completes_at <= ${now} ORDER BY completes_at, id`,
   );
+  let completed = 0;
   for (const project of due) {
     const building = lookupDef(project.building_key);
-    if (!building) {
-      // unknown building in a project: remove the project so it can't wedge the pipeline, but never grant effects for it
-      await db.run(sql`DELETE FROM nation_build_projects WHERE id = ${project.id}`);
-      continue;
+    if (!building) { console.error('[build] unknown project retained for review:', project.id); continue; }
+    // Do not consume a paid project if its grant cannot be applied. Leaving
+    // it pending makes the fault visible/recoverable instead of silently
+    // completing a construction without the promised equipment.
+    let grantTemplateId: number | null = null;
+    if (!isEconomicDef(building) && building.grant.kind === 'units') {
+      const template = await db.first<{ id: number }>(sql`SELECT id FROM equipment_templates WHERE code = ${building.grant.templateCode}`);
+      if (!template?.id) { console.error('[build] missing equipment template; project retained:', project.id); continue; }
+      grantTemplateId = Number(template.id);
     }
-    const at = now;
+    const eventId = `build:${project.id}`; const attempt = uuid();
+    const title = project.kind === 'build' ? '🏗️ سازه ساخته شد' : '⏫ ارتقای سازه کامل شد';
+    const body = project.kind === 'build' ? `${building.emoji} ${building.nameFa} تکمیل شد (سطح ${project.level}).`
+      : `${building.emoji} ${building.nameFa} به سطح ${project.level} ارتقا یافت.`;
     const statements = [
+      sql`INSERT OR IGNORE INTO construction_notices (event_id, nation_id, user_id, telegram_id, title, body, attempt_key, completed_at, created_at, status, next_attempt_at)
+        SELECT ${eventId}, p.nation_id, n.owner_user_id, u.telegram_user_id, ${title}, ${body}, ${attempt}, p.completes_at, ${now},
+          CASE WHEN u.telegram_user_id IS NULL THEN 'none' ELSE 'pending' END, ${now}
+        FROM nation_build_projects p JOIN nations n ON n.id = p.nation_id LEFT JOIN users u ON u.id = n.owner_user_id
+        WHERE p.id = ${project.id} AND p.nation_id = ${nationId} AND p.completes_at <= ${now} RETURNING event_id`,
       sql`INSERT INTO nation_buildings (nation_id, building_key, built_at, level)
-           VALUES (${nationId}, ${building.key}, ${at}, ${project.level})
-           ON CONFLICT (nation_id, building_key) DO UPDATE SET level = ${project.level}`,
-      sql`DELETE FROM nation_build_projects WHERE id = ${project.id}`,
+        SELECT p.nation_id, p.building_key, p.completes_at, p.level FROM nation_build_projects p
+        WHERE p.id = ${project.id} AND EXISTS (SELECT 1 FROM construction_notices WHERE event_id = ${eventId} AND attempt_key = ${attempt})
+        ON CONFLICT (nation_id, building_key) DO UPDATE SET level = excluded.level`,
     ];
-    if (isEconomicDef(building)) {
-      // income is derived from the nation_buildings row at income time — no grant statements needed
-    } else if (building.grant.kind === 'units') {
-      const template = await db.first<{ id: number }>(
-        sql`SELECT id FROM equipment_templates WHERE code = ${building.grant.templateCode}`,
-      );
-      if (template?.id) {
-        statements.push(
-          sql`INSERT INTO nation_inventory (nation_id, template_id, quantity, created_at, updated_at)
-               VALUES (${nationId}, ${template.id}, ${building.grant.quantity}, ${at}, ${at})
-               ON CONFLICT (nation_id, template_id) DO UPDATE SET quantity = quantity + ${building.grant.quantity}, updated_at = ${at}`,
-        );
-      }
-    } else if (building.grant.kind === 'fortification') {
-      statements.push(
-        sql`UPDATE nation_settings SET fortification_level = MIN(20, COALESCE(fortification_level, 0) + ${building.grant.quantity}), updated_at = ${at} WHERE nation_id = ${nationId}`,
-      );
+    if (!isEconomicDef(building) && building.grant.kind === 'units') {
+      statements.push(sql`INSERT INTO nation_inventory (nation_id, template_id, quantity, created_at, updated_at)
+        SELECT ${nationId}, ${grantTemplateId}, ${building.grant.quantity}, ${now}, ${now}
+        WHERE EXISTS (SELECT 1 FROM construction_notices WHERE event_id = ${eventId} AND attempt_key = ${attempt})
+        ON CONFLICT (nation_id, template_id) DO UPDATE SET quantity = nation_inventory.quantity + excluded.quantity, updated_at = excluded.updated_at`);
+    } else if (!isEconomicDef(building) && building.grant.kind === 'fortification') {
+      statements.push(sql`UPDATE nation_settings SET fortification_level = MIN(20, COALESCE(fortification_level, 0) + ${building.grant.quantity}), updated_at = ${now}
+        WHERE nation_id = ${nationId} AND EXISTS (SELECT 1 FROM construction_notices WHERE event_id = ${eventId} AND attempt_key = ${attempt})`);
     }
-    await db.batch(statements);
-    await announceProjectCompletion(db, nationId, building, project, building.categoryFa, at, env);
-    await audit(db, {
-      actor: null,
-      action: project.kind === 'build' ? 'build.complete' : 'build.upgrade_complete',
-      targetType: 'nation',
-      targetId: nationId,
-      before: null,
-      after: { building: building.key, level: project.level, cost: project.cost },
-      reason: project.kind === 'build' ? `ساخت ${building.nameFa}` : `ارتقای ${building.nameFa} به سطح ${project.level}`,
-    });
-    await notify(db, {
-      nationId,
-      kind: 'build',
-      title: project.kind === 'build' ? '🏗️ سازه ساخته شد' : '⏫ ارتقای سازه کامل شد',
-      body:
-        project.kind === 'build'
-          ? `${building.emoji} ${building.nameFa} تکمیل شد (سطح ${project.level}).`
-          : `${building.emoji} ${building.nameFa} به سطح ${project.level} ارتقا یافت.`,
-    });
+    statements.push(
+      sql`DELETE FROM nation_build_projects WHERE id = ${project.id} AND EXISTS (SELECT 1 FROM construction_notices WHERE event_id = ${eventId} AND attempt_key = ${attempt})`,
+      sql`INSERT INTO notifications (nation_id, user_id, kind, title, body, data, is_read, created_at)
+        SELECT nation_id, user_id, 'build', title, body, json_object('constructionEvent', event_id), 0, ${now}
+        FROM construction_notices WHERE event_id = ${eventId} AND attempt_key = ${attempt}`,
+      sql`INSERT INTO audit_logs (action, target_type, target_id, after_json, reason, created_at)
+        SELECT ${project.kind === 'build' ? 'build.complete' : 'build.upgrade_complete'}, 'nation', nation_id,
+          json_object('building', ${building.key}, 'level', ${project.level}, 'cost', ${project.cost}, 'eventId', event_id), ${body}, ${now}
+        FROM construction_notices WHERE event_id = ${eventId} AND attempt_key = ${attempt}`,
+    );
+    const result = await db.batch(statements);
+    if (!result[0]?.results?.length) continue;
+    completed++;
+    if (env?.BOT_TOKEN) {
+      try { await deliverConstructionNotice(db, env, eventId, now); }
+      catch (err) { console.error('[build] private notice queued:', err instanceof Error ? err.message : err); }
+    }
+    await announceProjectCompletion(db, nationId, building, project, building.categoryFa, now, env);
   }
-  return due.length;
+  return completed;
 }
 
 async function activeProjects(db: Db, nationId: number) {
@@ -251,7 +247,7 @@ export async function buildState(db: Db, nation: NationRow, now = nowSeconds(), 
     const atMax = isBuilt && level >= BUILDING_MAX_LEVEL;
     const nextAction: BuildingView['nextAction'] = !isBuilt ? 'build' : atMax ? 'max' : 'upgrade';
     const nextCost = !isBuilt ? b.cost : atMax ? 0 : upgradeCost(b.cost, level);
-    const nextDurationSeconds = b.durationSeconds * (!isBuilt ? 1 : 0.5 + level * 0.5);
+    const nextDurationSeconds = b.durationSeconds;
     const proj = projectByKey.get(b.key);
     return {
       key: b.key,
@@ -376,56 +372,58 @@ export async function construct(
 
   const targetLevel = kind === 'build' ? 1 : currentLevel + 1;
   const cost = kind === 'build' ? building.cost : upgradeCost(building.cost, currentLevel);
-  if (nation.treasury < cost) throw ApiError.validation('موجودی ناکافی است.');
-
-  const durationSeconds = Math.max(0, Math.round(building.durationSeconds * speed * (kind === 'build' ? 1 : 0.5 + currentLevel * 0.5)));
+  const durationSeconds = Math.max(0, Math.round(building.durationSeconds * speed));
   const projectId = uuid();
   const completesAt = now + durationSeconds;
 
+  const txKey = projectHash(nation.id, building.key, kind, targetLevel);
+  // The capacity, building level, ownership and live treasury are checked as
+  // part of the claim. A concurrent request cannot spend a stale snapshot or
+  // start a fourth project, even for a different building.
   const statements = [
     sql`INSERT INTO nation_build_projects (id, nation_id, building_key, kind, level, cost, started_at, completes_at)
-         VALUES (${projectId}, ${nation.id}, ${building.key}, ${kind}, ${targetLevel}, ${cost}, ${now}, ${completesAt})`,
-    sql`UPDATE nations SET treasury = treasury - ${cost}, updated_at = ${now} WHERE id = ${nation.id}`,
+      SELECT ${projectId}, n.id, ${building.key}, ${kind}, ${targetLevel}, ${cost}, ${now}, ${completesAt}
+      FROM nations n WHERE n.id = ${nation.id} AND n.owner_user_id = ${nation.owner_user_id}
+        AND n.status NOT IN ('dissolved','banned','frozen') AND n.treasury >= ${cost}
+        AND (SELECT COUNT(*) FROM nation_build_projects p WHERE p.nation_id = n.id) < ${MAX_CONCURRENT_PROJECTS}
+        AND NOT EXISTS (SELECT 1 FROM nation_build_projects p WHERE p.nation_id = n.id AND p.building_key = ${building.key})
+        AND COALESCE((SELECT COALESCE(b.level,1) FROM nation_buildings b WHERE b.nation_id = n.id AND b.building_key = ${building.key}), 0) = ${currentLevel}
+      RETURNING id`,
     sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
                                   idempotency_key, reference_type, reference_id, reason, meta, created_at)
-         VALUES (${uuid()}, ${nation.id}, 'purchase', ${-cost}, ${nation.treasury}, ${nation.treasury - cost}, 'coin',
-                 ${projectHash(nation.id, building.key, kind, targetLevel)}, 'building', NULL,
-                 ${kind === 'build' ? `🏗️ ساخت‌وساز: ${building.nameFa}` : `⏫ ارتقای سازه: ${building.nameFa} → سطح ${targetLevel}`},
-                 ${JSON.stringify({ buildingKey: building.key, kind, targetLevel, durationSeconds })}, ${now})`,
-    sql`UPDATE nation_economy SET total_spent = total_spent + ${cost}, updated_at = ${now} WHERE nation_id = ${nation.id}`,
+      SELECT ${uuid()}, n.id, 'purchase', ${-cost}, n.treasury, n.treasury - ${cost}, 'coin',
+        ${txKey}, 'building', NULL,
+        ${kind === 'build' ? `🏗️ ساخت‌وساز: ${building.nameFa}` : `⏫ ارتقای سازه: ${building.nameFa} → سطح ${targetLevel}`},
+        ${JSON.stringify({ buildingKey: building.key, kind, targetLevel, durationSeconds })}, ${now}
+      FROM nations n JOIN nation_build_projects p ON p.nation_id = n.id WHERE p.id = ${projectId}`,
+    sql`UPDATE nations SET treasury = (SELECT balance_after FROM transactions WHERE idempotency_key = ${txKey}), updated_at = ${now}
+      WHERE id = ${nation.id} AND EXISTS (SELECT 1 FROM nation_build_projects WHERE id = ${projectId})`,
+    sql`UPDATE nation_economy SET total_spent = total_spent + ${cost}, updated_at = ${now}
+      WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM nation_build_projects WHERE id = ${projectId})`,
   ];
-  try {
-    await db.batch(statements);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (message.toLowerCase().includes('check constraint')) {
-      throw ApiError.validation('موجودی ناکافی است.');
-    }
-    throw err;
-  }
-
-  // با سرعت‌گیر زادهٔ تست (BUILD_SPEED=0) پروژه همین‌جا تکمیل می‌شود — یک مسیر کد برای هر دو حالت
-  if (durationSeconds === 0) {
-    await sweepBuildProjects(db, nation.id, now, env);
-  }
-
   if (durationSeconds > 0) {
-    await audit(db, {
-      actor: null,
-      action: 'build.project_started',
-      targetType: 'nation',
-      targetId: nation.id,
-      before: { treasury: nation.treasury },
-      after: { treasury: nation.treasury - cost, building: building.key, kind, targetLevel, durationSeconds },
-      reason: kind === 'build' ? `شروع ساخت ${building.nameFa}` : `شروع ارتقای ${building.nameFa}`,
-    });
-    await notify(db, {
-      nationId: nation.id,
-      kind: 'build',
-      title: kind === 'build' ? '🏗️ پروژه ساخت آغاز شد' : '⏫ ارتقای سازه آغاز شد',
-      body: `${building.emoji} ${building.nameFa} — آماده‌سازی ${humanDuration(durationSeconds)} دیگر. هزینه ${cost.toLocaleString('en-US')}$ از خزانه کسر شد.`,
-    });
+    const title = kind === 'build' ? '🏗️ پروژه ساخت آغاز شد' : '⏫ ارتقای سازه آغاز شد';
+    const body = `${building.emoji} ${building.nameFa} — آماده‌سازی ${humanDuration(durationSeconds)} دیگر. هزینه ${cost.toLocaleString('en-US')}$ از خزانه کسر شد.`;
+    statements.push(
+      sql`INSERT INTO audit_logs (action,target_type,target_id,before_json,after_json,reason,created_at)
+        SELECT 'build.project_started','nation',n.id,json_object('treasury',t.balance_before),
+          json_object('treasury',t.balance_after,'building',${building.key},'kind',${kind},'targetLevel',${targetLevel},'durationSeconds',${durationSeconds}),
+          ${kind === 'build' ? `شروع ساخت ${building.nameFa}` : `شروع ارتقای ${building.nameFa}`},${now}
+        FROM nations n JOIN nation_build_projects p ON p.nation_id=n.id JOIN transactions t ON t.idempotency_key=${txKey} WHERE p.id=${projectId}`,
+      sql`INSERT INTO notifications (nation_id,user_id,kind,title,body,data,is_read,created_at)
+        SELECT n.id,n.owner_user_id,'build',${title},${body},NULL,0,${now}
+        FROM nations n JOIN nation_build_projects p ON p.nation_id=n.id WHERE p.id=${projectId}`,
+    );
   }
+  const result = await db.batch(statements);
+  if (!result[0]?.results?.length) {
+    const current = await db.first<{treasury: number}>(sql`SELECT treasury FROM nations WHERE id=${nation.id}`);
+    if (current && Number(current.treasury) < cost) throw ApiError.validation('موجودی ناکافی است.');
+    throw ApiError.conflict('ظرفیت، سطح سازه یا وضعیت کشور تغییر کرده است؛ دوباره بررسی کنید.');
+  }
+
+  // In test/dev speed=0, completion uses the same claim/settlement path.
+  if (durationSeconds === 0) await sweepBuildProjects(db, nation.id, now, env);
 
   const after = await db.first<{ treasury: number }>(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
   return {

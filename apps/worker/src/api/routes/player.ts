@@ -232,30 +232,30 @@ playerRoutes.get('/resources', async (c) => {
 /** استخراج از میدان — هزینهٔ ثابت هر عملیات؛ مقدار در هر عملیات ≤ ظرفیت میدان */
 playerRoutes.post('/resources/:key/extract', async (c) => {
   const db = c.get('db');
-  const body = parse(z.object({ amount: z.coerce.number().positive() }), await parseJson(c));
-  const result = await extractResource(db, c.get('nation'), c.req.param('key'), body.amount);
+  const body = parse(z.object({ amount: z.coerce.number().int().positive(), requestId: z.string().regex(/^[a-zA-Z0-9_-]{16,80}$/) }), await parseJson(c));
+  const result = await extractResource(db, c.get('nation'), c.req.param('key'), body.amount, nowSeconds(), body.requestId);
   return c.json(result);
 });
 
 /** فروش در بازار منابع (یا صادرات، در صورت دادن partnerKey) */
 playerRoutes.post('/resources/:key/sell', async (c) => {
   const db = c.get('db');
-  const body = parse(z.object({ amount: z.coerce.number().positive(), partnerKey: z.string().optional() }), await parseJson(c));
-  const result = await sellResource(db, c.get('nation'), c.req.param('key'), body.amount, body.partnerKey ?? null);
+  const body = parse(z.object({ amount: z.coerce.number().positive(), partnerKey: z.string().optional(), requestId: z.string().regex(/^[a-zA-Z0-9_-]{16,80}$/) }), await parseJson(c));
+  const result = await sellResource(db, c.get('nation'), c.req.param('key'), body.amount, body.partnerKey ?? null, nowSeconds(), body.requestId);
   return c.json(result);
 });
 
 playerRoutes.post('/trade/import', async (c) => {
   const db = c.get('db');
-  const body = parse(z.object({ resourceKey: z.string().min(1), quantity: z.coerce.number().positive(), partnerKey: z.string().min(1) }), await parseJson(c));
-  const result = await importResource(db, c.get('nation'), body.resourceKey, body.quantity, body.partnerKey);
+  const body = parse(z.object({ resourceKey: z.string().min(1), quantity: z.coerce.number().positive(), partnerKey: z.string().min(1), requestId: z.string().regex(/^[a-zA-Z0-9_-]{16,80}$/).optional() }), await parseJson(c));
+  const result = await importResource(db, c.get('nation'), body.resourceKey, body.quantity, body.partnerKey, nowSeconds(), body.requestId);
   return c.json(result);
 });
 
 playerRoutes.post('/trade/export', async (c) => {
   const db = c.get('db');
-  const body = parse(z.object({ resourceKey: z.string().min(1), quantity: z.coerce.number().positive(), partnerKey: z.string().min(1) }), await parseJson(c));
-  const result = await sellResource(db, c.get('nation'), body.resourceKey, body.quantity, body.partnerKey);
+  const body = parse(z.object({ resourceKey: z.string().min(1), quantity: z.coerce.number().positive(), partnerKey: z.string().min(1), requestId: z.string().regex(/^[a-zA-Z0-9_-]{16,80}$/).optional() }), await parseJson(c));
+  const result = await sellResource(db, c.get('nation'), body.resourceKey, body.quantity, body.partnerKey, nowSeconds(), body.requestId);
   return c.json(result);
 });
 
@@ -266,8 +266,8 @@ playerRoutes.get('/trade/history', async (c) => {
 
 playerRoutes.post('/refinery/start', async (c) => {
   const db = c.get('db');
-  const body = parse(z.object({ recipeKey: z.string().min(1) }), await parseJson(c));
-  const result = await startRefinery(db, c.get('nation'), body.recipeKey);
+  const body = parse(z.object({ recipeKey: z.string().min(1), quantity: z.coerce.number().int().min(2).optional(), requestId: z.string().regex(/^[a-zA-Z0-9_-]{16,80}$/) }), await parseJson(c));
+  const result = await startRefinery(db, c.get('nation'), body.recipeKey, nowSeconds(), body.quantity, body.requestId);
   return c.json(result);
 });
 
@@ -285,6 +285,7 @@ playerRoutes.post('/contracts', async (c) => {
       resourceKey: z.string().min(1),
       partnerKey: z.string().min(1),
       quantity: z.coerce.number().positive(),
+      requestId: z.string().regex(/^[a-zA-Z0-9_-]{16,80}$/).optional(),
     }),
     await parseJson(c),
   );
@@ -351,7 +352,7 @@ playerRoutes.get('/industries', async (c) => {
 });
 
 playerRoutes.post('/industries/start', async (c) => {
-  const body = parse(z.object({ templateId: z.coerce.number().int().positive(), quantity: z.coerce.number().int().min(1).max(10000) }), await parseJson(c));
+  const body = parse(z.object({ templateId: z.coerce.number().int().positive(), quantity: z.coerce.number().int().min(1).max(10000), requestId: z.string().regex(/^[a-zA-Z0-9_-]{16,80}$/).optional() }), await parseJson(c));
   return c.json(await startProduction(c.get('db'), c.get('nation'), body));
 });
 
@@ -361,8 +362,8 @@ playerRoutes.post('/industries/claim', async (c) => {
 });
 
 playerRoutes.post('/industries/upgrade-factory', async (c) => {
-  const body = parse(z.object({ templateId: z.coerce.number().int().positive() }), await parseJson(c));
-  return c.json(await upgradeFactory(c.get('db'), c.get('nation'), body.templateId));
+  const body = parse(z.object({ templateId: z.coerce.number().int().positive(), requestId: z.string().regex(/^[a-zA-Z0-9_-]{16,80}$/).optional() }), await parseJson(c));
+  return c.json(await upgradeFactory(c.get('db'), c.get('nation'), body.templateId, nowSeconds(), body.requestId));
 });
 
 /* --------------------------- 📦 انبار تجهیزات --------------------------- */

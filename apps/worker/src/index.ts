@@ -18,7 +18,7 @@ const handler: ExportedHandler<Env> = {
     ctx.waitUntil(
       (async () => {
         try {
-          const result = await runScheduled(env, db, event.cron);
+          const result = await runScheduled(env, db, event.cron, Math.floor(event.scheduledTime / 1000));
           const failed = result.jobs.filter((j) => !j.ok);
           console.log(
             JSON.stringify({

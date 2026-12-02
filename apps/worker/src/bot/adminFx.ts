@@ -19,7 +19,7 @@ export async function sendFxManageMenu(ctx: OpsCtx, chatId: number, messageId: n
   const rows: KeyboardRow<InlineKeyboardButton>[] = [
     [M('🟢 روشن کردن بازار', 'adm:fx:market:on'), M('🔴 خاموش کردن بازار', 'adm:fx:market:off')],
     [M('📈 افزایش قیمت ارز', 'adm:fx:adjust:up'), M('📉 کاهش قیمت ارز', 'adm:fx:adjust:down')],
-    [M('⚙️ تنظیم نوسان', `adm:fx:spread`), M('⏱️ تنظیم زمان نوسان', 'adm:fx:interval')],
+    [M('📨 وضعیت اعلان‌های ارز', 'adm:fxqueue')],
     [M(status.auto ? '🤖 خودکار: روشن' : '🤖 خودکار: خاموش', status.auto ? 'adm:fx:auto:off' : 'adm:fx:auto:on')],
   ];
   // جفت‌ارزها دقیقاً طبق مشخصات
@@ -44,7 +44,7 @@ export async function sendFxManageMenu(ctx: OpsCtx, chatId: number, messageId: n
     '',
     `وضعیت بازار: ${status.market ? '🟢 باز' : '🔴 بسته'}`,
     `نوسان خودکار: ${status.auto ? '🤖 روشن' : '⏸ خاموش'} (هر ${interval} دقیقه)`,
-    `گستردگی خرید/فروش: ${status.spread}٪`,
+    'اختلاف نرخ خرید و فروش هر ارز در نوسان خودکار حفظ می‌شود.',
     '',
     'برای هر ارز دکمهٔ آن را بزنید:',
   ].join('\n');
@@ -69,7 +69,7 @@ export async function sendFxCurrencyMenu(ctx: OpsCtx, chatId: number, messageId:
     '',
     `نرخ خرید: <b>${formatNumber(row.buy_rate)}$</b>`,
     `نرخ فروش: <b>${formatNumber(row.sell_rate)}$</b>`,
-    `آخرین به‌روزرسانی: ${new Date(Number(row.updated_at) * 1000).toLocaleString('fa-IR')}`,
+    `آخرین به‌روزرسانی: ${new Date(Number(row.updated_at) * 1000).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' })}`,
   ].join('\n');
   if (messageId) await ctx.tg.editMessageText(chatId, messageId, text, rows);
   else await ctx.tg.sendMessage(chatId, text, { inline: rows });
@@ -104,7 +104,7 @@ export async function sendFxStatus(ctx: OpsCtx, chatId: number, messageId: numbe
   for (const r of status.rates as any[]) {
     lines.push(`${r.emoji ?? '💱'} <b>${escapeHtml(r.name_fa)}</b> — خرید ${formatNumber(r.buy_rate)}$ | فروش ${formatNumber(r.sell_rate)}$`);
   }
-  lines.push('', `بازار: ${status.market ? '🟢 باز' : '🔴 بسته'} | خودکار: ${status.auto ? 'روشن' : 'خاموش'} | گسترده: ${status.spread}٪`);
+  lines.push('', `بازار: ${status.market ? '🟢 باز' : '🔴 بسته'} | خودکار: ${status.auto ? 'روشن' : 'خاموش'}`);
   const back = [[M('🔙 بازگشت', 'adm:fx')]];
   if (messageId) await ctx.tg.editMessageText(chatId, messageId, lines.join('\n'), back);
   else await ctx.tg.sendMessage(chatId, lines.join('\n'), { inline: back });
@@ -115,11 +115,44 @@ export async function sendFxHistory(ctx: OpsCtx, chatId: number, messageId: numb
   const lines = ['📜 <b>تاریخچهٔ تغییرات نرخ ارز</b>', ''];
   if (rows.length === 0) lines.push('هنوز تغییری ثبت نشده است.');
   for (const r of rows) {
-    const d = new Date(Number(r.created_at) * 1000).toLocaleString('fa-IR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const d = new Date(Number(r.created_at) * 1000).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     const src = r.source === 'auto' ? '🤖 خودکار' : '🛠️ ادمین';
     lines.push(`• ${src} <b>${escapeHtml(String(r.currency_key))}</b>: ${formatNumber(r.old_buy)}→${formatNumber(r.new_buy)}$ خرید | ${d}`);
   }
   const back = [[M('🔙 بازگشت', 'adm:fx')]];
   if (messageId) await ctx.tg.editMessageText(chatId, messageId, lines.join('\n'), back);
   else await ctx.tg.sendMessage(chatId, lines.join('\n'), { inline: back });
+}
+
+/** Primary-admin recovery for ambiguous Telegram sends. */
+export async function sendFxQueue(ctx: OpsCtx, chatId: number, messageId: number, requestedOffset = 0) {
+  const count = await ctx.db.first<{ c: number }>(sql`SELECT COUNT(*) AS c FROM currency_market_events WHERE status IN ('pending','sending','unknown')`);
+  const total = Number(count?.c ?? 0);
+  const pageSize = 8;
+  const offset = Math.min(Math.max(0, Math.floor((total - 1) / pageSize) * pageSize), Math.max(0, Math.floor((Number(requestedOffset) || 0) / pageSize) * pageSize));
+  const events = await ctx.db.all<{ event_id: string; status: string; created_at: number }>(sql`SELECT event_id, status, created_at FROM currency_market_events
+    WHERE status IN ('pending','sending','unknown') ORDER BY created_at, event_id LIMIT ${pageSize} OFFSET ${offset}`);
+  const statusFa = (s: string) => s === 'unknown' ? '⚠️ نیازمند بررسی کانال' : s === 'sending' ? 'در حال ارسال' : 'در صف ارسال';
+  const text = ['📨 <b>وضعیت اعلان‌های بازار ارز</b>', '',
+    'در صورت قطع مبهم ارتباط، برای جلوگیری از تکرار، شناسه گزارش را در کانال بررسی کنید.', '',
+    ...(events.length ? events.map((e) => `• <code>${e.event_id}</code>: ${statusFa(e.status)}`) : ['همهٔ گزارش‌ها ارسال شده‌اند.']),
+    '', `تعداد باقی‌مانده: ${total}`].join('\n');
+  const rows: KeyboardRow<InlineKeyboardButton>[] = events.filter((e) => e.status === 'unknown').map((e) => [M(`⚠️ بررسی ${e.event_id.slice(0, 8)}`, `adm:fxqueue:check:${e.event_id}`)]);
+  if (offset > 0) rows.push([M('⏮️ قبلی', `adm:fxqueue:page:${offset - pageSize}`)]);
+  if (offset + pageSize < total) rows.push([M('➡️ بعدی', `adm:fxqueue:page:${offset + pageSize}`)]);
+  rows.push([M('🔄 تازه‌سازی', 'adm:fxqueue')], [M('⬅️ بازگشت', 'adm:fx')]);
+  await ctx.tg.editMessageText(chatId, messageId, text, rows);
+}
+
+export async function sendFxQueueCheck(ctx: OpsCtx, chatId: number, messageId: number, eventId: string): Promise<boolean> {
+  const row = await ctx.db.first<{ body: string }>(sql`SELECT body FROM currency_market_events WHERE event_id = ${eventId} AND status = 'unknown'`);
+  if (!row) return false;
+  const text = ['⚠️ <b>بررسی گزارش بازار ارز</b>', '',
+    'چند دقیقه صبر کنید و شناسه گزارش را در کانال جست‌وجو کنید. انتخاب اشتباه ممکن است اعلان را تکرار کند یا باعث ارسال‌نشدن آن شود.', '', escapeHtml(row.body)].join('\n');
+  await ctx.tg.editMessageText(chatId, messageId, text, [
+    [M('✅ بررسی کردم؛ پیام موجود است', `adm:fxqueue:resolve:present:${eventId}`)],
+    [M('📤 بررسی کردم؛ پیام موجود نیست', `adm:fxqueue:resolve:absent:${eventId}`)],
+    [M('⬅️ بازگشت', 'adm:fxqueue')],
+  ]);
+  return true;
 }

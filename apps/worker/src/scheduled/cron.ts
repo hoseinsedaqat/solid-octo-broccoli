@@ -1,12 +1,12 @@
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
-import { nowSeconds } from '../core/format';
+import { dayKey, nowSeconds } from '../core/format';
 import { loadSettings, type SettingsBundle } from '../core/settings';
 import { recomputeRankings } from '../db/queries';
 import { expireProposal, finalizeWar, listDueWars, listExpiredProposals, listOverdueWars, resolveRound } from '../services/warService';
 import { expireRequests } from '../services/diplomacyService';
 import { purgeExpiredSessions } from '../services/authService';
-import { isCronPaused, markJob, record, snapshotQuota, flushQuota } from '../services/quotaService';
+import { getJobState, isCronPaused, markJob, record, snapshotQuota, flushQuota } from '../services/quotaService';
 import { autoResolveDueStrikes } from '../services/strikeService';
 import { sweepBuildProjects } from '../services/buildService';
 import { sweepCities } from '../services/cityService';
@@ -14,6 +14,19 @@ import { sweepRepairProjects } from '../services/reconstructionService';
 import { autoDisasterJob } from '../services/disasterService';
 import { publishToChannel } from '../services/channelService';
 import { sweepLoanAnnouncements } from '../services/loanAnnouncementService';
+import { runFxCycle, sweepFxEvents } from '../services/currencyMarketService';
+import { runCarMarket, sweepCarProduction, sweepCarTradeAnnouncements } from '../services/carService';
+import { sweepMediaProjects, sweepMediaProjectNotices } from '../services/mediaProjectService';
+import { creditCycle } from '../services/financeService';
+import { loadNation } from '../db/queries';
+import { settleContracts, settleExtractions, settleRefineries } from '../services/resourceService';
+import { expireTradeOffers, settleTradeDeals } from '../services/p2pTradeService';
+import { sweepExpiredBlockades } from '../services/navalBlockadeService';
+import { sweepMilitaryMessages } from '../services/militaryOutboxService';
+import { sweepGlobalProfit } from '../services/adminFinanceService';
+import { sweepConstructionNotices } from '../services/constructionNoticeService';
+import { sweepPackNotices } from '../services/adminPackService';
+import { sweepExerciseReports } from '../services/exerciseService';
 import { listRankings } from '../services/newsService';
 import type { Env } from '../types';
 
@@ -75,7 +88,7 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   const settings = await loadSettings(db, { force: true });
   const paused = await isCronPaused(db, settings);
 
-  // income is claim-based («دریافت درآمد» in بانک مرکزی) — no auto-credit cron
+  // Automatic and manual claims share the same unique income cycles.
   await run('wars', () => warJob(db, settings, now, env));
   await run('war_expiry', () => warExpiryJob(db, settings, now));
   await run('strikes', () => strikeJob(db, env, now));
@@ -83,6 +96,21 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   await run('city_sweep', () => citySweepJob(db, env, now));
   await run('repair_sweep', () => repairSweepJob(db, env, now));
   await run('loan_announcements', async () => ({ processed: await sweepLoanAnnouncements(db, env, now) }));
+  await run('currency_market', async () => { const r = await runFxCycle(db, env, now); return { processed: r.updated, detail: r.skipped ? 'already-run-or-disabled' : undefined }; });
+  await run('currency_announcements', async () => ({ processed: await sweepFxEvents(db, env, now) }));
+  await run('media_projects', async () => ({ processed: await sweepMediaProjects(db, now, env) }));
+  await run('media_notifications', async () => ({ processed: await sweepMediaProjectNotices(db, env, now) }));
+  await run('car_market', async () => ({ processed: await runCarMarket(db, now) }));
+  await run('car_production', async () => ({ processed: await sweepCarProduction(db, now) }));
+  await run('car_announcements', async () => ({ processed: await sweepCarTradeAnnouncements(db, env, now) }));
+  await run('resources', () => resourceSettlementJob(db, now));
+  await run('exercise_announcements', async () => ({ processed: await sweepExerciseReports(db, env, now) }));
+  await run('pack_notifications', async () => ({ processed: await sweepPackNotices(db, env, now) }));
+  await run('construction_notifications', async () => ({ processed: await sweepConstructionNotices(db, env, now) }));
+  await run('income', () => incomeJob(db, settings, now));
+  await run('global_profit', async () => ({ processed: await sweepGlobalProfit(db, env, settings, now) }));
+  await run('blockades', async () => ({ processed: await sweepExpiredBlockades(db, env, now) }));
+  await run('military_messages', async () => ({ processed: await sweepMilitaryMessages(db, env, now) }));
   if (paused) {
     push({ job: 'ranking', processed: 0, ok: true, detail: 'skipped:quota-guard' });
     push({ job: 'diplomacy_expiry', processed: 0, ok: true, detail: 'skipped:quota-guard' });
@@ -90,7 +118,7 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   } else {
     await run('diplomacy_expiry', () => diplomacyExpiryJob(db, now));
     await run('ranking', () => rankingJob(db, settings, now, env));
-    await run('disasters', () => disasterJob(db, env, now, settings));
+    if (Math.floor(now / 60) % 30 === 0) await run('disasters', () => disasterJob(db, env, now, settings));
     await run('housekeeping', () => housekeepingJob(db, now));
   }
 
@@ -99,15 +127,59 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   return { startedAt, finishedAt: nowSeconds(), jobs, ...({ cron: eventCron ?? null } as object) };
 }
 
+/** Finish overdue extractions and refineries, even when the player is offline. */
+async function resourceSettlementJob(db: Db, now: number): Promise<JobOutput> {
+  const rows = await db.all<{ nation_id: number }>(sql`SELECT nation_id FROM nation_extraction_ops WHERE settled_at IS NULL AND completes_at <= ${now}
+    UNION SELECT nation_id FROM nation_refinery_ops WHERE settled_at IS NULL AND completes_at <= ${now}
+    UNION SELECT nation_id FROM nation_contracts WHERE status = 'active' AND completes_at <= ${now} LIMIT 25`);
+  let processed = 0;
+  for (const row of rows) {
+    processed += await settleExtractions(db, Number(row.nation_id), now);
+    processed += await settleRefineries(db, Number(row.nation_id), now);
+    processed += await settleContracts(db, Number(row.nation_id), now);
+  }
+  processed += await settleTradeDeals(db, now);
+  processed += await expireTradeOffers(db, now);
+  return { processed };
+}
+
+/** Pay overdue daily cycles from persisted anchors; bounded work resumes next tick. */
+async function incomeJob(db: Db, settings: SettingsBundle, now: number): Promise<JobOutput> {
+  const rows = await db.all<{ id: number }>(sql`SELECT n.id FROM nations n LEFT JOIN nation_settings ns ON ns.nation_id = n.id
+    WHERE n.owner_user_id IS NOT NULL AND n.status NOT IN ('dissolved','banned')
+      AND n.income_anchor_at + (n.last_income_cycle + 2) * MAX(60, COALESCE(ns.income_cycle_seconds, ${settings.economy.incomeCycleSeconds})) <= ${now}
+    ORDER BY n.income_anchor_at + (n.last_income_cycle + 2) * MAX(60, COALESCE(ns.income_cycle_seconds, ${settings.economy.incomeCycleSeconds})), n.id LIMIT 25`);
+  let processed = 0; const errors: string[] = [];
+  for (const row of rows) {
+    try {
+      for (let i = 0; i < 3; i++) {
+        const nation = await loadNation(db, Number(row.id));
+        const result = await creditCycle(db, nation, settings, now);
+        if (result.status === 'not_due' || result.status === 'no_change') break;
+        processed++;
+      }
+    } catch (err) { errors.push(`${row.id}: ${err instanceof Error ? err.message : err}`); }
+  }
+  if (errors.length) throw new Error(`پرداخت خودکار ناتمام: ${errors.slice(0, 3).join('; ')}`);
+  return { processed, detail: `${processed} cycles` };
+}
+
 /** پروژه‌های ساخت سررسیده را می‌بندد و خبر تکمیل‌شان را در کانال منتشر می‌کند */
 async function buildSweepJob(db: Db, env: Env, now: number): Promise<JobOutput> {
-  const rows = await db.all<{ nation_id: number }>(
-    sql`SELECT DISTINCT nation_id FROM nation_build_projects WHERE completes_at <= ${now} LIMIT 25`,
-  );
-  let done = 0;
+  // Retained projects (e.g. a temporarily missing equipment template) must not
+  // pin the first page forever. Rotate through nation ids, including on errors.
+  const cursor = Number((await getJobState(db, 'build_sweep:scan'))?.cursor ?? 0);
+  let rows = await db.all<{ nation_id: number }>(sql`SELECT DISTINCT nation_id FROM nation_build_projects
+    WHERE completes_at <= ${now} AND nation_id > ${cursor} ORDER BY nation_id LIMIT 25`);
+  if (!rows.length && cursor > 0) rows = await db.all<{ nation_id: number }>(sql`SELECT DISTINCT nation_id FROM nation_build_projects
+    WHERE completes_at <= ${now} ORDER BY nation_id LIMIT 25`);
+  await markJob(db, 'build_sweep:scan', { cursor: rows.length === 25 ? Number(rows[rows.length - 1]!.nation_id) : 0 });
+  let done = 0; const errors: string[] = [];
   for (const r of rows) {
-    done += await sweepBuildProjects(db, Number(r.nation_id), now, env);
+    try { done += await sweepBuildProjects(db, Number(r.nation_id), now, env); }
+    catch (err) { errors.push(`${r.nation_id}: ${err instanceof Error ? err.message : String(err)}`); }
   }
+  if (errors.length) throw new Error(`تکمیل ساخت ناتمام: ${errors.slice(0, 3).join('; ')}`);
   return { processed: done, detail: String(done) };
 }
 
@@ -141,7 +213,7 @@ async function warJob(db: Db, settings: SettingsBundle, now: number, env?: Env):
   let done = 0;
   for (const w of due) {
     try {
-      await resolveRound(db, w.id, settings, { force: true, env });
+      await resolveRound(db, w.id, settings, { now, expectedRound: Number(w.rounds_played), env });
       done++;
     } catch (err) {
       await markJob(db, 'wars', { error: `${w.id}: ${err instanceof Error ? err.message.slice(0, 120) : 'round failed'}` });
@@ -149,7 +221,7 @@ async function warJob(db: Db, settings: SettingsBundle, now: number, env?: Env):
   }
   const overdue = await listOverdueWars(db, now, 8);
   for (const w of overdue) {
-    await finalizeWar(db, w.id, settings, now, env);
+    await finalizeWar(db, w.id, settings, now, env, { expectedRounds: Number(w.rounds_played), overdueBefore: now });
     done++;
   }
   return { processed: done, detail: String(done) };
@@ -157,7 +229,7 @@ async function warJob(db: Db, settings: SettingsBundle, now: number, env?: Env):
 
 async function warExpiryJob(db: Db, settings: SettingsBundle, now: number): Promise<JobOutput> {
   const expired = await listExpiredProposals(db, settings.diplomacy.requestExpirySeconds, now, 20);
-  for (const w of expired) await expireProposal(db, w.id, now);
+  for (const w of expired) await expireProposal(db, w.id, now, now - Math.max(300, settings.diplomacy.requestExpirySeconds));
   return { processed: expired.length, detail: String(expired.length) };
 }
 
@@ -210,7 +282,7 @@ async function rankingJob(db: Db, settings: SettingsBundle, now: number, env?: E
           allies_count = (SELECT COUNT(*) FROM diplomatic_relations r WHERE r.nation_id = nations.id AND r.status IN ('friend','ally')),
           enemies_count = (SELECT COUNT(*) FROM diplomatic_relations r WHERE r.nation_id = nations.id AND r.status = 'enemy')`,
   ]);
-  const day = new Date(now * 1000).toISOString().slice(0, 10);
+  const day = dayKey(now);
   await db.run(
     sql`INSERT INTO nation_stat_history (nation_id, day, treasury, income, power, equipment, created_at)
          SELECT n.id, ${day}, n.treasury, COALESCE(e.net_income, 0), n.military_power, n.equipment_count, ${now}
@@ -277,6 +349,51 @@ export async function triggerJobsManually(env: Env, db: Db, jobs: string[]): Pro
         break;
       case 'repair_sweep':
         await runOne(job, () => repairSweepJob(db, env, now));
+        break;
+      case 'blockades':
+        await runOne(job, async () => ({ processed: await sweepExpiredBlockades(db, env, now) }));
+        break;
+      case 'military_messages':
+        await runOne(job, async () => ({ processed: await sweepMilitaryMessages(db, env, now) }));
+        break;
+      case 'global_profit':
+        await runOne(job, async () => ({ processed: await sweepGlobalProfit(db, env, settings, now) }));
+        break;
+      case 'construction_notifications':
+        await runOne(job, async () => ({ processed: await sweepConstructionNotices(db, env, now) }));
+        break;
+      case 'pack_notifications':
+        await runOne(job, async () => ({ processed: await sweepPackNotices(db, env, now) }));
+        break;
+      case 'exercise_announcements':
+        await runOne(job, async () => ({ processed: await sweepExerciseReports(db, env, now) }));
+        break;
+      case 'resources':
+        await runOne(job, () => resourceSettlementJob(db, now));
+        break;
+      case 'income':
+        await runOne(job, () => incomeJob(db, settings, now));
+        break;
+      case 'media_projects':
+        await runOne(job, async () => ({ processed: await sweepMediaProjects(db, now, env) }));
+        break;
+      case 'media_notifications':
+        await runOne(job, async () => ({ processed: await sweepMediaProjectNotices(db, env, now) }));
+        break;
+      case 'car_market':
+        await runOne(job, async () => ({ processed: await runCarMarket(db, now) }));
+        break;
+      case 'car_production':
+        await runOne(job, async () => ({ processed: await sweepCarProduction(db, now) }));
+        break;
+      case 'car_announcements':
+        await runOne(job, async () => ({ processed: await sweepCarTradeAnnouncements(db, env, now) }));
+        break;
+      case 'currency_market':
+        await runOne(job, async () => { const r = await runFxCycle(db, env, now); return { processed: r.updated, detail: r.skipped ? 'already-run-or-disabled' : undefined }; });
+        break;
+      case 'currency_announcements':
+        await runOne(job, async () => ({ processed: await sweepFxEvents(db, env, now) }));
         break;
       case 'loan_announcements':
         await runOne(job, async () => ({ processed: await sweepLoanAnnouncements(db, env, now) }));

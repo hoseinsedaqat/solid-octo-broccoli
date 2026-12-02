@@ -311,12 +311,12 @@ export const BUDGET_POTS = [
 /** وزارت ساخت‌وساز: سازه‌های یک‌بارساخت — ارقام و جوایز اینجا تغییر می‌کنند (عددها با پادگان/نیروی هوایی توازن داده می‌شوند؛ در صورت تغییر نظام، همین‌جا عوض کنید) */
 /** categoryFa: برچسب دسته‌بندی برای گزارش‌های کانال («پروژه‌ی …») */
 export const BUILDINGS = [
-  { key: 'barracks', emoji: '🪖', nameFa: 'پادگان نظامی', descFa: 'آموزش و جذب سرباز', cost: 10_000, durationSeconds: 7_200, categoryFa: 'پروژه‌ی نظامی', grant: { kind: 'units', templateCode: 'rangers', quantity: 1000 } },
-  { key: 'airbase', emoji: '🛩️', nameFa: 'پایگاه هوایی', descFa: 'استقرار جنگنده‌ها', cost: 20_000, durationSeconds: 10_800, categoryFa: 'پروژه‌ی هوایی', grant: { kind: 'units', templateCode: 'su57', quantity: 3 } },
-  { key: 'factory', emoji: '🏭', nameFa: 'کارخانه نظامی', descFa: 'تولید تجهیزات نظامی', cost: 30_000, durationSeconds: 9_000, categoryFa: 'پروژه‌ی صنعتی', grant: { kind: 'units', templateCode: 'leopard_2a7', quantity: 25 } },
-  { key: 'navalbase', emoji: '⚓', nameFa: 'پایگاه دریایی', descFa: 'استقرار ناوها و زیردریایی‌ها', cost: 25_000, durationSeconds: 10_800, categoryFa: 'پروژه‌ی دریایی', grant: { kind: 'units', templateCode: 'nimitz', quantity: 1 } },
-  { key: 'shelter', emoji: '🛡️', nameFa: 'پناهگاه نظامی', descFa: 'افزایش مقاومت کشور', cost: 15_000, durationSeconds: 7_200, categoryFa: 'پروژه‌ی دفاعی', grant: { kind: 'fortification', quantity: 2 } },
-  { key: 'radar', emoji: '📡', nameFa: 'مرکز رادار', descFa: 'افزایش شناسایی تهدیدها', cost: 13_000, durationSeconds: 5_400, categoryFa: 'پروژه‌ی امنیتی', grant: { kind: 'units', templateCode: 'an_spy6', quantity: 3 } },
+  { key: 'barracks', emoji: '🪖', nameFa: 'پادگان نظامی', descFa: 'آموزش و جذب سرباز', cost: 10_000, durationSeconds: 1_800, categoryFa: 'پروژه‌ی نظامی', grant: { kind: 'units', templateCode: 'rangers', quantity: 1000 } },
+  { key: 'airbase', emoji: '🛩️', nameFa: 'پایگاه هوایی', descFa: 'استقرار جنگنده‌ها', cost: 20_000, durationSeconds: 1_800, categoryFa: 'پروژه‌ی هوایی', grant: { kind: 'units', templateCode: 'su57', quantity: 3 } },
+  { key: 'factory', emoji: '🏭', nameFa: 'کارخانه نظامی', descFa: 'تولید تجهیزات نظامی', cost: 30_000, durationSeconds: 1_800, categoryFa: 'پروژه‌ی صنعتی', grant: { kind: 'units', templateCode: 'leopard_2a7', quantity: 25 } },
+  { key: 'navalbase', emoji: '⚓', nameFa: 'پایگاه دریایی', descFa: 'استقرار ناوها و زیردریایی‌ها', cost: 25_000, durationSeconds: 1_800, categoryFa: 'پروژه‌ی دریایی', grant: { kind: 'units', templateCode: 'nimitz', quantity: 1 } },
+  { key: 'shelter', emoji: '🛡️', nameFa: 'پناهگاه نظامی', descFa: 'افزایش مقاومت کشور', cost: 15_000, durationSeconds: 1_800, categoryFa: 'پروژه‌ی دفاعی', grant: { kind: 'fortification', quantity: 2 } },
+  { key: 'radar', emoji: '📡', nameFa: 'مرکز رادار', descFa: 'افزایش شناسایی تهدیدها', cost: 13_000, durationSeconds: 1_800, categoryFa: 'پروژه‌ی امنیتی', grant: { kind: 'units', templateCode: 'an_spy6', quantity: 3 } },
 ] as const;
 /** سطح ارتقای یک ساختمان بعدی — هزینه = ۶۰٪ هزینه پایهٔ ساخت × سطح فعلی */
 export const BUILDING_UPGRADE_COST_FACTOR = 0.6;
@@ -746,31 +746,31 @@ export interface EconomicProjectDef {
   nameFa: string;
   descFa: string;
   cost: number;
-  /** ثانیه‌های ساخت — همهٔ پروژه‌ها ۶ ساعت (BUILD_SPEED=0 در تست‌ها آنی می‌شود) */
+  /** ثانیه‌های ساخت — همهٔ پروژه‌ها ۳۰ دقیقه (BUILD_SPEED=0 در تست‌ها آنی می‌شود) */
   durationSeconds: number;
   dailyIncome: number;
   categoryFa: string;
 }
 
 export const ECONOMIC_PROJECTS: readonly EconomicProjectDef[] = [
-  { key: 'airport', emoji: '✈️', nameFa: 'فرودگاه بین‌المللی', descFa: 'اتصال کشور به شریان‌های هوایی جهان', cost: 700_000, durationSeconds: 21_600, dailyIncome: 1_000_000, categoryFa: 'پروژهٔ ملی' },
-  { key: 'seaport', emoji: '🚢', nameFa: 'بندر تجاری', descFa: 'دروازهٔ مبادلات تجاری و دریایی', cost: 900_000, durationSeconds: 21_600, dailyIncome: 1_200_000, categoryFa: 'پروژهٔ ملی' },
-  { key: 'university', emoji: '🎓', nameFa: 'دانشگاه ملی', descFa: 'نیروی انسانی متخصص و دانش‌بنیان', cost: 500_000, durationSeconds: 21_600, dailyIncome: 900_000, categoryFa: 'پروژهٔ ملی' },
-  { key: 'tech_center', emoji: '💻', nameFa: 'مرکز فناوری', descFa: 'قطب فناوری و اقتصاد دیجیتال', cost: 800_000, durationSeconds: 21_600, dailyIncome: 1_400_000, categoryFa: 'پروژهٔ ملی' },
-  { key: 'mall', emoji: '🏬', nameFa: 'مرکز خرید بزرگ', descFa: 'موتور تجارت و مصرف داخلی', cost: 400_000, durationSeconds: 21_600, dailyIncome: 900_000, categoryFa: 'پروژهٔ ملی' },
-  { key: 'hydro_dam', emoji: '⚡', nameFa: 'سد و نیروگاه برق‌آبی', descFa: 'انرژی پاک و پایدار ملی', cost: 700_000, durationSeconds: 21_600, dailyIncome: 1_100_000, categoryFa: 'پروژهٔ ملی' },
-  { key: 'hotel', emoji: '🏨', nameFa: 'هتل بین‌المللی', descFa: 'گردشگری لوکس و ورود ارز', cost: 350_000, durationSeconds: 21_600, dailyIncome: 900_000, categoryFa: 'پروژهٔ ملی' },
-  { key: 'hsr', emoji: '🚄', nameFa: 'راه‌آهن سریع‌السیر', descFa: 'اتصال سریع مراکز جمعیتی؛ ظرفیت شهر را +۱ می‌کند', cost: 600_000, durationSeconds: 21_600, dailyIncome: 1_000_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'airport', emoji: '✈️', nameFa: 'فرودگاه بین‌المللی', descFa: 'اتصال کشور به شریان‌های هوایی جهان', cost: 700_000, durationSeconds: 1_800, dailyIncome: 1_000_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'seaport', emoji: '🚢', nameFa: 'بندر تجاری', descFa: 'دروازهٔ مبادلات تجاری و دریایی', cost: 900_000, durationSeconds: 1_800, dailyIncome: 1_200_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'university', emoji: '🎓', nameFa: 'دانشگاه ملی', descFa: 'نیروی انسانی متخصص و دانش‌بنیان', cost: 500_000, durationSeconds: 1_800, dailyIncome: 900_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'tech_center', emoji: '💻', nameFa: 'مرکز فناوری', descFa: 'قطب فناوری و اقتصاد دیجیتال', cost: 800_000, durationSeconds: 1_800, dailyIncome: 1_400_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'mall', emoji: '🏬', nameFa: 'مرکز خرید بزرگ', descFa: 'موتور تجارت و مصرف داخلی', cost: 400_000, durationSeconds: 1_800, dailyIncome: 900_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'hydro_dam', emoji: '⚡', nameFa: 'سد و نیروگاه برق‌آبی', descFa: 'انرژی پاک و پایدار ملی', cost: 700_000, durationSeconds: 1_800, dailyIncome: 1_100_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'hotel', emoji: '🏨', nameFa: 'هتل بین‌المللی', descFa: 'گردشگری لوکس و ورود ارز', cost: 350_000, durationSeconds: 1_800, dailyIncome: 900_000, categoryFa: 'پروژهٔ ملی' },
+  { key: 'hsr', emoji: '🚄', nameFa: 'راه‌آهن سریع‌السیر', descFa: 'اتصال سریع مراکز جمعیتی؛ ظرفیت شهر را +۱ می‌کند', cost: 600_000, durationSeconds: 1_800, dailyIncome: 1_000_000, categoryFa: 'پروژهٔ ملی' },
 ] as const;
 export const ECONOMIC_PROJECT_KEYS: readonly string[] = ECONOMIC_PROJECTS.map((p) => p.key);
 
 /** کلید راه‌آهن — هر «سطح» ساخته‌شده ظرفیت شهر را یک شهر بالا می‌برد */
 export const CITY_CAPACITY_RAILWAY_KEY = 'hsr';
 
-/** «🏙️ ساخت شهر اختصاصی» — نام آزاد، پیش‌نمایش، تأیید؛ ساخت ۲۴ ساعته */
+/** «🏙️ ساخت شهر اختصاصی» — نام آزاد، پیش‌نمایش، تأیید؛ ساخت ۳۰ دقیقه‌ای */
 export const CITY_COST = 1_000_000;
 export const CITY_DAILY_INCOME = 900_000;
-export const CITY_BUILD_SECONDS = 86_400;
+export const CITY_BUILD_SECONDS = 1_800;
 export const CITY_BASE_CAPACITY = 1;
 export const CITY_NAME_MIN = 2;
 export const CITY_NAME_MAX = 40;

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useApi } from '../../auth';
 import { api, type ApiError } from '../../api';
 import { useRouter } from '../../router';
@@ -57,6 +57,8 @@ export function IndustriesPage() {
   const [selected, setSelected] = useState<ProductTemplate | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
+  const pendingStart = useRef<{ signature: string; requestId: string } | null>(null);
+  const pendingUpgrades = useRef<Record<string, string>>({});
 
   const groups = data?.products ?? [];
   const activeGroup = groups.find((g) => g.key === groupKey) ?? groups[0];
@@ -68,8 +70,11 @@ export function IndustriesPage() {
     if (f.upgradeCost === null) return;
     setBusy(`up-${f.templateId}`);
     try {
-      await api.post('/player/industries/upgrade-factory', { templateId: f.templateId });
-      toast(`⬆️ ${f.nameFa} به سطح ${fa(f.level + 1)} ارتقا یافت.`, 'ok');
+      const signature = `${f.templateId}:${f.level}`;
+      const requestId = pendingUpgrades.current[signature] ??= crypto.randomUUID();
+      const out = await api.post<{ level: number }>('/player/industries/upgrade-factory', { templateId: f.templateId, requestId });
+      delete pendingUpgrades.current[signature];
+      toast(`⬆️ ${f.nameFa} به سطح ${fa(out.level)} ارتقا یافت.`, 'ok');
       await state.reload();
     } catch (err) {
       toast((err as ApiError).message ?? 'خطا', 'err');
@@ -82,7 +87,10 @@ export function IndustriesPage() {
     if (!selected) return;
     setBusy('start');
     try {
-      await api.post('/player/industries/start', { templateId: selected.templateId, quantity });
+      const signature = `${selected.templateId}:${quantity}`;
+      if (!pendingStart.current || pendingStart.current.signature !== signature) pendingStart.current = { signature, requestId: crypto.randomUUID() };
+      await api.post('/player/industries/start', { templateId: selected.templateId, quantity, requestId: pendingStart.current.requestId });
+      pendingStart.current = null;
       toast(`🏭 سفارش تولید ${fa(quantity)} × ${selected.nameFa} ثبت شد.`, 'ok');
       setSelected(null);
       setQuantity(1);

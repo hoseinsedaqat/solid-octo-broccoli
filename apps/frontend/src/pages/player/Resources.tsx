@@ -22,6 +22,7 @@ export interface ResourcesState {
   treasury: number;
   resources: ResourceRow[];
   products: ProductsRow[];
+  extractionOps: { id: string; resourceKey: string; quantity: number; completesInSeconds: number }[];
   refineryOps: { id: number; recipeKey: string; inputKey: string; inputQty: number; outputKey: string; outputQty: number; cost: number; completesInSeconds: number }[];
   tradeTotals: { exportTotal: number; importTotal: number; exportCount: number; importCount: number };
   budgets: { key: string; emoji: string; nameFa: string; amount: number }[];
@@ -62,7 +63,7 @@ export function ResourcesPage() {
                 <span className="text-3xl leading-none">{r.emoji}</span>
                 <span className="text-[12px] font-extrabold text-[#111827]">{r.nameFa}</span>
                 <span className="text-[10px] tabular-nums text-[#6b7280]">
-                  {fa(r.reserves)} {r.unitFa}
+                  موجودی: {fa(r.stock)} {r.unitFa}
                 </span>
               </div>
             ))}
@@ -117,26 +118,30 @@ export function ExtractListPage() {
 export function ExtractDetailPage({ resourceKey }: { resourceKey: string }) {
   const toast = useToast();
   const res = useResources();
-  const [busy, setBusy] = useState<number | 'max' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<{ quantity: number; requestId: string } | null>(null);
   const r = res.data?.resources.find((x) => x.key === resourceKey);
+  const running = res.data?.extractionOps?.find((op) => op.resourceKey === resourceKey);
 
-  async function doExtract(amount: number | 'max') {
+  function prepareExtract(amount: number | 'max') {
     if (!r) return;
-    const qty = amount === 'max' ? Math.min(r.capacity, r.reserves) : amount;
-    if (qty <= 0) {
-      toast('ذخایر یا موجودی کافی نیست.', 'err');
+    const qty = Math.floor(amount === 'max' ? Math.min(r.capacity, r.reserves) : amount);
+    if (qty <= 0 || qty > Math.min(r.capacity, r.reserves) || running) {
+      toast('ذخایر، ظرفیت یا تأسیسات فعال کافی نیست یا استخراج در جریان است.', 'err');
       return;
     }
-    setBusy(amount);
+    setDraft({ quantity: qty, requestId: crypto.randomUUID() });
+  }
+  async function confirmExtract() {
+    if (!r || !draft || busy) return;
+    setBusy(true);
     try {
-      await api.post(`/player/resources/${r.key}/extract`, { amount: qty });
-      toast(`⛏️ ${fa(qty)} ${r.unitFa} ${r.nameFa} استخراج شد.`, 'ok');
-      await res.reload();
+      await api.post(`/player/resources/${r.key}/extract`, { amount: draft.quantity, requestId: draft.requestId });
+      toast(`⏳ استخراج ${fa(draft.quantity)} ${r.unitFa} ${r.nameFa} آغاز شد؛ محصول پس از ۳۰ دقیقه به انبار می‌رسد.`, 'ok');
+      setDraft(null); await res.reload();
     } catch (err) {
-      toast((err as ApiError).message ?? 'خطا در استخراج', 'err');
-    } finally {
-      setBusy(null);
-    }
+      toast((err as ApiError).message ?? 'خطا در استخراج؛ برای تلاش مجدد همین تأیید را بزنید.', 'err');
+    } finally { setBusy(false); }
   }
 
   const title = r ? ({ oil: 'وضعیت میدان نفتی', gas: 'اطلاعات میدان گازی' } as Record<string, string>)[r.key] ?? `اطلاعات میدان ${r.nameFa}` : 'میدان استخراج';
@@ -153,6 +158,8 @@ export function ExtractDetailPage({ resourceKey }: { resourceKey: string }) {
             <LightBullet emoji="🕳️" label="چاه‌های فعال" value={`${fa(r.wells)} حلقه`} />
             <LightBullet emoji="💰" label="هزینه هر عملیات" value={`${fa(r.extractCost)}$`} />
             <LightBullet emoji="📦" label="موجودی انبار" value={`${fa(r.stock)} ${r.unitFa}`} />
+            <LightBullet emoji="⏱️" label="مدت استخراج" value="۳۰ دقیقه واقعی" />
+            {running ? <LightBullet emoji="⏳" label="عملیات جاری" value={`${fa(running.quantity)} ${r.unitFa} — ${fa(Math.ceil(running.completesInSeconds / 60))} دقیقه باقی‌مانده`} /> : null}
           </LightCard>
 
           <div className="mt-4">
@@ -161,16 +168,24 @@ export function ExtractDetailPage({ resourceKey }: { resourceKey: string }) {
               {[1_000, 5_000, 10_000].map((n) => {
                 const allowed = n <= Math.min(r.capacity, r.reserves);
                 return (
-                  <LightBlackButton key={n} disabled={!allowed} loading={busy === n} onClick={() => void doExtract(n)}>
+                  <LightBlackButton key={n} disabled={!allowed || busy || Boolean(running)} onClick={() => prepareExtract(n)}>
                     {r.emoji} استخراج {fa(n)} {r.unitFa}
                   </LightBlackButton>
                 );
               })}
-              <LightBlackButton loading={busy === 'max'} onClick={() => void doExtract('max')}>
+              <LightBlackButton disabled={busy || Boolean(running) || r.capacity <= 0 || r.reserves <= 0} onClick={() => prepareExtract('max')}>
                 {r.emoji} استخراج حداکثر ظرفیت
               </LightBlackButton>
             </div>
           </div>
+          {draft ? (
+            <LightCard className="mt-3 space-y-2">
+              <p className="text-sm font-bold">تأیید استخراج {fa(draft.quantity)} {r.unitFa} {r.nameFa}</p>
+              <p className="text-xs">هزینه: {fa(r.extractCost)}$؛ مدت: ۳۰ دقیقه. ذخایر و خزانه دوباره بررسی می‌شوند.</p>
+              <LightGreenButton loading={busy} onClick={() => void confirmExtract()}>✅ تأیید و شروع</LightGreenButton>
+              <button disabled={busy} onClick={() => setDraft(null)} className="w-full rounded-xl border p-2 text-xs">❌ انصراف</button>
+            </LightCard>
+          ) : null}
           <div className="mt-3">
             <LightBackButton label="بازگشت به منابع کشور" to="/app/resources" />
           </div>
@@ -272,69 +287,28 @@ export function MarketPage() {
 
 /** «بازار فروش منابع» — ردیف‌ها به صفحهٔ انتخاب مقدار می‌روند؛ دکمهٔ سبز کل موجودی را یک‌جا می‌فروشد */
 export function SellPage() {
-  const toast = useToast();
   const { navigate } = useRouter();
   const res = useResources();
-  const [busy, setBusy] = useState(false);
   const data = res.data;
-  const totalValue = (data?.resources ?? []).reduce((n, r) => n + Math.floor(r.stock * r.market), 0);
-
-  async function sellAll() {
-    if (!data) return;
-    const withStock = data.resources.filter((r) => r.stock > 0);
-    if (withStock.length === 0) {
-      toast('موجودی انبار خالی است.', 'err');
-      return;
-    }
-    setBusy(true);
-    try {
-      let earned = 0;
-      for (const r of withStock) {
-        const out = await api.post<{ total: number }>(`/player/resources/${r.key}/sell`, { amount: r.stock });
-        earned += out.total;
-      }
-      toast(`✅ تمام موجودی فروخته شد — ${fa(earned)}$ به خزانه اضافه شد.`, 'ok');
-      await res.reload();
-    } catch (err) {
-      toast((err as ApiError).message ?? 'خطا در فروش', 'err');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <LightShell title="بازار فروش منابع" emoji="🚢">
-      <p className="-mt-1 mb-3 px-1 text-[11px] text-[#6b7280]">منابع خود را بفروش و$ دریافت کن.</p>
+      <p className="-mt-1 mb-3 px-1 text-[11px] text-[#6b7280]">منبع موردنظر را برای فروش انتخاب کنید.</p>
       {res.loading ? <Loading /> : null}
       {res.error ? <ErrorBox message={res.error} onRetry={res.reload} /> : null}
-      {data ? (
-        <>
-          <LightCard className="space-y-2">
-            {data.resources.map((r) => (
-              <button
-                key={r.key}
-                onClick={() => navigate(`/app/resources/sell/${r.key}`)}
-                className="flex w-full items-center gap-2 rounded-2xl border border-black/5 bg-white px-4 py-4 text-right transition active:scale-[0.98]"
-              >
-                <span className="text-2xl">{r.emoji}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-extrabold text-[#111827]">{r.nameFa}</span>
-                  <span className="mt-0.5 block text-[11px] text-[#6b7280]">انتخاب مقدار برای فروش</span>
-                </span>
-                <span className="text-[#9ca3af]">⬇</span>
-              </button>
-            ))}
-          </LightCard>
-          <div className="mt-3">
-            <LightGreenButton loading={busy} disabled={totalValue <= 0} onClick={() => void sellAll()}>
-              💰 فروش تمام موجودی منابع {totalValue > 0 ? `| ${fa(totalValue)}$` : ''}
-            </LightGreenButton>
-          </div>
-          <div className="mt-2">
-            <LightBackButton label="بازگشت" to="/app/resources" />
-          </div>
-        </>
-      ) : null}
+      {data ? <>
+        <LightCard className="space-y-2">
+          {data.resources.map((r) => (
+            <button key={r.key} onClick={() => navigate(`/app/resources/sell/${r.key}`)}
+              className="flex w-full items-center gap-2 rounded-2xl border border-black/5 bg-white px-4 py-4 text-right transition active:scale-[0.98]">
+              <span className="text-2xl">{r.emoji}</span>
+              <span className="min-w-0 flex-1"><span className="block text-[14px] font-extrabold text-[#111827]">{r.nameFa}</span>
+                <span className="mt-0.5 block text-[11px] text-[#6b7280]">موجودی: {fa(r.stock)} {r.unitFa} · قیمت واحد: {fa(r.market)}$ · ارزش: {fa(Math.floor(r.stock * r.market))}$</span>
+              </span><span className="text-[#9ca3af]">⬇</span>
+            </button>
+          ))}
+        </LightCard>
+        <div className="mt-2"><LightBackButton label="بازگشت" to="/app/resources" /></div>
+      </> : null}
     </LightShell>
   );
 }
@@ -342,30 +316,29 @@ export function SellPage() {
 export function SellDetailPage({ resourceKey }: { resourceKey: string }) {
   const toast = useToast();
   const res = useResources();
-  const [busy, setBusy] = useState<number | 'all' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<{ quantity: number; requestId: string } | null>(null);
   const r = res.data?.resources.find((x) => x.key === resourceKey);
 
-  async function sell(amount: number | 'all') {
+  function prepareSale(amount: number | 'all') {
     if (!r) return;
-    const qty = amount === 'all' ? r.stock : Math.min(amount, r.stock);
-    if (qty <= 0) {
-      toast('موجودی کافی نیست.', 'err');
-      return;
-    }
-    setBusy(amount);
+    const qty = amount === 'all' ? r.stock : amount;
+    if (qty <= 0 || qty > r.stock) { toast('موجودی کافی نیست.', 'err'); return; }
+    setDraft({ quantity: qty, requestId: crypto.randomUUID() });
+  }
+  async function confirmSale() {
+    if (!r || !draft || busy) return;
+    setBusy(true);
     try {
-      const out = await api.post<{ total: number; treasury: number }>(`/player/resources/${r.key}/sell`, { amount: qty });
-      toast(`✅ ${fa(qty)} ${r.unitFa} ${r.nameFa} فروخته شد — ${fa(out.total)}$ دریافت شد.`, 'ok');
-      await res.reload();
-    } catch (err) {
-      toast((err as ApiError).message ?? 'خطا در فروش', 'err');
-    } finally {
-      setBusy(null);
-    }
+      const out = await api.post<{ total: number; treasury: number }>(`/player/resources/${r.key}/sell`, { amount: draft.quantity, requestId: draft.requestId });
+      toast(`✅ ${fa(draft.quantity)} ${r.unitFa} ${r.nameFa} فروخته شد — ${fa(out.total)}$ دریافت شد.`, 'ok');
+      setDraft(null); await res.reload();
+    } catch (err) { toast((err as ApiError).message ?? 'خطا در فروش؛ برای تلاش مجدد همین تأیید را بزنید.', 'err'); }
+    finally { setBusy(false); }
   }
 
   const value = r ? Math.floor(r.stock * r.market) : 0;
-  const options = r && r.stock < 1_000 ? [100, 200, 500] : [1_000, 5_000, 10_000];
+  const options = [100, 200, 500];
 
   return (
     <LightShell title={`بازار ${r?.nameFa ?? ''} کشور`} emoji="🛢️">
@@ -383,16 +356,24 @@ export function SellDetailPage({ resourceKey }: { resourceKey: string }) {
             <LightSectionTitle>انتخاب مقدار فروش 💰</LightSectionTitle>
             <div className="space-y-2">
               {options.map((n) => (
-                <LightBlackButton key={n} disabled={r.stock < n} loading={busy === n} onClick={() => void sell(n)}>
+                <LightBlackButton key={n} disabled={r.stock < n || busy} onClick={() => prepareSale(n)}>
                   فروش {fa(n)} {r.unitFa} | {fa(n * r.market)}$
                 </LightBlackButton>
               ))}
-              <LightBlackButton loading={busy === 'all'} onClick={() => void sell('all')}>
+              <LightBlackButton disabled={busy || r.stock <= 0} onClick={() => prepareSale('all')}>
                 فروش تمام موجودی | {fa(value)}$
               </LightBlackButton>
             </div>
           </div>
 
+          {draft ? (
+            <LightCard className="mt-3 space-y-2">
+              <p className="text-sm font-bold">فروش {fa(draft.quantity)} {r.unitFa} {r.nameFa}</p>
+              <p className="text-xs">مبلغ فعلی: {fa(Math.floor(draft.quantity * r.market))}$؛ موجودی و قیمت در لحظهٔ تأیید بررسی می‌شوند.</p>
+              <LightGreenButton loading={busy} onClick={() => void confirmSale()}>✅ تأیید فروش</LightGreenButton>
+              <button disabled={busy} onClick={() => setDraft(null)} className="w-full rounded-xl border p-2 text-xs">❌ انصراف</button>
+            </LightCard>
+          ) : null}
           <div className="mt-3">
             <LightBackButton label="بازگشت به بازار فروش" to="/app/resources/sell" />
           </div>

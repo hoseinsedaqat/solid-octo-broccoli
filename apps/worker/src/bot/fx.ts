@@ -36,13 +36,13 @@ async function ratesText(ctx: OpsCtx) {
     '',
     ...rates.map((r) => `${r.emoji} <b>${r.name_fa}</b>\n   نرخ خرید: <b>${formatNumber(r.buy_rate)}</b> | نرخ فروش: <b>${formatNumber(r.sell_rate)}</b>`),
     '',
-    'نرخ‌ها توسط مدیریت بازی تنظیم می‌شوند و ثابت نیستند.',
+    'نرخ‌ها خودکار و هر ۳۰ دقیقه طبق وضعیت بازار بازی تغییر می‌کنند.',
   ];
   return { rates, text: lines.join('\n') };
 }
 
 export async function sendCurrencyHome(ctx: OpsCtx, chatId: number, opts: { editMessageId?: number } = {}) {
-  const text = ['💱 <b>بازار ارز جهانی</b>', '', 'ارزهای قابل معامله: دلار، یورو، پوند، یوان، ین و روبل.', 'عملیات موردنظر را انتخاب کنید:'].join('\n');
+  const text = ['💱 <b>بازار ارز جهانی</b>', '', '۱۶ ارز با نرخ‌های اختصاصی اقتصاد بازی قابل معامله‌اند.', 'عملیات موردنظر را انتخاب کنید:'].join('\n');
   if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, currencyHomeRows());
   else await ctx.tg.sendMessage(chatId, text, { inline: currencyHomeRows() });
 }
@@ -102,8 +102,8 @@ function statLineC(label: string, value: string): string {
 }
 
 /** Preview + confirm keyboard for a pending fx operation (flow state carries the payload) */
-export function fxConfirmRows(): KeyboardRow<InlineKeyboardButton>[] {
-  return yesNoRows('fxc', '✅ تأیید', '❌ انصراف');
+export function fxConfirmRows(token: string): KeyboardRow<InlineKeyboardButton>[] {
+  return [[M('✅ تأیید', `fxc:yes:${token}`), M('❌ انصراف', `fxc:no:${token}`)]];
 }
 
 export async function fxPerform(
@@ -113,16 +113,17 @@ export async function fxPerform(
   side: 'buy' | 'sell',
   currencyKey: string,
   qty: number,
+  draftToken?: string,
 ) {
   const nation = await loadNationOwnedBy(ctx.db, userId);
   if (!nation) {
     await ctx.tg.sendMessage(chatId, 'ابتدا کشور بسازید.', { inline: [[M('🏳️ ساخت کشور', 'new')]] });
-    return;
+    return false;
   }
   try {
     const res = side === 'buy'
-      ? await buyCurrency(ctx.db, nation, currencyKey, qty, { userId, telegramId: 0 })
-      : await sellCurrency(ctx.db, nation, currencyKey, qty, { userId, telegramId: 0 });
+      ? await buyCurrency(ctx.db, nation, currencyKey, qty, { userId, telegramId: chatId }, { draftToken })
+      : await sellCurrency(ctx.db, nation, currencyKey, qty, { userId, telegramId: chatId }, { draftToken });
     const verb = side === 'buy' ? 'خریداری شد' : 'به فروش رفت';
     await ctx.tg.sendMessage(
       chatId,
@@ -135,8 +136,10 @@ export async function fxPerform(
       ].join('\n'),
       { inline: [[M('💱 بازار ارز', 'fx:home'), M('🏠 منو', 'm')]] },
     );
+    return true;
   } catch (err) {
     const message = err instanceof Error ? err.message : 'خطا در معامله ارز.';
     await ctx.tg.sendMessage(chatId, `⚠️ ${escapeHtml(message)}`, { inline: [[M('💱 بازار ارز', 'fx:home')]] });
+    return false;
   }
 }

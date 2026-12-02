@@ -218,4 +218,16 @@ INSERT OR IGNORE INTO economy_settings (key, value, value_type, description)
      VALUES ('economy_rules', '{"incomeCycleSeconds":86400,"factoryIncomePerUnit":16667,"mineIncomePerUnit":6000,"taxRate":0,"maintenanceRate":0,"maintenancePerUnit":{},"maxCatchupCycles":3,"minTreasury":0,"negativeBalanceAllowed":false,"globalMultiplier":1}', 'json', 'seed default');
 INSERT OR IGNORE INTO economy_settings (key, value, value_type, description)
      VALUES ('starter_economy', '{"treasury":14000000,"factoryIncome":150000,"mineIncome":100000,"incomeCycleSeconds":86400}', 'json', 'seed default');
+INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, attack_points, defense_points, description, is_active, is_for_sale)
+       SELECT id, 'car_peugeot', 'پژو', 'دستگاه', NULL, 2, 1, 'خودروی تولیدشده؛ قابل استفاده در عملیات زمینی', 1, 0 FROM equipment_categories WHERE key='apc';
+INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, attack_points, defense_points, description, is_active, is_for_sale)
+       SELECT id, 'car_pride', 'پراید', 'دستگاه', NULL, 2, 1, 'خودروی تولیدشده؛ قابل استفاده در عملیات زمینی', 1, 0 FROM equipment_categories WHERE key='apc';
+INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, attack_points, defense_points, description, is_active, is_for_sale)
+       SELECT id, 'car_lamborghini', 'لامبورگینی', 'دستگاه', NULL, 2, 1, 'خودروی تولیدشده؛ قابل استفاده در عملیات زمینی', 1, 0 FROM equipment_categories WHERE key='apc';
+INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, attack_points, defense_points, description, is_active, is_for_sale)
+       SELECT id, 'car_mercedes', 'مرسدس بنز', 'دستگاه', NULL, 2, 1, 'خودروی تولیدشده؛ قابل استفاده در عملیات زمینی', 1, 0 FROM equipment_categories WHERE key='apc';
+INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, description, is_active, is_for_sale)
+       SELECT id, 'ka52', 'Ka-52', 'فروند', NULL, 'بالگرد رزمی پک طلایی', 1, 0 FROM equipment_categories WHERE key='helicopters';
+INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, description, is_active, is_for_sale)
+       SELECT id, 'tu160', 'Tu-160', 'فروند', NULL, 'هواپیمای رزمی پک طلایی', 1, 0 FROM equipment_categories WHERE key='fighters';
 -- 19 categories, 40 equipment templates

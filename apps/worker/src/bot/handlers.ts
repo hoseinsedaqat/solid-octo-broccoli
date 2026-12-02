@@ -1,7 +1,7 @@
 import { DAILY_PRIZES, DEFENSE_ARRANGEMENT, DEFENSE_FORTIFICATION_TOKEN, BANK_LOAN, CITY_COST, CITY_DAILY_INCOME, type PlayerPage } from '@ww/shared';
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
-import { nowSeconds, faNum } from '../core/format';
+import { nowSeconds, faNum, faDateLong } from '../core/format';
 import { randomToken } from '../core/ids';
 import type { Env } from '../types';
 import { ApiError } from '../core/errors';
@@ -53,6 +53,16 @@ import { deliverLoanAnnouncement, resolveUnknownLoanAnnouncement } from '../serv
 import { createStrike, reactToStrike, getStrike, resolveStrike } from '../services/strikeService';
 import { declareWar } from '../services/declarationService';
 import { getCurrencyRate } from '../services/currencyService';
+import { sendFxQueue, sendFxQueueCheck } from './adminFx';
+import { deliverFxEvent, resolveUnknownFxEvent } from '../services/currencyMarketService';
+import { handleCarCallback, handleCarText } from './cars';
+import { handleMediaCallback } from './mediaProjects';
+import { handleResourceCallback } from './resources';
+import { handleExerciseCallback } from './exercises';
+import { handlePackText } from './adminPacks';
+import { handleAdminFinanceText } from './adminFinance';
+import { handleBaseCallback } from './bases';
+import { handleBlockadeCallback, handleBlockadeText } from './blockades';
 
 export interface BotCtx {
   db: Db;
@@ -191,7 +201,7 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
       `نام شهر: <b>«${escapeHtml(validated)}»</b>`,
       `هزینه ساخت: <b>${faNum(CITY_COST)}$</b>`,
       `درآمد روزانه: <b>${faNum(CITY_DAILY_INCOME)}$</b>`,
-      `زمان ساخت: <b>۲۴ ساعت</b>`,
+      `زمان ساخت: <b>۳۰ دقیقه</b>`,
       `ظرفیت: <b>${summary.used} از ${summary.capacity}</b> شهر استفاده شده`,
       '',
       'تأیید می‌کنید؟ با تأیید، هزینه از خزانه کسر و ساخت آغاز می‌شود.',
@@ -245,6 +255,28 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
     return handlePartialLoanAmount(ctx, identity.userId, message.chat.id, text, flow.data);
   }
 
+  if (flow?.state === 'block:quantity_input' || flow?.state === 'block:duration_input') {
+    return handleBlockadeText(ctx, { userId: identity.userId, telegramId: from.id }, message.chat.id, flow.state, text);
+  }
+  if (flow?.state === 'finance:amount' || flow?.state === 'finance:lookup') {
+    if (!isAdmin(identity.role) || !(await isPrimaryAdmin(ctx, ctx.db, from.id))) {
+      await clearFlow(ctx.db, identity.userId);
+      await ctx.tg.sendMessage(message.chat.id, 'این بخش فقط برای مدیر اصلی است.');
+      return { handled: 'finance:forbidden' };
+    }
+    return handleAdminFinanceText(ctx, { userId: identity.userId, telegramId: from.id }, message.chat.id, flow.state, flow.data, text);
+  }
+  if (flow?.state === 'pack:edit_input') {
+    if (!isAdmin(identity.role) || !(await isPrimaryAdmin(ctx, ctx.db, from.id))) {
+      await clearFlow(ctx.db, identity.userId);
+      await ctx.tg.sendMessage(message.chat.id, 'این بخش فقط برای مدیر اصلی است.');
+      return { handled: 'pack:forbidden' };
+    }
+    return handlePackText(ctx, { userId: identity.userId, telegramId: from.id }, message.chat.id, flow, text);
+  }
+  if (flow?.state === 'car:qty') {
+    return handleCarText(ctx, identity.userId, message.chat.id, flow, text);
+  }
   if (flow?.state === 'fxflow') {
     return handleFxFlowMessage(ctx, identity.userId, message.chat.id, flow, text);
   }
@@ -412,8 +444,13 @@ async function handleFxFlowMessage(
   const unit = side === 'buy' ? rate.buy_rate : rate.sell_rate;
   const total = Math.round(qty * unit);
   const nation = await currentNation(ctx, userId);
+  if (!nation) {
+    await ctx.tg.sendMessage(chatId, 'ابتدا کشور بسازید.');
+    return { handled: 'fx:no_nation' };
+  }
+  const token = randomToken(16);
   await ctx.db.run(
-    sql`UPDATE bot_flow_states SET state = 'fxflow', data = ${JSON.stringify({ step: 'confirm', side, currency, qty })}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId}`,
+    sql`UPDATE bot_flow_states SET state = 'fxflow', nation_id = ${nation.id}, data = ${JSON.stringify({ step: 'confirm', side, currency, qty, confirmToken: token })}, updated_at = ${nowSeconds()}, expires_at = ${nowSeconds() + 3600} WHERE user_id = ${userId} AND state = 'fxflow'`,
   );
   await ctx.tg.sendMessage(
     chatId,
@@ -425,9 +462,9 @@ async function handleFxFlowMessage(
       statLine('مبلغ کل', coins(total)),
       ...(nation ? [statLine('موجودی خزانه', coins(nation.treasury))] : []),
       '',
-      'تأیید می‌کنید؟',
+      'قیمت نهایی بر اساس نرخ زمان تأیید محاسبه می‌شود. تأیید می‌کنید؟',
     ].join('\n'),
-    { inline: fxConfirmRows() },
+    { inline: fxConfirmRows(token) },
   );
   return { handled: 'fx:confirm' };
 }
@@ -1227,7 +1264,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           const principal = Number(rest[1] ?? '');
           try {
             const res = await takeLoan(ctx.db, nation, principal, nowSeconds(), { env: ctx.env });
-            const dueDate = new Date(res.dueAt * 1000).toISOString().slice(0, 10);
+            const dueDate = faDateLong(res.dueAt);
             await ctx.tg.editMessageText(
               chatId,
               messageId,
@@ -1429,7 +1466,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           );
           await ctx.tg.sendMessage(
             chatId,
-            ['🏙️ <b>ساخت شهر اختصاصی</b>', '', `هزینه: <b>${faNum(CITY_COST)}$</b> · درآمد روزانه: <b>${faNum(CITY_DAILY_INCOME)}$</b> · زمان ساخت: <b>۲۴ ساعت</b>`, '', 'نام شهر موردنظر خود را وارد کنید:'].join('\n'),
+            ['🏙️ <b>ساخت شهر اختصاصی</b>', '', `هزینه: <b>${faNum(CITY_COST)}$</b> · درآمد روزانه: <b>${faNum(CITY_DAILY_INCOME)}$</b> · زمان ساخت: <b>۳۰ دقیقه</b>`, '', 'نام شهر موردنظر خود را وارد کنید:'].join('\n'),
             { inline: [[{ text: '❌ انصراف', callback_data: 'city:cancel' }]] },
           );
           await answer();
@@ -1510,7 +1547,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
                   '',
                   `نام شهر: «${escapeHtml(res.name)}»`,
                   `هزینه: <b>${fmt(res.cost)}$</b> از خزانه کسر شد.`,
-                  `زمان ساخت: <b>۲۴ ساعت</b>`,
+                  `زمان ساخت: <b>۳۰ دقیقه</b>`,
                   'پس از تکمیل به شما و کانال Worldwar140 اطلاع داده می‌شود.',
                 ];
             await ctx.tg.sendMessage(chatId, doneLines.join('\n'), {
@@ -1801,7 +1838,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           return { handled: 'war:respond' };
         }
         if (action === 'round') {
-          const res = await resolveRound(ctx.db, warId, ctx.settings, { force: false, env: ctx.env });
+          const res = await resolveRound(ctx.db, warId, ctx.settings, { force: false, env: ctx.env, nationId: nation.id });
           await renderWarList(ctx, chatId, messageId, identity.userId);
           await answer(`نوبت ${res.round} اجرا شد${res.finished ? ' — جنگ پایان یافت' : ''}`);
           return { handled: 'war:round' };
@@ -1999,21 +2036,53 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         await answer('دستور ناشناخته', true);
         return { handled: 'fx:unknown' };
       }
+      case 'ex': {
+        return handleExerciseCallback(ctx, cb, { userId: identity.userId, telegramId: from.id }, rest);
+      }
+      case 'res': {
+        return handleResourceCallback(ctx, cb, { userId: identity.userId, telegramId: from.id }, rest);
+      }
+      case 'media': {
+        return handleMediaCallback(ctx, cb, { userId: identity.userId, telegramId: from.id }, rest);
+      }
+      case 'car': {
+        return handleCarCallback(ctx, cb, { userId: identity.userId, telegramId: from.id }, rest);
+      }
       case 'fxc': {
-        const flow = await ctx.db.first<{ state: string; data: string | null }>(
-          sql`SELECT state, data FROM bot_flow_states WHERE user_id = ${identity.userId}`,
-        );
-        const data = flow?.state === 'fxflow' ? safeJson(flow?.data) : null;
-        if (rest[0] === 'yes' && data && data.step === 'confirm') {
-          await clearFlow(ctx.db, identity.userId);
-          await fxPerform(ctx, chatId, identity.userId, data.side === 'sell' ? 'sell' : 'buy', String(data.currency), Number(data.qty));
-          await answer('معامله انجام شد ✅');
-          return { handled: 'fx:done' };
+        const decision = rest[0];
+        const token = rest[1] ?? '';
+        const nation = await currentNation(ctx, identity.userId);
+        if (!nation || !/^[a-z0-9]{16}$/.test(token) || (decision !== 'yes' && decision !== 'no')) {
+          await answer('پیش‌نمایش قدیمی است؛ دوباره شروع کنید.', true);
+          return { handled: 'fxc:invalid' };
         }
-        await clearFlow(ctx.db, identity.userId);
-        await ctx.tg.editMessageText(chatId, messageId, '❌ معامله لغو شد.', backButton('🏠 منوی اصلی'));
-        await answer();
-        return { handled: 'fxc:cancel' };
+        const at = nowSeconds();
+        const flow = decision === 'no'
+          ? await ctx.db.first<{ data: string | null }>(sql`DELETE FROM bot_flow_states WHERE user_id = ${identity.userId} AND nation_id = ${nation.id}
+              AND state = 'fxflow' AND (expires_at IS NULL OR expires_at > ${at}) AND json_valid(data)
+              AND json_extract(data, '$.step') = 'confirm' AND json_extract(data, '$.confirmToken') = ${token} RETURNING data`)
+          : await ctx.db.first<{ data: string | null }>(sql`SELECT data FROM bot_flow_states WHERE user_id = ${identity.userId} AND nation_id = ${nation.id}
+              AND state = 'fxflow' AND (expires_at IS NULL OR expires_at > ${at}) AND json_valid(data)
+              AND json_extract(data, '$.step') = 'confirm' AND json_extract(data, '$.confirmToken') = ${token}`);
+        if (!flow) {
+          await answer('این پیش‌نمایش تغییر کرده یا قبلاً استفاده شده است.', true);
+          return { handled: 'fxc:stale' };
+        }
+        if (decision === 'no') {
+          await ctx.tg.editMessageText(chatId, messageId, '❌ معامله لغو شد.', backButton('🏠 منوی اصلی'));
+          await answer();
+          return { handled: 'fxc:cancel' };
+        }
+        const data = safeJson(flow.data);
+        const ok = await fxPerform(ctx, chatId, identity.userId, data.side === 'sell' ? 'sell' : 'buy', String(data.currency), Number(data.qty), token);
+        await answer(ok ? 'معامله انجام شد ✅' : 'معامله انجام نشد', !ok);
+        return { handled: ok ? 'fx:done' : 'fx:failed' };
+      }
+      case 'blk': {
+        return handleBlockadeCallback(ctx, cb, { userId: identity.userId, telegramId: from.id }, rest);
+      }
+      case 'base': {
+        return handleBaseCallback(ctx, cb, { userId: identity.userId, telegramId: from.id }, rest);
       }
       case 'dp2': {
         return p2p.handleP2PCallback(ctx, cb, { userId: identity.userId, telegramId: from.id }, rest);
@@ -2201,6 +2270,32 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           await sendAdminPanel(ctx, chatId, { editMessageId: messageId, primary });
           await answer();
           return { handled: 'adm:home' };
+        }
+        if (sub === 'fxqueue' && (!rest[1] || rest[1] === 'page')) {
+          await sendFxQueue(ctx, chatId, messageId, rest[1] === 'page' ? Number(rest[2]) : 0);
+          await answer();
+          return { handled: 'adm:fxqueue' };
+        }
+        if (sub === 'fxqueue' && rest[1] === 'check') {
+          const eventId = rest[2] ?? '';
+          const found = /^[a-f0-9-]{36}$/.test(eventId) && await sendFxQueueCheck(ctx, chatId, messageId, eventId);
+          await answer(found ? undefined : 'این گزارش نیازمند بررسی نیست.', !found);
+          return { handled: 'adm:fxqueue:check' };
+        }
+        if (sub === 'fxqueue' && rest[1] === 'resolve') {
+          const decision = rest[2]; const eventId = rest[3] ?? '';
+          if ((decision !== 'present' && decision !== 'absent') || !/^[a-f0-9-]{36}$/.test(eventId)) {
+            await answer('انتخاب نامعتبر است.', true);
+            return { handled: 'adm:fxqueue:invalid' };
+          }
+          const resolved = await resolveUnknownFxEvent(ctx.db, eventId, decision === 'present');
+          if (!resolved) { await answer('این گزارش قبلاً بررسی شده است.', true); return { handled: 'adm:fxqueue:stale' }; }
+          await auditService(ctx.db, { actor: { userId: identity.userId, telegramId: from.id }, action: 'currency.announcement_review',
+            targetType: 'currency', after: { eventId, decision }, reason: 'بررسی دستی اعلان نامشخص در کانال' });
+          if (decision === 'absent') await deliverFxEvent(ctx.db, ctx.env, eventId);
+          await sendFxQueue(ctx, chatId, messageId);
+          await answer(decision === 'present' ? 'وجود گزارش ثبت شد.' : 'گزارش برای ارسال بررسی شد.');
+          return { handled: 'adm:fxqueue:resolve' };
         }
         if (sub === 'loanqueue' && (!rest[1] || rest[1] === 'page')) {
           await renderAdminLoanQueue(ctx, chatId, messageId, rest[1] === 'page' ? Number(rest[2]) : 0);
@@ -2824,11 +2919,19 @@ async function ownedOffenseUnits(db: Db, nationId: number): Promise<OffenseUnit[
   const rows = await db.all<Record<string, unknown>>(
     sql`SELECT t.id AS templateId, t.name_fa AS nameFa, c.emoji AS emoji, t.unit_fa AS unitFa,
                c.key AS categoryKey, c.label_fa AS categoryLabelFa,
-               COALESCE(t.attack_points, c.power_weight) AS attackPoints, COALESCE(i.quantity, 0) AS quantity
+               COALESCE(t.attack_points, c.power_weight) AS attackPoints,
+               MAX(0, COALESCE(i.quantity, 0) - COALESCE(d.quantity, 0) - COALESCE((SELECT SUM(e.quantity) FROM military_exercises e
+                 WHERE e.nation_id = ${nationId} AND e.template_id = t.id AND e.ends_at > ${nowSeconds()}), 0)
+                 - COALESCE((SELECT quantity FROM active_blockade_reservations WHERE nation_id = ${nationId} AND template_id = t.id), 0)
+                 - COALESCE((SELECT quantity FROM active_war_commitments WHERE nation_id = ${nationId} AND template_id = t.id), 0)) AS quantity
         FROM equipment_templates t
         JOIN equipment_categories c ON c.id = t.category_id
         LEFT JOIN nation_inventory i ON i.template_id = t.id AND i.nation_id = ${nationId}
-        WHERE c.is_active = 1 AND c.role = 'offense' AND t.is_active = 1 AND COALESCE(i.quantity, 0) > 0
+        LEFT JOIN nation_deployed d ON d.template_id = t.id AND d.nation_id = ${nationId}
+        WHERE c.is_active = 1 AND c.role = 'offense' AND t.is_active = 1 AND COALESCE(i.quantity, 0) - COALESCE(d.quantity, 0)
+          - COALESCE((SELECT SUM(e.quantity) FROM military_exercises e WHERE e.nation_id = ${nationId} AND e.template_id = t.id AND e.ends_at > ${nowSeconds()}), 0)
+          - COALESCE((SELECT quantity FROM active_blockade_reservations WHERE nation_id = ${nationId} AND template_id = t.id), 0)
+          - COALESCE((SELECT quantity FROM active_war_commitments WHERE nation_id = ${nationId} AND template_id = t.id), 0) > 0
         ORDER BY c.sort_order, t.name_fa`,
   );
   return rows.map((r) => ({
@@ -3627,6 +3730,7 @@ function buildingsRows(state: Awaited<ReturnType<typeof buildState>>): KeyboardR
           callback_data: b.nextAction === 'max' ? 'noop' : `build:ask:${b.key}`,
         },
   ]);
+  rows.push([{ text: '🎮 ساخت بازی', callback_data: 'media:list:game' }, { text: '🎬 ساخت فیلم', callback_data: 'media:list:film' }]);
   rows.push([
     { text: '🏙️ ساخت شهر اختصاصی — ۱٬۰۰۰٬۰۰۰$', callback_data: 'city:start' },
   ]);

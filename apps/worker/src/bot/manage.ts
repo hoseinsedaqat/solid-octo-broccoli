@@ -12,6 +12,7 @@ import { populationState } from '../services/populationService';
 import { inventoryView } from '../services/shopService';
 import { nationalStatus, formatNationalReport } from '../services/reportService';
 import { cityAssetLines, sweepCities } from '../services/cityService';
+import { mediaAssetLines } from '../services/mediaProjectService';
 import type { OpsCtx } from './opsCtx';
 
 const M = (label: string, data: string): InlineKeyboardButton => ({ text: label, callback_data: data });
@@ -75,6 +76,8 @@ export async function sendAssetsCardFor(ctx: OpsCtx, chatId: number, userId: num
   if (industryLines.length) text = [text, '', ...industryLines].join('\n');
   const cityLines = await cityAssetLines(ctx.db, nation.id, nowSeconds());
   if (cityLines.length) text = [text, '', ...cityLines].join('\n');
+  const mediaLines = await mediaAssetLines(ctx.db, nation.id, nowSeconds(), ctx.env);
+  if (mediaLines.length) text = [text, '', ...mediaLines].join('\n');
   if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, assetsCardRows());
   else await ctx.tg.sendMessage(chatId, text, { inline: assetsCardRows() });
 }
@@ -143,15 +146,19 @@ export async function renderManageSection(
         statLine('درآمد خالص هر دوره', `${formatNumber(view.economy.netIncome)}$`),
         statLine('درآمد آماده دریافت', `${formatNumber(view.economy.pendingIncome ?? 0)}$`),
       ].join('\n');
+      inline = [[M('🚗 خط تولید خودرو', 'car:home')], ...MGR_BACK_ROW];
       break;
     }
     case 'resources': {
+      await ctx.db.run(sql`DELETE FROM bot_flow_states WHERE user_id = ${userId} AND nation_id = ${nation.id} AND state = 'resource:confirm'`);
       const state = await resourceState(ctx.db, nation);
       const rows = state.resources
         .filter((r) => r.reserves > 0 || r.stock > 0)
         .slice(0, 12)
         .map((r) => `${r.emoji} ${r.nameFa}: موجودی <b>${formatNumber(Math.round(r.stock))}</b> ${r.unitFa} (ذخیره: ${formatNumber(Math.round(r.reserves))})`);
       text = ['🛢️ <b>منابع کشور</b>', '', ...(rows.length ? rows : ['هنوز منبعی برای این کشور ثبت نشده است.'])].join('\n');
+      inline = [[M('⛏️ استخراج', 'res:list:extract'), M('🏭 پالایش', 'res:list:refine')],
+        [M('📦 انبار', 'res:warehouse'), M('💰 فروش', 'res:list:sell')], ...MGR_BACK_ROW];
       break;
     }
     case 'industries': {

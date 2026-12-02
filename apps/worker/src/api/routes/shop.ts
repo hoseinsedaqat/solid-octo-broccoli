@@ -124,7 +124,7 @@ warRoutes.post('/:id/round', async (c) => {
   const settings = await settingsFor(c);
   const { resolveRound, getWarDetail } = await import('../../services/warService');
   const id = warIdOf(c.req.param('id'));
-  const res = await resolveRound(db, id, settings, { env: c.env });
+  const res = await resolveRound(db, id, settings, { env: c.env, nationId: c.get('nation').id });
   const detail = await getWarDetail(db, id, [c.get('nation').id], false);
   return c.json({ ...res, war: detail.war, report: detail.reports[0] ?? null });
 });

@@ -23,7 +23,7 @@ const SHELTER_CAPACITY_PER_LEVEL = 500;
 const NON_STORED_CATEGORIES = ['soldiers'] as const;
 
 export async function arsenalState(db: Db, nation: NationRow) {
-  const [rows, deployedRows, buildingRow, ext] = await Promise.all([
+  const [rows, deployedRows, buildingRow, ext, exerciseRows, blockadeRows, warRows] = await Promise.all([
     db.all<{
       template_id: number;
       code: string;
@@ -53,8 +53,14 @@ export async function arsenalState(db: Db, nation: NationRow) {
       sql`SELECT COALESCE(level, 1) AS level FROM nation_buildings WHERE nation_id = ${nation.id} AND building_key = 'shelter'`,
     ),
     ensureNationExt(db, nation.id),
+    db.all<{ template_id: number; quantity: number }>(sql`SELECT template_id, SUM(quantity) AS quantity FROM military_exercises WHERE nation_id = ${nation.id} AND ends_at > ${nowSeconds()} GROUP BY template_id`),
+    db.all<{ template_id: number; quantity: number }>(sql`SELECT template_id, quantity FROM active_blockade_reservations WHERE nation_id = ${nation.id}`),
+    db.all<{ template_id: number; quantity: number }>(sql`SELECT template_id, quantity FROM active_war_commitments WHERE nation_id = ${nation.id}`),
   ]);
 
+  const exercises = new Map(exerciseRows.map((r) => [Number(r.template_id), Number(r.quantity)]));
+  const blockades = new Map(blockadeRows.map((r) => [Number(r.template_id), Number(r.quantity)]));
+  const wars = new Map(warRows.map((r) => [Number(r.template_id), Number(r.quantity)]));
   const deployed = new Map(deployedRows.map((r) => [Number(r.template_id), Number(r.quantity)]));
   const shelterLevel = buildingRow ? Math.max(1, Number(buildingRow.level ?? 1)) : 0;
   const capacity = BASE_CAPACITY + shelterLevel * SHELTER_CAPACITY_PER_LEVEL;
@@ -73,7 +79,10 @@ export async function arsenalState(db: Db, nation: NationRow) {
   const mapItem = (r: (typeof rows)[number]) => {
     const dep = deployed.get(Number(r.template_id)) ?? 0;
     const total = Number(r.quantity);
-    const stock = Math.max(0, total - dep);
+    const locked = exercises.get(Number(r.template_id)) ?? 0;
+    const blockadeLocked = blockades.get(Number(r.template_id)) ?? 0;
+    const warLocked = wars.get(Number(r.template_id)) ?? 0;
+    const stock = Math.max(0, total - dep - locked - blockadeLocked - warLocked);
     const power = Number(r.attack_points ?? 0) + Number(r.defense_points ?? 0);
     return {
       templateId: Number(r.template_id),
@@ -81,6 +90,9 @@ export async function arsenalState(db: Db, nation: NationRow) {
       nameFa: r.name_fa,
       quantity: stock,
       deployed: dep,
+      exerciseLocked: locked,
+      blockadeLocked,
+      warLocked,
       total,
       unitFa: r.unit_fa || 'عدد',
       price: r.price === null ? null : Number(r.price),
@@ -131,25 +143,20 @@ export async function deployUnits(db: Db, nation: NationRow, templateId: number,
   const qty = Math.floor(Number(quantity));
   if (!Number.isFinite(tid) || tid <= 0) throw ApiError.validation('تجهیز نامعتبر است.');
   if (!Number.isFinite(qty) || qty < 1) throw ApiError.validation('تعداد باید دست‌کم ۱ باشد.');
-  const stock = await getStock(db, nation.id, tid);
-  const dep = await getDeployed(db, nation.id, tid);
-  const available = Math.max(0, stock - dep);
-  if (qty > available) throw ApiError.validation(`فقط ${available} واحد قابل انتقال به یگان است.`);
-  await db.run(
-    sql`INSERT INTO nation_deployed (nation_id, template_id, quantity, updated_at)
-         VALUES (${nation.id}, ${tid}, ${qty}, ${now})
-         ON CONFLICT (nation_id, template_id) DO UPDATE SET quantity = quantity + ${qty}, updated_at = ${now}`,
-  );
-  await audit(db, {
-    actor: null,
-    action: 'arsenal.deployed',
-    targetType: 'nation',
-    targetId: nation.id,
-    before: { deployed: dep },
-    after: { deployed: dep + qty },
-    reason: `انتقال ${qty} واحد تجهیز به یگان (قالب #${tid})`,
-  });
-  return { templateId: tid, deployed: dep + qty, moved: qty };
+  const result = await db.first<{ quantity: number }>(sql`INSERT INTO nation_deployed (nation_id, template_id, quantity, updated_at)
+    SELECT ${nation.id}, ${tid}, ${qty}, ${now} FROM nation_inventory i
+    WHERE i.nation_id = ${nation.id} AND i.template_id = ${tid}
+      AND i.quantity - COALESCE((SELECT quantity FROM nation_deployed WHERE nation_id = ${nation.id} AND template_id = ${tid}), 0)
+        - COALESCE((SELECT SUM(quantity) FROM military_exercises WHERE nation_id = ${nation.id} AND template_id = ${tid} AND ends_at > ${now}), 0)
+        - COALESCE((SELECT quantity FROM active_blockade_reservations WHERE nation_id = ${nation.id} AND template_id = ${tid}), 0)
+        - COALESCE((SELECT quantity FROM active_war_commitments WHERE nation_id = ${nation.id} AND template_id = ${tid}), 0) >= ${qty}
+    ON CONFLICT (nation_id, template_id) DO UPDATE SET quantity = nation_deployed.quantity + excluded.quantity, updated_at = excluded.updated_at
+    RETURNING quantity`);
+  if (!result) throw ApiError.validation('موجودی آزاد برای انتقال به یگان کافی نیست.');
+  await audit(db, { actor: null, action: 'arsenal.deployed', targetType: 'nation', targetId: nation.id,
+    before: { deployed: Number(result.quantity) - qty }, after: { deployed: Number(result.quantity) },
+    reason: `انتقال ${qty} واحد تجهیز به یگان (قالب #${tid})` });
+  return { templateId: tid, deployed: Number(result.quantity), moved: qty };
 }
 
 export async function recallUnits(db: Db, nation: NationRow, templateId: number, quantity: number, now = nowSeconds()) {
@@ -157,19 +164,11 @@ export async function recallUnits(db: Db, nation: NationRow, templateId: number,
   const qty = Math.floor(Number(quantity));
   if (!Number.isFinite(tid) || tid <= 0) throw ApiError.validation('تجهیز نامعتبر است.');
   if (!Number.isFinite(qty) || qty < 1) throw ApiError.validation('تعداد باید دست‌کم ۱ باشد.');
-  const dep = await getDeployed(db, nation.id, tid);
-  if (qty > dep) throw ApiError.validation(`فقط ${dep} واحد در یگان‌ها مستقر است.`);
-  await db.run(
-    sql`UPDATE nation_deployed SET quantity = quantity - ${qty}, updated_at = ${now} WHERE nation_id = ${nation.id} AND template_id = ${tid}`,
-  );
-  await audit(db, {
-    actor: null,
-    action: 'arsenal.recalled',
-    targetType: 'nation',
-    targetId: nation.id,
-    before: { deployed: dep },
-    after: { deployed: dep - qty },
-    reason: `بازگشت ${qty} واحد تجهیز از یگان (قالب #${tid})`,
-  });
-  return { templateId: tid, deployed: dep - qty, moved: qty };
+  const result = await db.first<{ quantity: number }>(sql`UPDATE nation_deployed SET quantity = quantity - ${qty}, updated_at = ${now}
+    WHERE nation_id = ${nation.id} AND template_id = ${tid} AND quantity >= ${qty} RETURNING quantity`);
+  if (!result) throw ApiError.validation('موجودی مستقر برای بازگشت کافی نیست.');
+  await audit(db, { actor: null, action: 'arsenal.recalled', targetType: 'nation', targetId: nation.id,
+    before: { deployed: Number(result.quantity) + qty }, after: { deployed: Number(result.quantity) },
+    reason: `بازگشت ${qty} واحد تجهیز از یگان (قالب #${tid})` });
+  return { templateId: tid, deployed: Number(result.quantity), moved: qty };
 }

@@ -105,6 +105,25 @@ for (const [k, v] of Object.entries(economy)) {
 }
 
 
+// Car inventory uses the real equipment warehouse, but cars are not sold in
+// the ordinary equipment shop. Insert after the starter IDs have been assigned.
+for (const [code, name] of [
+  ['car_peugeot', 'پژو'], ['car_pride', 'پراید'],
+  ['car_lamborghini', 'لامبورگینی'], ['car_mercedes', 'مرسدس بنز'],
+]) {
+  push(`INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, attack_points, defense_points, description, is_active, is_for_sale)
+       SELECT id, ${q(code)}, ${q(name)}, 'دستگاه', NULL, 2, 1, 'خودروی تولیدشده؛ قابل استفاده در عملیات زمینی', 1, 0 FROM equipment_categories WHERE key='apc';`);
+}
+
+// Pack-only aircraft are in the real inventory, but aren't free in the normal shop.
+for (const [category, code, name, description] of [
+  ['helicopters', 'ka52', 'Ka-52', 'بالگرد رزمی پک طلایی'],
+  ['fighters', 'tu160', 'Tu-160', 'هواپیمای رزمی پک طلایی'],
+]) {
+  push(`INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, description, is_active, is_for_sale)
+       SELECT id, ${q(code)}, ${q(name)}, 'فروند', NULL, ${q(description)}, 1, 0 FROM equipment_categories WHERE key=${q(category)};`);
+}
+
 const totalItems = Object.values(C.STARTER_PACK).reduce((s, arr) => s + arr.length, 0);
 push(`-- ${C.EQUIPMENT_CATEGORIES.length} categories, ${totalItems} equipment templates`);
 

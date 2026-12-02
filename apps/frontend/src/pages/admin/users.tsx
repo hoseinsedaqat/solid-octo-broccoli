@@ -225,7 +225,7 @@ export function AdminUsers() {
           <RawTable
             rows={audit.data?.rows}
             columns={[
-              { key: 'created_at', label: 'زمان', render: (v) => new Date(Number(v) * 1000).toLocaleString('fa-IR') },
+              { key: 'created_at', label: 'زمان', render: (v) => new Date(Number(v) * 1000).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }) },
               { key: 'actor_username', label: 'مدیر', render: (v, r) => (v ? `@${String(v)}` : `#${fa(Number(r.actor_user_id))}`) },
               { key: 'action', label: 'عملیات' },
               { key: 'target_type', label: 'نوع هدف' },
@@ -407,7 +407,7 @@ export function AdminAudit() {
           rows={rows}
           columns={[
             { key: 'id', label: '#', render: (v) => fa(Number(v)) },
-            { key: 'created_at', label: 'زمان', render: (v) => new Date(Number(v) * 1000).toLocaleString('fa-IR') },
+            { key: 'created_at', label: 'زمان', render: (v) => new Date(Number(v) * 1000).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }) },
             { key: 'actor_username', label: 'مدیر', render: (v, r) => (v ? `@${String(v)}` : `#${fa(Number(r.actor_user_id ?? 0))}`) },
             { key: 'action', label: 'عملیات' },
             { key: 'target_type', label: 'هدف' },

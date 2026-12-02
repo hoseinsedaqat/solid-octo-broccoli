@@ -26,9 +26,9 @@ export function diplomacyMenuRows(): KeyboardRow<InlineKeyboardButton>[] {
   return [
     [M('🕌 تنظیم دین', 'rel:home'), M('🏛️ تنظیم حکومت', 'gov:home')],
     [M('🕊️ اعلام صلح', 'peace:list'), M('⚔️ اعلام جنگ', 'wdecl:list:0')],
-    [M('🤝 روابط و درخواست‌ها', 'd:in')],
+    [M('🤝 روابط و درخواست‌ها', 'd:in'), M('🏕️ پایگاه‌های نظامی', 'base:home')],
     [M('📤📥🤝💱 تجارت بین کشورها', 'dp2:trade'), M('💵 کمک مالی خارجی', 'dp2:aid')],
-    [M('🚫 تحریم اقتصادی', 'dp2:san')],
+    [M('🚫 تحریم اقتصادی', 'dp2:san'), M('🚢 محاصره‌های دریایی', 'blk:home')],
     [M('⬅️ بازگشت به منوی اصلی', 'm')],
   ];
 }
@@ -73,6 +73,7 @@ export async function sendDiplomacyMenuFor(ctx: OpsCtx, chatId: number, userId: 
     '',
     nation ? `حکومت فعلی: <b>${escapeHtml(nation.government ?? 'جمهوری')}</b> | دین رسمی: <b>${escapeHtml(nation.religion ?? 'اسلام')}</b>` : '',
     warLine,
+    ...(nation ? [await (async () => { const row = await ctx.db.first<{n:number}>(sql`SELECT COUNT(*) AS n FROM naval_blockades WHERE status='active' AND ends_at>${nowSeconds()} AND (attacker_nation_id=${nation.id} OR target_nation_id=${nation.id})`); return `محاصرهٔ دریایی فعال: <b>${Number(row?.n ?? 0)}</b>`; })()] : []),
     '',
     'عملیات موردنظر را انتخاب کنید:',
   ].filter(Boolean).join('\n');

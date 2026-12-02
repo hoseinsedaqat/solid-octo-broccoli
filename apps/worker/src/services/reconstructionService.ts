@@ -15,7 +15,6 @@ import type { NationRow } from '../db/queries';
 import { audit } from './auditService';
 import { notify } from './notificationService';
 import { publishToChannel } from './channelService';
-import { spendTreasury } from './coinSpend';
 import { buildSpeed } from './buildService';
 import { incomeFactorFromDamage } from '../game-engine/economy';
 import { escapeHtml } from '../bot/telegram';
@@ -145,16 +144,23 @@ export async function sweepRepairProjects(db: Db, nationId: number, now = nowSec
          WHERE nation_id = ${nationId} AND status = 'in_progress' AND completes_at <= ${now}
          ORDER BY completes_at ASC`,
   );
+  let completed = 0;
   for (const project of due) {
     const def = getReconstructionDef(String(project.category));
     const nameFa = def?.nameFa ?? String(project.category);
     const emoji = def?.emoji ?? '🏗️';
-    await db.batch([
+    // Claim first; `changes()` ties the damage reduction to this very claim.
+    // Two simultaneous sweeps must not both subtract the same repair.
+    const result = await db.batch([
+      sql`UPDATE nation_repair_projects SET status = 'completed'
+          WHERE id = ${project.id} AND nation_id = ${nationId} AND status = 'in_progress'
+            AND completes_at <= ${now} RETURNING id`,
       sql`UPDATE nation_damage_sites
              SET damage_percent = MAX(0, ROUND(damage_percent - ${project.damage_percent}, 1)), updated_at = ${now}
-           WHERE nation_id = ${nationId} AND category = ${project.category}`,
-      sql`UPDATE nation_repair_projects SET status = 'completed' WHERE id = ${project.id} AND status = 'in_progress'`,
+           WHERE nation_id = ${nationId} AND category = ${project.category} AND changes() = 1`,
     ]);
+    if (!result[0]?.results?.length) continue;
+    completed++;
     try {
       await audit(db, {
         actor: null,
@@ -201,7 +207,7 @@ export async function sweepRepairProjects(db: Db, nationId: number, now = nowSec
       console.error('[reconstruction] اعلام تکمیل بازسازی در کانال ناموفق بود:', err instanceof Error ? err.message : err);
     }
   }
-  return due.length;
+  return completed;
 }
 
 /** وضعیت کامل بخش بازسازی — قبل از هر خواندن، پروژه‌های سررسیده تکمیل می‌شوند */
@@ -322,25 +328,46 @@ export async function startRepair(db: Db, nation: NationRow, category: string, n
   const quote = repairQuote(def, pct, speed);
   if (Number(nation.treasury) < quote.cost) throw ApiError.validation('موجودی ناکافی است.');
 
-  const remaining = await spendTreasury(db, nation, {
-    amount: quote.cost,
-    referenceType: 'reconstruction',
-    reason: `بازسازی: ${def.actionLabel}`,
-    meta: { category: def.key, damagePercent: round1(pct), durationSeconds: quote.durationSeconds },
-    idempotencyPrefix: 'reconstruction',
-    now,
-  });
   const projectId = uuid();
   const completesAt = now + quote.durationSeconds;
-  await db.run(
+  const txKey = `reconstruction:${nation.id}:${projectId}`;
+  // The project claim, live-balance ledger and debit are a single transaction.
+  // Recheck damage and the absence of another project inside the claim, since
+  // another request/sweep may have run after the preview was loaded.
+  const result = await db.batch([
     sql`INSERT INTO nation_repair_projects (id, nation_id, category, damage_percent, cost, status, started_at, completes_at)
-        VALUES (${projectId}, ${nation.id}, ${def.key}, ${round1(pct)}, ${quote.cost}, 'in_progress', ${now}, ${completesAt})`,
-  );
+        SELECT ${projectId}, n.id, ${def.key}, ${round1(pct)}, ${quote.cost}, 'in_progress', ${now}, ${completesAt}
+        FROM nations n JOIN nation_damage_sites d ON d.nation_id = n.id AND d.category = ${def.key}
+        WHERE n.id = ${nation.id} AND n.owner_user_id = ${nation.owner_user_id}
+          AND n.status NOT IN ('dissolved','banned','frozen') AND n.treasury >= ${quote.cost}
+          AND d.damage_percent = ${pct} AND d.damage_percent > 0
+          AND NOT EXISTS (SELECT 1 FROM nation_repair_projects p
+            WHERE p.nation_id = n.id AND p.category = ${def.key} AND p.status = 'in_progress')
+        RETURNING id`,
+    sql`INSERT INTO transactions (uuid,nation_id,type,amount,balance_before,balance_after,currency,idempotency_key,reference_type,reason,meta,created_at)
+        SELECT ${uuid()},n.id,'purchase',${-quote.cost},n.treasury,n.treasury-${quote.cost},'coin',${txKey},
+          'reconstruction',${`بازسازی: ${def.actionLabel}`},${JSON.stringify({category:def.key,damagePercent:round1(pct),durationSeconds:quote.durationSeconds})},${now}
+        FROM nations n JOIN nation_repair_projects p ON p.nation_id=n.id WHERE p.id=${projectId}
+        RETURNING balance_before,balance_after`,
+    sql`UPDATE nations SET treasury=(SELECT balance_after FROM transactions WHERE idempotency_key=${txKey}),updated_at=${now}
+        WHERE id=${nation.id} AND EXISTS(SELECT 1 FROM nation_repair_projects WHERE id=${projectId})`,
+    sql`UPDATE nation_economy SET total_spent=total_spent+${quote.cost},updated_at=${now}
+        WHERE nation_id=${nation.id} AND EXISTS(SELECT 1 FROM nation_repair_projects WHERE id=${projectId})`,
+  ]);
+  if (!result[0]?.results?.length) {
+    const live = await db.first<{treasury:number}>(sql`SELECT treasury FROM nations WHERE id=${nation.id}`);
+    if (live && Number(live.treasury) < quote.cost) throw ApiError.validation('موجودی ناکافی است.');
+    throw ApiError.conflict('خسارت، پروژه یا وضعیت کشور تغییر کرده است؛ دوباره تلاش کنید.');
+  }
+  const ledger = result[1]?.results?.[0] as {balance_before:number;balance_after:number};
+  const remaining = Number(ledger.balance_after);
 
-  // با BUILD_SPEED=0 پروژه همین‌جا تکمیل می‌شود — یک مسیر کد برای هر دو حالت
+  // In development BUILD_SPEED=0 uses the same guarded completion path.
   let completed = false;
   if (quote.durationSeconds === 0) {
-    completed = (await sweepRepairProjects(db, nation.id, now, env)) > 0;
+    await sweepRepairProjects(db, nation.id, now, env);
+    const project = await db.first<{status:string}>(sql`SELECT status FROM nation_repair_projects WHERE id=${projectId}`);
+    completed = project?.status === 'completed';
   }
 
   if (!completed) {
@@ -350,7 +377,7 @@ export async function startRepair(db: Db, nation: NationRow, category: string, n
         action: 'reconstruction.start',
         targetType: 'nation',
         targetId: nation.id,
-        before: { treasury: nation.treasury },
+        before: { treasury: Number(ledger.balance_before) },
         after: { treasury: remaining, category: def.key, damagePercent: round1(pct), cost: quote.cost, durationSeconds: quote.durationSeconds },
         reason: `شروع ${def.actionLabel}`,
       });

@@ -6,7 +6,7 @@ import { all, botCallback, botText, lastInlineCallback, createWorld, first, onbo
  * «🎬 فاز رسانه و شهرها» — تست یکپارچگی end-to-end:
  * گزارش حمله با رسانهٔ مخصوص نوع حمله + پرچم و نام هر دو کشور + تفکیک نیروها ·
  * بیانیه با پرچم کشور و تاریخ/ساعت + انتشار خودکار در کانال Worldwar140 ·
- * ۸ پروژهٔ ملی درآمدزا · «🏙️ ساخت شهر اختصاصی» (نام آزاد → پیش‌نمایش → تأیید → ۱٬۰۰۰٬۰۰۰$ → ۲۴ ساعت) ·
+ * ۸ پروژهٔ ملی درآمدزا · «🏙️ ساخت شهر اختصاصی» (نام آزاد → پیش‌نمایش → تأیید → ۱٬۰۰۰٬۰۰۰$ → ۳۰ دقیقه) ·
  * نمایش شهرها در «دارایی» · تغییر نام · ظرفیت از راه‌آهن.
  */
 let world: World;
@@ -33,6 +33,7 @@ beforeAll(async () => {
   });
   nationA = await onboardViaBot(world, TID_A, 'طهماسب‌آباد', 'آرمین');
   nationD = await onboardViaBot(world, TID_D, 'سروستان', 'درین');
+  await run(world.db, `INSERT INTO nation_land_border_overrides (nation_a,nation_b,created_at) VALUES (?,?,strftime('%s','now'))`, Math.min(nationA,nationD), Math.max(nationA,nationD));
   tokenA = (await world.api('POST', '/api/auth/dev-login', { body: { telegramId: TID_A } })).json.token;
   tokenD = (await world.api('POST', '/api/auth/dev-login', { body: { telegramId: TID_D } })).json.token;
   const tpl = await first<{ id: number }>(
@@ -240,7 +241,7 @@ describe('🏙️ ساخت شهر اختصاصی', () => {
     expect(caption).toContain('فردوسی‌آباد');
     expect(caption).toContain('۱٬۰۰۰٬۰۰۰');
     expect(caption).toContain('۹۰۰٬۰۰۰');
-    expect(caption).toContain('۲۴ ساعت');
+    expect(caption).toContain('۳۰ دقیقه');
     const buttons = ((photo!.payload.reply_markup ?? {}) as { inline_keyboard?: { callback_data?: string }[][] }).inline_keyboard?.flat() ?? [];
     expect(buttons.some((b) => b.callback_data === 'city:yes')).toBe(true);
     expect(buttons.some((b) => b.callback_data === 'city:no')).toBe(true);

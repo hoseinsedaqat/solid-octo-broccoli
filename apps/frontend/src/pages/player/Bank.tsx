@@ -126,7 +126,7 @@ export function BankPage() {
                   <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-[12px]">
                     <div className="flex items-center justify-between"><span className="text-slate-400">🔒 اصل وام</span><b>{fa(state.activeLoan.principal)}$</b></div>
                     <div className="flex items-center justify-between"><span className="text-slate-400">مبلغ بازپرداخت (سود ۱۰٪)</span><b className="text-gold-soft">{fa(state.activeLoan.repayAmount)}$</b></div>
-                    <div className="flex items-center justify-between"><span className="text-slate-400">سررسید</span><b>{new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short' }).format(new Date(state.activeLoan.dueAt))}{state.activeLoan.overdue ? ' — گذشته است ⚠️' : state.activeLoan.daysLeft !== null ? ` — ${fa(state.activeLoan.daysLeft)} روز دیگر` : ''}</b></div>
+                    <div className="flex items-center justify-between"><span className="text-slate-400">سررسید</span><b>{new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short' }).format(new Date(state.activeLoan.dueAt))}{state.activeLoan.overdue ? ' — گذشته است ⚠️' : state.activeLoan.daysLeft !== null ? ` — ${fa(state.activeLoan.daysLeft)} روز دیگر` : ''}</b></div>
                   </div>
                   <p className="text-[11px] leading-5 text-slate-500">تا تسویهٔ این وام، امکان دریافت وام جدید وجود ندارد. (تسویهٔ زودتر از موعد مجاز است)</p>
                   <Btn variant="primary" className="w-full py-3" loading={busy === 'repay'} onClick={() => void act('repay', () => api.post('/player/bank/loan/repay', {}), () => 'وام تسویه شد. 🎉')}>

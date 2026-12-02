@@ -231,7 +231,7 @@ export function AdminJobs() {
   return (
     <div className="space-y-3">
       <h1 className="text-base font-extrabold">کران و پشتیبان</h1>
-      <Tabs items={[{ key: 'jobs', label: '⏱️ اجرای دستی job' }, { key: 'backup', label: '💾 پشتیبان / بازگردانی' }]} value={tab} onChange={setTab} />
+      <Tabs items={[{ key: 'jobs', label: '⏱️ اجرای دستی job' }, { key: 'backup', label: '💾 خروجی تشخیصی' }]} value={tab} onChange={setTab} />
 
       {tab === 'jobs' ? (
         <AdminBlock section="settings" title="اجرای دستی مشاغل زمان‌بندی‌شده" emoji="⏱️">
@@ -293,8 +293,8 @@ export function AdminJobs() {
         <>
           <AdminBlock section="backup" title="خروجی JSON" emoji="⬇️">
             <p className="mb-2 text-[11px] leading-6 text-slate-400">
-              جدول‌های بازی به‌صورت JSON دانلود می‌شوند تا با <code className="text-gold-soft">wrangler d1 execute</code> در D1 محلی یا ابری بازیابی شوند. اگر چیزی انتخاب
-              نشود، کل پشتیبان کامل گرفته می‌شود.
+              این خروجی JSON صرفاً برای بررسی داده است: حداکثر ۵۰۰۰ ردیف از هر جدول، بدون تضمین سازگاری زمانی و بدون همهٔ جدول‌ها. پشتیبان کامل یا فایل قابل بازیابی نیست.
+              برای پشتیبان واقعی از D1 backups یا <code className="text-gold-soft">wrangler d1 export</code> استفاده کنید. این فایل ممکن است دادهٔ خصوصی داشته باشد.
             </p>
             <div className="flex flex-wrap gap-1">
               {(tables.data?.tables ?? []).map((t) => (
@@ -321,13 +321,13 @@ export function AdminJobs() {
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement('a');
                   a.href = url;
-                  a.download = `world-war-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                  a.download = `world-war-diagnostic-${new Date().toISOString().slice(0, 10)}.json`;
                   a.click();
                   URL.revokeObjectURL(url);
                   await runs.reload();
                 }}
               >
-                ⬇️ دانلود خروجی {pickedTables.length ? `(${fa(pickedTables.length)})` : 'کامل'}
+                ⬇️ دانلود خروجی {pickedTables.length ? `(${fa(pickedTables.length)})` : 'جدول‌های فهرست‌شده'}
               </Btn>
               <Btn
                 loading={busy}
@@ -336,6 +336,7 @@ export function AdminJobs() {
                   setError(null);
                   try {
                     const res = await fetch('/api/admin/backup/export', { headers: authHeaders() });
+                    if (!res.ok) throw new Error(`خطا در خروجی (${res.status})`);
                     const json = await res.json();
                     const dump = JSON.stringify(json, null, 2);
                     await navigator.clipboard.writeText(dump);
@@ -353,8 +354,8 @@ export function AdminJobs() {
             {error ? <p className="mt-2 text-[11px] text-warn">{error}</p> : null}
           </AdminBlock>
 
-          <AdminBlock section="backup" title="بازگردانی از JSON" emoji="⬆️">
-            <RestoreForm onDone={() => void runs.reload()} />
+          <AdminBlock section="backup" write={false} title="بازیابی داده" emoji="⬆️">
+            <p className="text-[11px] leading-6 text-warn">بازگردانی JSON محدود برای جلوگیری از تخریب یا بازیابی ناقص غیرفعال است. از نسخهٔ پشتیبان رسمی D1 و ابزارهای Cloudflare استفاده کنید.</p>
           </AdminBlock>
 
           <AdminBlock section="backup" write={false} title="سابقه عملیات" emoji="🗂️">
@@ -370,49 +371,6 @@ export function AdminJobs() {
           </AdminBlock>
         </>
       )}
-    </div>
-  );
-}
-
-function RestoreForm({ onDone }: { onDone: () => void }) {
-  const [json, setJson] = useState('');
-  const [force, setForce] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<string | null>(null);
-  return (
-    <div className="space-y-2">
-      <p className="text-[11px] leading-6 text-slate-400">
-        فایل خروجی را اینجا بچسبانید. تا وقتی کشور یا تراکنشی وجود دارد، سرور بازگردانی را بدون force رد می‌کند — این عمدی است تا اشتباهی داده زنده پاک نشود.
-      </p>
-      <textarea className="ww-input min-h-28 font-mono text-[10px]" dir="ltr" value={json} onChange={(e) => setJson(e.target.value)} placeholder='{"meta":{...},"data":{"users":[...]}}' />
-      <label className="flex items-center gap-2 text-[11px] text-slate-300">
-        <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
-        force: بازنویسی حتی اگر دیتابیس خالی نباشد
-      </label>
-      <div className="flex items-center gap-2">
-        <Btn
-          variant="danger"
-          loading={busy}
-          disabled={json.trim().length < 20}
-          onClick={async () => {
-            setBusy(true);
-            setOut(null);
-            try {
-              const parsed = JSON.parse(json);
-              const res = await api.post('/admin/backup/restore', { data: parsed.data ?? parsed, force });
-              setOut(JSON.stringify(res));
-              onDone();
-            } catch (e) {
-              setOut((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          ⬆️ بازگردانی
-        </Btn>
-      </div>
-      {out ? <pre dir="ltr" className="max-h-40 overflow-auto rounded-xl bg-black/40 p-2 text-[10px] text-slate-300">{out}</pre> : null}
     </div>
   );
 }

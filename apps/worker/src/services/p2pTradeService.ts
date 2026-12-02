@@ -2,9 +2,9 @@ import type { Db } from '../core/db';
 import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
 import { nowSeconds } from '../core/format';
+import { uuid } from '../core/ids';
 import { RESOURCES, REFINED_PRODUCTS } from '@ww/shared';
 import { audit } from './auditService';
-import { creditTreasury, spendTreasury } from './coinSpend';
 import { activeSanctionBetween } from './sanctionService';
 
 /** بازار تجاری بازیکن‌به‌بازیکن — پیشنهاد، معامله، قراردادهای بلندمدت، مسیرهای تجاری */
@@ -32,26 +32,6 @@ async function stockOf(db: Db, nationId: number, resourceKey: string): Promise<n
     sql`SELECT stock FROM nation_resources WHERE nation_id = ${nationId} AND resource_key = ${resourceKey}`,
   );
   return Number(row?.stock ?? 0);
-}
-
-async function moveResource(db: Db, fromId: number, toId: number, resourceKey: string, qty: number, now: number) {
-  const upd = await db.run(
-    sql`UPDATE nation_resources SET stock = stock - ${qty}, updated_at = ${now}
-         WHERE nation_id = ${fromId} AND resource_key = ${resourceKey} AND stock >= ${qty}`,
-  );
-  if (Number(upd.meta?.changes ?? 0) !== 1) throw ApiError.validation('موجودی منابع کشور فروشنده کافی نیست.');
-  await db.run(
-    sql`INSERT INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at) VALUES (${toId}, ${resourceKey}, ${qty}, ${qty}, ${now})
-        ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + excluded.stock, updated_at = excluded.updated_at`,
-  );
-}
-
-async function tradeLog(db: Db, nationId: number, kind: 'import' | 'export' | 'contract_create' | 'contract_settle' | 'contract_cancel', resourceKey: string, partnerId: number | null, qty: number, price: number, total: number, now: number) {
-  // تجارت نباید به‌خاطر لاگ خراب شود
-  await db.run(
-    sql`INSERT INTO trade_log (nation_id, kind, resource_key, partner_key, quantity, unit_price, total, created_at)
-         VALUES (${nationId}, ${kind}, ${resourceKey}, ${partnerId ? `nation:${partnerId}` : 'peer'}, ${qty}, ${Math.round(price)}, ${Math.round(total)}, ${now})`,
-  ).catch(() => undefined);
 }
 
 /** مسیر تجاری بین دو کشور را (در صورت نبود) باز می‌کند */
@@ -162,94 +142,98 @@ export async function respondTradeOffer(
 ) {
   const offer = await db.first<any>(sql`SELECT * FROM trade_offers WHERE id = ${input.offerId}`);
   if (!offer) throw ApiError.notFound('پیشنهاد یافت نشد.');
-  if (offer.to_nation_id !== responderNationId) throw ApiError.forbidden('فقط کشور دریافت‌کننده می‌تواند پاسخ دهد.');
+  if (Number(offer.to_nation_id) !== responderNationId) throw ApiError.forbidden('فقط کشور دریافت‌کننده می‌تواند پاسخ دهد.');
+  if (offer.status === 'accepted' && input.accept) return { accepted: true as const, replay: true };
   if (offer.status !== 'pending') throw ApiError.conflict('این پیشنهاد قبلاً پاسخ داده شده است.');
   const now = nowSeconds();
   if (!input.accept) {
-    await db.run(sql`UPDATE trade_offers SET status = 'rejected', responded_at = ${now} WHERE id = ${offer.id}`);
+    const row = await db.first(sql`UPDATE trade_offers SET status = 'rejected', responded_at = ${now}
+      WHERE id = ${offer.id} AND to_nation_id = ${responderNationId} AND status = 'pending' RETURNING id`);
+    if (!row) throw ApiError.conflict('این پیشنهاد قبلاً پاسخ داده شده است.');
     return { accepted: false as const };
   }
   const seller = await loadNation(db, Number(offer.from_nation_id));
   const buyer = await loadNation(db, Number(offer.to_nation_id));
-
-  // تحریم را دوباره بررسی کن (ممکن است بعداً اعمال شده باشد)
-  const blocked = await activeSanctionBetween(db, seller.id, buyer.id, needForResource(String(offer.give_resource)));
-  if (blocked) throw ApiError.forbidden('به‌خاطر تحریم فعال، این معامله انجام نمی‌شود.');
-
   const giveKind = (offer.give_kind ?? 'resource') as 'coin' | 'resource';
-  const giveQty = Number(offer.give_qty);
-
-  // تحریم مسیر پولی
-  if (giveKind === 'coin' || offer.want_kind === 'coin') {
-    const blockedMoney = await activeSanctionBetween(db, seller.id, buyer.id, 'financial');
-    if (blockedMoney) throw ApiError.forbidden('به‌خاطر تحریم مالی/اقتصادی فعال، این معامله انجام نمی‌شود.');
+  const wantKind = offer.want_kind as 'coin' | 'resource';
+  const giveQty = Number(offer.give_qty); const wantQty = Number(offer.want_qty); const wantAmount = Number(offer.want_amount);
+  if (!['coin','resource'].includes(giveKind) || !['coin','resource'].includes(wantKind) || (giveKind === 'coin' && wantKind === 'coin')
+    || !Number.isSafeInteger(giveQty) || giveQty <= 0 || (wantKind === 'resource' && (!Number.isSafeInteger(wantQty) || wantQty <= 0))
+    || (wantKind === 'coin' && (!Number.isSafeInteger(wantAmount) || wantAmount <= 0))) throw ApiError.validation('اطلاعات پیشنهاد نامعتبر است.');
+  const giveResource = giveKind === 'resource' ? String(offer.give_resource) : null;
+  const wantResource = wantKind === 'resource' ? String(offer.want_resource) : null;
+  if ([giveResource,wantResource].some((key) => key !== null && !TRADEABLE_RESOURCES.some((r) => r.key === key))) throw ApiError.validation('کالای پیشنهاد معتبر نیست.');
+  const money = giveKind === 'coin' ? giveQty : wantKind === 'coin' ? wantAmount : 0;
+  const payer = giveKind === 'coin' ? seller.id : buyer.id;
+  const payee = giveKind === 'coin' ? buyer.id : seller.id;
+  const blockedTypes = ['full','trade', ...([giveResource,wantResource].some((key) => key !== null && isOil(key)) ? ['oil'] : []), ...(money ? ['financial'] : [])];
+  const attempt = uuid(); const debitKey = `p2p-offer:${offer.id}:debit`; const creditKey = `p2p-offer:${offer.id}:credit`;
+  const statements: ReturnType<typeof sql>[] = [
+    // Claim, expiry, sanctions, funds and both resource legs are revalidated in
+    // one D1 transaction. All following writes are tied to this claim marker.
+    sql`UPDATE trade_offers SET status = 'accepted', responded_at = ${now}, response_key = ${attempt}
+      WHERE id = ${offer.id} AND to_nation_id = ${responderNationId} AND status = 'pending' AND expires_at > ${now}
+        AND EXISTS (SELECT 1 FROM nations n WHERE n.id = ${seller.id} AND n.status NOT IN ('dissolved','banned','frozen'))
+        AND EXISTS (SELECT 1 FROM nations n WHERE n.id = ${buyer.id} AND n.status NOT IN ('dissolved','banned','frozen'))
+        AND (${giveResource} IS NULL OR EXISTS (SELECT 1 FROM nation_resources r WHERE r.nation_id = ${seller.id} AND r.resource_key = ${giveResource} AND r.stock >= ${giveQty}))
+        AND (${wantResource} IS NULL OR EXISTS (SELECT 1 FROM nation_resources r WHERE r.nation_id = ${buyer.id} AND r.resource_key = ${wantResource} AND r.stock >= ${wantQty || 0}))
+        AND (${money} = 0 OR (EXISTS (SELECT 1 FROM nations n WHERE n.id = ${payer} AND n.treasury >= ${money})
+          AND EXISTS (SELECT 1 FROM nations n WHERE n.id = ${payee} AND n.treasury <= ${Number.MAX_SAFE_INTEGER} - ${money})))
+        AND NOT EXISTS (SELECT 1 FROM nation_sanctions s WHERE s.status = 'active' AND s.ends_at > ${now} AND s.type IN (${blockedTypes})
+          AND ((s.from_nation_id = ${seller.id} AND s.to_nation_id = ${buyer.id}) OR (s.from_nation_id = ${buyer.id} AND s.to_nation_id = ${seller.id})))
+      RETURNING id`,
+  ];
+  const move = (fromId: number, toId: number, key: string, qty: number) => {
+    statements.push(sql`UPDATE nation_resources SET stock = stock - ${qty}, updated_at = ${now}
+      WHERE nation_id = ${fromId} AND resource_key = ${key} AND EXISTS (SELECT 1 FROM trade_offers WHERE id = ${offer.id} AND response_key = ${attempt})`);
+    statements.push(sql`INSERT INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at)
+      SELECT ${toId}, ${key}, 0, ${qty}, ${now} FROM trade_offers WHERE id = ${offer.id} AND response_key = ${attempt}
+      ON CONFLICT (nation_id, resource_key) DO UPDATE SET stock = stock + excluded.stock, updated_at = excluded.updated_at`);
+  };
+  if (giveResource) move(seller.id,buyer.id,giveResource,giveQty);
+  if (wantResource) move(buyer.id,seller.id,wantResource,wantQty);
+  if (money) {
+    statements.push(
+      sql`INSERT INTO transactions (uuid,nation_id,type,amount,balance_before,balance_after,currency,idempotency_key,reference_type,reason,counterparty_nation_id,meta,created_at)
+        SELECT ${uuid()},n.id,'purchase',${-money},n.treasury,n.treasury-${money},'coin',${debitKey},'trade_p2p_buy','معامله با کشور دیگر',${payee},json_object('offerId',${offer.id}),${now}
+        FROM nations n WHERE n.id=${payer} AND EXISTS (SELECT 1 FROM trade_offers WHERE id=${offer.id} AND response_key=${attempt})`,
+      sql`INSERT INTO transactions (uuid,nation_id,type,amount,balance_before,balance_after,currency,idempotency_key,reference_type,reason,counterparty_nation_id,meta,created_at)
+        SELECT ${uuid()},n.id,'revenue',${money},n.treasury,n.treasury+${money},'coin',${creditKey},'trade_p2p_sell','معامله با کشور دیگر',${payer},json_object('offerId',${offer.id}),${now}
+        FROM nations n WHERE n.id=${payee} AND EXISTS (SELECT 1 FROM trade_offers WHERE id=${offer.id} AND response_key=${attempt})`,
+      sql`UPDATE nations SET treasury=(SELECT balance_after FROM transactions WHERE idempotency_key=${debitKey}),updated_at=${now}
+        WHERE id=${payer} AND EXISTS (SELECT 1 FROM trade_offers WHERE id=${offer.id} AND response_key=${attempt})`,
+      sql`UPDATE nations SET treasury=(SELECT balance_after FROM transactions WHERE idempotency_key=${creditKey}),updated_at=${now}
+        WHERE id=${payee} AND EXISTS (SELECT 1 FROM trade_offers WHERE id=${offer.id} AND response_key=${attempt})`,
+      sql`UPDATE nation_economy SET total_spent=total_spent+${money},updated_at=${now} WHERE nation_id=${payer}
+        AND EXISTS (SELECT 1 FROM trade_offers WHERE id=${offer.id} AND response_key=${attempt})`,
+      sql`UPDATE nation_economy SET total_income=total_income+${money},updated_at=${now} WHERE nation_id=${payee}
+        AND EXISTS (SELECT 1 FROM trade_offers WHERE id=${offer.id} AND response_key=${attempt})`,
+    );
   }
-
-  if (giveKind === 'resource') {
-    const have = await stockOf(db, seller.id, String(offer.give_resource));
-    if (have < giveQty) throw ApiError.validation('موجودی فروشنده دیگر کافی نیست؛ پیشنهاد رد شد.');
-    await moveResource(db, seller.id, buyer.id, String(offer.give_resource), giveQty, now);
-  } else {
-    if (seller.treasury < giveQty) throw ApiError.validation('خزانه فروشنده دیگر کافی نیست؛ پیشنهاد رد شد.');
-    await spendTreasury(db, seller as any, {
-      amount: giveQty,
-      referenceType: 'trade_p2p_buy',
-      reason: `دریافت پیشنهاد خرید کالا از ${buyer.name}`,
-      meta: { offerId: offer.id },
-      idempotencyPrefix: `p2p_give_${offer.id}`,
-      now,
-    });
-    await creditTreasury(db, buyer as any, {
-      amount: giveQty,
-      referenceType: 'trade_p2p_sell',
-      reason: `فروش کالا به ${seller.name}`,
-      meta: { offerId: offer.id },
-      idempotencyPrefix: `p2p_give_c_${offer.id}`,
-      now,
-    });
+  const logLeg = (fromId: number, toId: number, key: string, qty: number) => {
+    const total = money || 0; const unit = money ? Math.round(money / qty) : 0;
+    for (const [nationId, kind, partnerId] of [[fromId,'export',toId],[toId,'import',fromId]] as const) {
+      statements.push(sql`INSERT INTO trade_log(nation_id,kind,resource_key,partner_key,quantity,unit_price,total,created_at)
+        SELECT ${nationId},${kind},${key},${`nation:${partnerId}`},${qty},${unit},${total},${now}
+        FROM trade_offers WHERE id=${offer.id} AND response_key=${attempt}`);
+    }
+  };
+  if (giveResource) logLeg(seller.id,buyer.id,giveResource,giveQty);
+  if (wantResource) logLeg(buyer.id,seller.id,wantResource,wantQty);
+  statements.push(
+    sql`INSERT INTO trade_routes(from_nation_id,to_nation_id,opened_at,status)
+      SELECT ${Math.min(seller.id,buyer.id)},${Math.max(seller.id,buyer.id)},${now},'active' FROM trade_offers WHERE id=${offer.id} AND response_key=${attempt}
+      ON CONFLICT(from_nation_id,to_nation_id) DO UPDATE SET status='active'`,
+    sql`INSERT INTO audit_logs(action,target_type,target_id,after_json,created_at)
+      SELECT 'trade.offer_accepted','nation',${responderNationId},json_object('offerId',id),${now} FROM trade_offers WHERE id=${offer.id} AND response_key=${attempt}`,
+  );
+  const result = await db.batch(statements);
+  if (!result[0]?.results?.length) {
+    const current = await db.first<{ status: string }>(sql`SELECT status FROM trade_offers WHERE id = ${offer.id}`);
+    if (current?.status === 'accepted') return { accepted: true as const, replay: true };
+    throw ApiError.conflict('پیشنهاد، تحریم، موجودی یا خزانه تغییر کرده یا پیشنهاد منقضی شده است.');
   }
-
-  if (offer.want_kind === 'coin') {
-    if (giveKind !== 'resource') throw ApiError.validation('ترکیب معامله نامعتبر است.');
-    const amount = Number(offer.want_amount);
-    await spendTreasury(db, buyer as any, {
-      amount,
-      referenceType: 'trade_p2p_buy',
-      reason: `خرید ${resourceName(String(offer.give_resource))} از ${seller.name}`,
-      meta: { offerId: offer.id },
-      idempotencyPrefix: `p2p_${offer.id}`,
-      now,
-    });
-    await creditTreasury(db, seller as any, {
-      amount,
-      referenceType: 'trade_p2p_sell',
-      reason: `فروش ${resourceName(String(offer.give_resource))} به ${buyer.name}`,
-      meta: { offerId: offer.id },
-      idempotencyPrefix: `p2p_c_${offer.id}`,
-      now,
-    });
-    await tradeLog(db, seller.id, 'export', String(offer.give_resource), buyer.id, giveQty, amount / giveQty, amount, now);
-    await tradeLog(db, buyer.id, 'import', String(offer.give_resource), seller.id, giveQty, amount / giveQty, amount, now);
-  } else {
-    const wantResource = String(offer.want_resource);
-    const wantQty = Number(offer.want_qty);
-    const blocked2 = await activeSanctionBetween(db, buyer.id, seller.id, needForResource(wantResource));
-    if (blocked2) throw ApiError.forbidden('کالای درخواستی شما نیز تحریم است؛ معامله انجام نمی‌شود.');
-    const haveWant = await stockOf(db, buyer.id, wantResource);
-    if (haveWant < wantQty) throw ApiError.validation('موجودی کالای درخواستی شما کافی نیست؛ معامله انجام نمی‌شود.');
-    await moveResource(db, buyer.id, seller.id, wantResource, wantQty, now);
-    const loggedResource = giveKind === 'resource' ? String(offer.give_resource) : wantResource;
-    const loggedQty = giveKind === 'resource' ? giveQty : wantQty;
-    await tradeLog(db, seller.id, 'export', loggedResource, buyer.id, loggedQty, 0, 0, now);
-    await tradeLog(db, seller.id, 'import', wantResource, buyer.id, wantQty, 0, 0, now);
-    await tradeLog(db, buyer.id, 'export', wantResource, seller.id, wantQty, 0, 0, now);
-    await tradeLog(db, buyer.id, 'import', loggedResource, seller.id, loggedQty, 0, 0, now);
-  }
-
-  await db.run(sql`UPDATE trade_offers SET status = 'accepted', responded_at = ${now} WHERE id = ${offer.id}`);
-  await ensureTradeRoute(db, seller.id, buyer.id, now);
-  await audit(db, { actor: null, action: 'trade.offer_accepted', targetType: 'nation', targetId: responderNationId, after: { offerId: offer.id } });
-  return { accepted: true as const };
+  return { accepted: true as const, replay: false };
 }
 
 export const giveWantSummary = (o: any): string => {
@@ -282,7 +266,8 @@ export async function createTradeDeal(
   const qtyPerDay = Math.floor(Number(input.qtyPerDay) || 0);
   const unitPrice = Math.max(0, Math.floor(Number(input.unitPrice) || 0));
   const days = Math.max(1, Math.min(30, Math.floor(Number(input.days) || 7)));
-  if (qtyPerDay <= 0) throw ApiError.validation('مقدار روزانه معتبر نیست.');
+  if (!Number.isSafeInteger(qtyPerDay) || qtyPerDay <= 0 || !Number.isSafeInteger(unitPrice)
+    || !Number.isSafeInteger(qtyPerDay * unitPrice)) throw ApiError.validation('مقدار یا قیمت روزانه معتبر نیست.');
   const blocked = await activeSanctionBetween(db, sellerNationId, input.targetNationId, needForResource(input.resourceKey));
   if (blocked) throw ApiError.forbidden('به‌خاطر تحریم فعال، قرارداد این کالا ممکن نیست.');
   await loadNation(db, input.targetNationId);
@@ -317,12 +302,17 @@ export async function respondTradeDeal(db: Db, responderNationId: number, input:
   if (deal.status !== 'negotiating') throw ApiError.conflict('این قرارداد قبلاً پاسخ داده شده است.');
   const now = nowSeconds();
   if (!input.accept) {
-    await db.run(sql`UPDATE nation_trade_deals SET status = 'cancelled' WHERE id = ${deal.id}`);
+    const rejected=await db.first(sql`UPDATE nation_trade_deals SET status='cancelled' WHERE id=${deal.id} AND to_nation_id=${responderNationId} AND status='negotiating' RETURNING id`);
+    if (!rejected) throw ApiError.conflict('این قرارداد قبلاً پاسخ داده شده است.');
     return { accepted: false as const };
   }
-  const blocked = await activeSanctionBetween(db, Number(deal.from_nation_id), Number(deal.to_nation_id), needForResource(String(deal.resource_key)));
-  if (blocked) return { accepted: false as const, blocked: true as const };
-  await db.run(sql`UPDATE nation_trade_deals SET status = 'active', next_run_at = ${now + 86400} WHERE id = ${deal.id}`);
+  const seller=Number(deal.from_nation_id), buyer=Number(deal.to_nation_id), resource=String(deal.resource_key);
+  const blockedTypes=['full','trade',...(isOil(resource)?['oil']:[]),...(Number(deal.unit_price)>0?['financial']:[])];
+  const accepted=await db.first(sql`UPDATE nation_trade_deals SET status='active',next_run_at=${now+86400}
+    WHERE id=${deal.id} AND to_nation_id=${responderNationId} AND status='negotiating'
+      AND NOT EXISTS (SELECT 1 FROM nation_sanctions s WHERE s.status='active' AND s.ends_at>${now} AND s.type IN (${blockedTypes})
+        AND ((s.from_nation_id=${seller} AND s.to_nation_id=${buyer}) OR (s.from_nation_id=${buyer} AND s.to_nation_id=${seller}))) RETURNING id`);
+  if (!accepted) throw ApiError.conflict('قرارداد یا تحریم آن تغییر کرده است.');
   await audit(db, { actor: null, action: 'trade.deal_accepted', targetType: 'nation', targetId: responderNationId, after: { dealId: deal.id } });
   return { accepted: true as const };
 }
@@ -335,49 +325,68 @@ export async function cancelTradeDeal(db: Db, nationId: number, dealId: number) 
   return { ok: true };
 }
 
-/** تسویهٔ روزانهٔ قراردادها (کرون): تولیدکننده کالا تحویل می‌دهد و پول می‌گیرد */
+/** Settle each recurring trade in one transaction; overlapping cron runs cannot double-pay. */
 export async function settleTradeDeals(db: Db, now = nowSeconds(), limit = 25) {
-  const due = await db.all<any>(
-    sql`SELECT d.* FROM nation_trade_deals d WHERE d.status = 'active' AND d.next_run_at <= ${now} ORDER BY d.id LIMIT ${limit}`,
-  );
-  let settled = 0;
+  const due = await db.all<any>(sql`SELECT * FROM nation_trade_deals WHERE status = 'active' AND next_run_at <= ${now} ORDER BY next_run_at,id LIMIT ${limit}`);
+  let settled = 0; const errors: string[] = [];
   for (const deal of due) {
-    const sellerId = Number(deal.from_nation_id);
-    const buyerId = Number(deal.to_nation_id);
-    const resource = String(deal.resource_key);
-    const qty = Number(deal.qty_per_day);
-    const unit = Number(deal.unit_price);
-    const total = qty * unit;
+    const seller = Number(deal.from_nation_id), buyer = Number(deal.to_nation_id), resource = String(deal.resource_key);
+    const qty = Number(deal.qty_per_day), unit = Number(deal.unit_price), total = qty * unit;
+    const runs = Number(deal.runs_done), previousDue = Number(deal.next_run_at), attempt = uuid();
+    const debitKey = `p2p-deal:${deal.id}:${runs+1}:debit`, creditKey = `p2p-deal:${deal.id}:${runs+1}:credit`;
     try {
-      const blocked = await activeSanctionBetween(db, sellerId, buyerId, needForResource(resource));
-      if (blocked) throw new Error('تحریم فعال');
-      const seller = await loadNation(db, sellerId);
-      const buyer = await loadNation(db, buyerId);
-      const have = await stockOf(db, sellerId, resource);
-      if (have < qty) throw new Error('موجودی کافی نیست');
-      if (buyer.treasury < total) throw new Error('خزانهٔ خریدار کافی نیست');
-      await moveResource(db, sellerId, buyerId, resource, qty, now);
-      if (total > 0) {
-        await spendTreasury(db, buyer as any, { amount: total, referenceType: 'trade_contract', reason: `تسویهٔ قرارداد تجاری`, idempotencyPrefix: `deal_${deal.id}_${deal.runs_done + 1}`, now });
-        await creditTreasury(db, seller as any, { amount: total, referenceType: 'trade_contract', reason: `تسویهٔ قرارداد تجاری`, idempotencyPrefix: `deal_${deal.id}_${deal.runs_done + 1}`, now });
+      if (!Number.isSafeInteger(qty) || qty <= 0 || !Number.isSafeInteger(total) || total < 0 || !TRADEABLE_RESOURCES.some((r)=>r.key===resource)) throw new Error('قرارداد نامعتبر است.');
+      const blockedTypes = ['full','trade', ...(isOil(resource) ? ['oil'] : []), ...(total ? ['financial'] : [])];
+      const stmts: ReturnType<typeof sql>[] = [
+        sql`UPDATE nation_trade_deals SET runs_done = runs_done + 1, total_settled = total_settled + ${total}, fail_streak = 0,
+            next_run_at = ${now + 86400}, status = CASE WHEN runs_done + 1 >= days THEN 'completed' ELSE 'active' END, settlement_key = ${attempt}
+          WHERE id = ${deal.id} AND status = 'active' AND runs_done = ${runs} AND next_run_at = ${previousDue} AND next_run_at <= ${now}
+            AND total_settled <= ${Number.MAX_SAFE_INTEGER} - ${total}
+            AND EXISTS (SELECT 1 FROM nations n JOIN nation_resources r ON r.nation_id=n.id AND r.resource_key=${resource}
+              WHERE n.id=${seller} AND n.status NOT IN ('dissolved','banned','frozen') AND r.stock >= ${qty} AND n.treasury <= ${Number.MAX_SAFE_INTEGER} - ${total})
+            AND EXISTS (SELECT 1 FROM nations n WHERE n.id=${buyer} AND n.status NOT IN ('dissolved','banned','frozen') AND n.treasury >= ${total})
+            AND NOT EXISTS (SELECT 1 FROM nation_sanctions s WHERE s.status='active' AND s.ends_at>${now} AND s.type IN (${blockedTypes})
+              AND ((s.from_nation_id=${seller} AND s.to_nation_id=${buyer}) OR (s.from_nation_id=${buyer} AND s.to_nation_id=${seller}))) RETURNING id`,
+        sql`UPDATE nation_resources SET stock=stock-${qty},updated_at=${now} WHERE nation_id=${seller} AND resource_key=${resource}
+          AND EXISTS (SELECT 1 FROM nation_trade_deals WHERE id=${deal.id} AND settlement_key=${attempt})`,
+        sql`INSERT INTO nation_resources(nation_id,resource_key,reserves,stock,updated_at)
+          SELECT ${buyer},${resource},0,${qty},${now} FROM nation_trade_deals WHERE id=${deal.id} AND settlement_key=${attempt}
+          ON CONFLICT(nation_id,resource_key) DO UPDATE SET stock=stock+excluded.stock,updated_at=excluded.updated_at`,
+      ];
+      if (total > 0) stmts.push(
+        sql`INSERT INTO transactions(uuid,nation_id,type,amount,balance_before,balance_after,currency,idempotency_key,reference_type,reason,counterparty_nation_id,meta,created_at)
+          SELECT ${uuid()},n.id,'purchase',${-total},n.treasury,n.treasury-${total},'coin',${debitKey},'trade_contract','تسویهٔ قرارداد تجاری',${seller},json_object('dealId',${deal.id},'run',${runs+1}),${now}
+          FROM nations n WHERE n.id=${buyer} AND EXISTS (SELECT 1 FROM nation_trade_deals WHERE id=${deal.id} AND settlement_key=${attempt})`,
+        sql`INSERT INTO transactions(uuid,nation_id,type,amount,balance_before,balance_after,currency,idempotency_key,reference_type,reason,counterparty_nation_id,meta,created_at)
+          SELECT ${uuid()},n.id,'revenue',${total},n.treasury,n.treasury+${total},'coin',${creditKey},'trade_contract','تسویهٔ قرارداد تجاری',${buyer},json_object('dealId',${deal.id},'run',${runs+1}),${now}
+          FROM nations n WHERE n.id=${seller} AND EXISTS (SELECT 1 FROM nation_trade_deals WHERE id=${deal.id} AND settlement_key=${attempt})`,
+        sql`UPDATE nations SET treasury=(SELECT balance_after FROM transactions WHERE idempotency_key=${debitKey}),updated_at=${now}
+          WHERE id=${buyer} AND EXISTS (SELECT 1 FROM nation_trade_deals WHERE id=${deal.id} AND settlement_key=${attempt})`,
+        sql`UPDATE nations SET treasury=(SELECT balance_after FROM transactions WHERE idempotency_key=${creditKey}),updated_at=${now}
+          WHERE id=${seller} AND EXISTS (SELECT 1 FROM nation_trade_deals WHERE id=${deal.id} AND settlement_key=${attempt})`,
+        sql`UPDATE nation_economy SET total_spent=total_spent+${total},updated_at=${now} WHERE nation_id=${buyer}
+          AND EXISTS (SELECT 1 FROM nation_trade_deals WHERE id=${deal.id} AND settlement_key=${attempt})`,
+        sql`UPDATE nation_economy SET total_income=total_income+${total},updated_at=${now} WHERE nation_id=${seller}
+          AND EXISTS (SELECT 1 FROM nation_trade_deals WHERE id=${deal.id} AND settlement_key=${attempt})`,
+      );
+      for (const [n,partner] of [[seller,buyer],[buyer,seller]] as const) stmts.push(sql`INSERT INTO trade_log(nation_id,kind,resource_key,partner_key,quantity,unit_price,total,created_at)
+        SELECT ${n},'contract_settle',${resource},${`nation:${partner}`},${qty},${unit},${total},${now} FROM nation_trade_deals WHERE id=${deal.id} AND settlement_key=${attempt}`);
+      const result=await db.batch(stmts);
+      if (result[0]?.results?.length) settled++;
+      else {
+        // Only the runner that still sees this exact due version can record a
+        // failed day. A competing successful settlement must not count as one.
+        await db.run(sql`UPDATE nation_trade_deals SET fail_streak=fail_streak+1,
+          status=CASE WHEN fail_streak+1>=3 THEN 'failed' ELSE 'active' END,next_run_at=${now+86400}
+          WHERE id=${deal.id} AND status='active' AND runs_done=${runs} AND next_run_at=${previousDue} AND next_run_at<=${now}`);
       }
-      const runs = Number(deal.runs_done) + 1;
-      const done = runs >= Number(deal.days);
-      await db.run(
-        sql`UPDATE nation_trade_deals SET runs_done = ${runs}, total_settled = total_settled + ${total}, fail_streak = 0,
-              next_run_at = ${now + 86400}, status = ${done ? 'completed' : 'active'} WHERE id = ${deal.id}`,
-      );
-      await tradeLog(db, sellerId, 'contract_settle', resource, buyerId, qty, unit, total, now);
-      await tradeLog(db, buyerId, 'contract_settle', resource, sellerId, qty, unit, total, now);
-      settled += 1;
     } catch (err) {
-      const streak = Number(deal.fail_streak) + 1;
-      const failed = streak >= 3;
-      await db.run(
-        sql`UPDATE nation_trade_deals SET fail_streak = ${streak}, status = ${failed ? 'failed' : 'active'}, next_run_at = ${now + 86400} WHERE id = ${deal.id}`,
-      );
+      // A database/ledger failure rolls the batch back. Leave it due for retry,
+      // rather than misclassifying infrastructure faults as three failed days.
+      errors.push(`${deal.id}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
+  if (errors.length) throw new Error(`تسویهٔ قرارداد ناتمام: ${errors.slice(0,3).join('; ')}`);
   return settled;
 }
 
@@ -408,6 +417,7 @@ export async function tradeHistory(db: Db, nationId: number, limit = 30) {
 
 /** پیشنهادها/قراردادهای منقضی‌شده */
 export async function expireTradeOffers(db: Db, now = nowSeconds()) {
-  const res = await db.run(sql`UPDATE trade_offers SET status = 'expired' WHERE status = 'pending' AND expires_at <= ${now}`);
+  const res = await db.run(sql`UPDATE trade_offers SET status = 'expired' WHERE id IN
+    (SELECT id FROM trade_offers WHERE status = 'pending' AND expires_at <= ${now} ORDER BY expires_at,id LIMIT 200)`);
   return Number(res.meta?.changes ?? 0);
 }

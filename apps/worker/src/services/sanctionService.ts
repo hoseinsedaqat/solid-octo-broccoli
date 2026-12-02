@@ -1,10 +1,10 @@
 import type { Db } from '../core/db';
-import { sql } from '../core/sql';
+import { sql, type Sql } from '../core/sql';
 import { ApiError } from '../core/errors';
 import { nowSeconds } from '../core/format';
+import { uuid } from '../core/ids';
 import { audit } from './auditService';
 import { publishToChannel } from './channelService';
-import { creditTreasury, spendTreasury } from './coinSpend';
 import type { Env } from '../types';
 
 const postEnv = (env?: Partial<Env>): Env => (env ?? {}) as Env;
@@ -32,7 +32,7 @@ export interface SanctionRow {
   status: 'active' | 'lifted' | 'expired';
 }
 
-const faDate = (at: number) => new Date(at * 1000).toLocaleDateString('fa-IR', { day: 'numeric', month: 'long' });
+const faDate = (at: number) => new Date(at * 1000).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran', day: 'numeric', month: 'long' });
 
 async function loadNationPair(db: Db, fromId: number, toId: number) {
   const from = await db.first<{ id: number; name: string; flag: string; owner_user_id: number | null }>(
@@ -270,41 +270,94 @@ export async function respondSanctionContract(
 ) {
   const c = await db.first<any>(sql`SELECT * FROM sanction_contracts WHERE id = ${input.contractId}`);
   if (!c) throw ApiError.notFound('قرارداد یافت نشد.');
-  if (c.status !== 'negotiating') throw ApiError.conflict('این قرارداد قبلاً پاسخ داده شده است.');
-  if (c.from_nation_id !== responderNationId) throw ApiError.forbidden('فقط کشور تحریم‌کننده می‌تواند این قرارداد را پاسخ دهد.');
+  if (Number(c.from_nation_id) !== responderNationId) throw ApiError.forbidden('فقط کشور تحریم‌کننده می‌تواند این قرارداد را پاسخ دهد.');
+  const {from,to} = await loadNationPair(db,Number(c.from_nation_id),Number(c.to_nation_id));
+  if (Number(from.owner_user_id) !== actor.userId) throw ApiError.forbidden('فقط مالک کشور می‌تواند پاسخ دهد.');
+  if (c.status !== 'negotiating') {
+    if (input.accept && c.status === 'completed') return {accepted:true as const,replay:true};
+    throw ApiError.conflict('این قرارداد قبلاً پاسخ داده شده است.');
+  }
   const now = nowSeconds();
   if (!input.accept) {
-    await db.run(sql`UPDATE sanction_contracts SET status = 'cancelled', responded_at = ${now} WHERE id = ${c.id}`);
-    await audit(db, { actor, action: 'sanction.contract_rejected', targetType: 'sanction_contract', targetId: c.id });
-    return { accepted: false };
+    const result = await db.batch([
+      sql`UPDATE sanction_contracts SET status='cancelled',responded_at=${now} WHERE id=${c.id} AND status='negotiating'
+        AND from_nation_id=${responderNationId} AND EXISTS(SELECT 1 FROM nations WHERE id=${from.id} AND owner_user_id=${actor.userId}) RETURNING id`,
+      sql`INSERT INTO audit_logs(actor_user_id,actor_telegram_id,action,target_type,target_id,created_at)
+        SELECT ${actor.userId},${actor.telegramId},'sanction.contract_rejected','sanction_contract',${c.id},${now} WHERE changes()=1`,
+    ]);
+    if (!result[0]?.results?.length) throw ApiError.conflict('این قرارداد قبلاً پاسخ داده شده است.');
+    return {accepted:false as const};
   }
-  // غرامت: از تحریمی به تحریم‌کننده
-  if (Number(c.compensation) > 0) {
-    const from = await db.first<any>(sql`SELECT * FROM nations WHERE id = ${c.to_nation_id}`);
-    const to = await db.first<any>(sql`SELECT * FROM nations WHERE id = ${c.from_nation_id}`);
-    await spendTreasury(db, from, { amount: Number(c.compensation), referenceType: 'sanction_compensation', reason: 'غرامت قرارداد رفع تحریم', meta: { contractId: c.id }, idempotencyPrefix: `sanction_comp_${c.id}`, now });
-    await creditTreasury(db, to, { amount: Number(c.compensation), referenceType: 'sanction_compensation', reason: 'غرامت قرارداد رفع تحریم', meta: { contractId: c.id }, idempotencyPrefix: `sanction_comp_${c.id}`, now });
+  const amount = Number(c.compensation), duration = Number(c.duration_days);
+  if (!Number.isSafeInteger(amount) || amount < 0 || !Number.isSafeInteger(duration) || duration < 1 || duration > 365)
+    throw ApiError.validation('مبلغ یا مدت قرارداد معتبر نیست.');
+  const attempt=uuid(), payKey=`sanction:contract:${c.id}:paid`, receiveKey=`sanction:contract:${c.id}:received`;
+  const meta=JSON.stringify({contractId:c.id});
+  const body=[
+    '🕊️ <b>قرارداد رفع تحریم اقتصادی اجرا شد!</b>','',
+    `🌍 کشور تحریم‌کننده: ${from.flag} <b>${escapeHtmlLite(from.name)}</b>`,
+    `🌍 کشور تحریم‌شده: ${to.flag} <b>${escapeHtmlLite(to.name)}</b>`,
+    ...(amount>0?[`💰 غرامت پرداختی: $${amount.toLocaleString('en-US')}`]:[]),
+    '✅ تحریم مرتبط لغو شد.','','🌐 تحولات اقتصادی جهان ادامه دارد!',
+  ].join('\n');
+  const statements: Sql[] = [
+    // Claim the pending contract only while both countries, the sanction and
+    // the payer's live balance are still valid. This marker gates every write.
+    sql`UPDATE sanction_contracts SET status='completed',responded_at=${now},starts_at=${now},ends_at=${now+duration*86400},settlement_key=${attempt}
+        WHERE id=${c.id} AND status='negotiating' AND from_nation_id=${from.id} AND to_nation_id=${to.id}
+          AND sanction_id=${c.sanction_id} AND compensation=${amount} AND duration_days=${duration}
+          AND EXISTS(SELECT 1 FROM nation_sanctions s WHERE s.id=${c.sanction_id} AND s.status='active' AND s.ends_at>${now}
+            AND s.from_nation_id=${from.id} AND s.to_nation_id=${to.id})
+          AND EXISTS(SELECT 1 FROM nations receiver JOIN nations payer ON payer.id=${to.id}
+            WHERE receiver.id=${from.id} AND receiver.owner_user_id=${actor.userId}
+              AND receiver.status NOT IN ('dissolved','banned','frozen') AND payer.status NOT IN ('dissolved','banned','frozen')
+              AND payer.treasury>=${amount} AND receiver.treasury<=${Number.MAX_SAFE_INTEGER}-${amount}) RETURNING id`,
+    sql`UPDATE nation_sanctions SET status='lifted',lifted_at=${now} WHERE id=${c.sanction_id} AND status='active'
+        AND EXISTS(SELECT 1 FROM sanction_contracts WHERE id=${c.id} AND settlement_key=${attempt})`,
+  ];
+  if (amount > 0) statements.push(
+    sql`INSERT INTO transactions(uuid,nation_id,type,amount,balance_before,balance_after,currency,idempotency_key,
+          reference_type,reference_id,counterparty_nation_id,reason,meta,created_at)
+        SELECT ${uuid()},n.id,'purchase',${-amount},n.treasury,n.treasury-${amount},'coin',${payKey},'sanction_compensation',
+          ${c.id},${from.id},'غرامت قرارداد رفع تحریم',${meta},${now} FROM nations n
+        WHERE n.id=${to.id} AND EXISTS(SELECT 1 FROM sanction_contracts WHERE id=${c.id} AND settlement_key=${attempt})`,
+    sql`UPDATE nations SET treasury=(SELECT balance_after FROM transactions WHERE idempotency_key=${payKey}),updated_at=${now}
+        WHERE id=${to.id} AND EXISTS(SELECT 1 FROM sanction_contracts WHERE id=${c.id} AND settlement_key=${attempt})`,
+    sql`UPDATE nation_economy SET total_spent=total_spent+${amount},updated_at=${now}
+        WHERE nation_id=${to.id} AND EXISTS(SELECT 1 FROM sanction_contracts WHERE id=${c.id} AND settlement_key=${attempt})`,
+    sql`INSERT INTO transactions(uuid,nation_id,type,amount,balance_before,balance_after,currency,idempotency_key,
+          reference_type,reference_id,counterparty_nation_id,reason,meta,created_at)
+        SELECT ${uuid()},n.id,'revenue',${amount},n.treasury,n.treasury+${amount},'coin',${receiveKey},'sanction_compensation',
+          ${c.id},${to.id},'غرامت قرارداد رفع تحریم',${meta},${now} FROM nations n
+        WHERE n.id=${from.id} AND EXISTS(SELECT 1 FROM sanction_contracts WHERE id=${c.id} AND settlement_key=${attempt})`,
+    sql`UPDATE nations SET treasury=(SELECT balance_after FROM transactions WHERE idempotency_key=${receiveKey}),updated_at=${now}
+        WHERE id=${from.id} AND EXISTS(SELECT 1 FROM sanction_contracts WHERE id=${c.id} AND settlement_key=${attempt})`,
+    sql`UPDATE nation_economy SET total_income=total_income+${amount},updated_at=${now}
+        WHERE nation_id=${from.id} AND EXISTS(SELECT 1 FROM sanction_contracts WHERE id=${c.id} AND settlement_key=${attempt})`,
+  );
+  statements.push(
+    sql`INSERT INTO audit_logs(actor_user_id,actor_telegram_id,action,target_type,target_id,after_json,created_at)
+        SELECT ${actor.userId},${actor.telegramId},'sanction.contract_accepted','sanction_contract',${c.id},${meta},${now}
+        WHERE EXISTS(SELECT 1 FROM sanction_contracts WHERE id=${c.id} AND settlement_key=${attempt})`,
+    sql`INSERT INTO announcements(kind,title,body,audience,nation_id,created_at)
+        SELECT 'news','🕊️ قرارداد رفع تحریم',${body.slice(0,1200)},'global',${from.id},${now}
+        WHERE EXISTS(SELECT 1 FROM sanction_contracts WHERE id=${c.id} AND settlement_key=${attempt}) RETURNING id`,
+  );
+  const result=await db.batch(statements);
+  if (!result[0]?.results?.length) {
+    const fresh=await db.first<{status:string}>(sql`SELECT status FROM sanction_contracts WHERE id=${c.id}`);
+    if (fresh?.status==='completed') return {accepted:true as const,replay:true};
+    const payer=await db.first<{treasury:number}>(sql`SELECT treasury FROM nations WHERE id=${to.id}`);
+    if (payer && Number(payer.treasury)<amount) throw ApiError.validation('موجودی ناکافی است.');
+    throw ApiError.conflict('وضعیت قرارداد، تحریم یا موجودی تغییر کرده است.');
   }
-  await db.run(sql`UPDATE nation_sanctions SET status = 'lifted', lifted_at = ${now} WHERE id = ${c.sanction_id} AND status = 'active'`);
-  await db.run(sql`UPDATE sanction_contracts SET status = 'completed', responded_at = ${now}, starts_at = ${now}, ends_at = ${now + Number(c.duration_days) * 86400} WHERE id = ${c.id}`);
-  const { from, to } = await loadNationPair(db, c.from_nation_id, c.to_nation_id);
-  await publishToChannel(db, postEnv(env), {
-    kind: 'news',
-    title: '🕊️ قرارداد رفع تحریم',
-    body: [
-      '🕊️ <b>قرارداد رفع تحریم اقتصادی اجرا شد!</b>',
-      '',
-      `🌍 کشور تحریم‌کننده: ${from.flag} <b>${escapeHtmlLite(from.name)}</b>`,
-      `🌍 کشور تحریم‌شده: ${to.flag} <b>${escapeHtmlLite(to.name)}</b>`,
-      ...(Number(c.compensation) > 0 ? [`💰 غرامت پرداختی: $${Number(c.compensation).toLocaleString('en-US')}`] : []),
-      '✅ تحریم‌های مرتبط لغو شد.',
-      '',
-      '🌐 تحولات اقتصادی جهان ادامه دارد!',
-    ].join('\n'),
-    nationId: c.from_nation_id,
-  });
-  await audit(db, { actor, action: 'sanction.contract_accepted', targetType: 'sanction_contract', targetId: c.id });
-  return { accepted: true };
+  const announcement=result[result.length-1]?.results?.[0] as {id:number};
+  try {
+    await publishToChannel(db,postEnv(env),{kind:'news',title:'🕊️ قرارداد رفع تحریم',body,nationId:from.id,existingAnnouncementId:Number(announcement.id)});
+  } catch (err) {
+    console.error('[sanction] ارسال گزارش ناموفق بود:',err instanceof Error?err.message:err);
+  }
+  return {accepted:true as const,replay:false};
 }
 
 /** لغو مستقیم تحریم توسط تحریم‌کننده (بدون نیاز به تأیید طرف مقابل) */
