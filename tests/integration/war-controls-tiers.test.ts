@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { all, botCallback, botText, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
+import { all, botCallback, botText, lastInlineCallback, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
 
 /**
  * «تعادل جدید (نوامبر ۲۰۲۶)» — قراردادهای جدید:
- *  - بودجهٔ اولیهٔ خزانه بر اساس tier: VIP ۵M · متوسط ۳M · معمولی ۲M · گروهک ۲M
+ *  - بودجهٔ اولیهٔ خزانه بر اساس tier: VIP ۲۰M · متوسط ۱۵M · معمولی ۱۴M · گروهک ۱۴M
  *  - درآمد پایه روزانه: VIP ۵۰۰k · متوسط ۳۵۰k · معمولی ۲۵۰k · گروهک ۲۵۰k
- *  - قانون جدید کارخانه‌ها/معادن: ۹۰۰k–۱.۱M خرید، ۹۰۰k–۱.۶M درآمد روزانه، بدون محدودیت tier
+ *  - ۲۵ ساختمان اقتصادی (۱۰ معدن + ۱۵ کارخانه) با قیمت/درآمد دقیق مشخصات (معدن‌ها ۷–۹M، کارخانه‌ها ۸–۱۰M، همه ۸–۱۳M درآمد)
  *  - دسترسی تجهیزات بر اساس tier (گروهک < معمولی < متوسط < VIP) در یک فروشگاه مشترک
  *  - «🎛️ کنترل وضعیت جنگ‌ها»: سه کلید مستقل groundAttackEnabled/airAttackEnabled/navalAttackEnabled
  *  - رتبه‌بندی جهان با قدرت نظامی (رتبه ۱ بالاترین قدرت) + به‌روزرسانی خودکار پس از هر تغییر امتیاز
@@ -63,58 +63,106 @@ afterAll(async () => {
 const treasury = async (nationId: number) => Number((await first<{ treasury: number }>(world.db, `SELECT treasury FROM nations WHERE id = ?`, nationId))!.treasury);
 
 describe('بودجهٔ اولیه و درآمد پایه بر اساس tier', () => {
-  it('VIP: خزانه ۵ میلیون و درآمد روزانهٔ ۵۰۰k (۳۰۰k کارخانه + ۲۰۰k معدن)', async () => {
-    expect(await treasury(nationVip)).toBe(5_000_000);
+  it('VIP: خزانه ۲۰ میلیون و درآمد روزانهٔ ۵۰۰k (۳۰۰k کارخانه + ۲۰۰k معدن)', async () => {
+    expect(await treasury(nationVip)).toBe(20_000_000);
     const econ = await first<any>(world.db, `SELECT factory_income, mine_income FROM nation_economy WHERE nation_id = ?`, nationVip);
     expect(Number(econ.factory_income)).toBe(300_000);
     expect(Number(econ.mine_income)).toBe(200_000);
   });
-  it('متوسط: خزانه ۳ میلیون', () => {
-    return treasury(nationMed).then((t) => expect(t).toBe(3_000_000));
+  it('متوسط: خزانه ۱۵ میلیون', () => {
+    return treasury(nationMed).then((t) => expect(t).toBe(15_000_000));
   });
-  it('معمولی: خزانه ۲ میلیون و starter_grant برابر ۲ میلیون', async () => {
-    expect(await treasury(nationReg)).toBe(2_000_000);
+  it('معمولی: خزانه ۱۴ میلیون و starter_grant برابر ۱۴ میلیون', async () => {
+    expect(await treasury(nationReg)).toBe(14_000_000);
     const tx = await first<{ amount: number }>(world.db, `SELECT amount FROM transactions WHERE nation_id = ? AND type = 'starter_grant' ORDER BY id DESC LIMIT 1`, nationReg);
-    expect(Number(tx!.amount)).toBe(2_000_000);
+    expect(Number(tx!.amount)).toBe(14_000_000);
   });
-  it('گروهک: خزانه ۲ میلیون و درآمد روزانه ۲۵۰k (۱۵۰k + ۱۰۰k)', async () => {
-    expect(await treasury(nationGrp)).toBe(2_000_000);
+  it('گروهک: خزانه ۱۴ میلیون و درآمد روزانه ۲۵۰k (۱۵۰k + ۱۰۰k)', async () => {
+    expect(await treasury(nationGrp)).toBe(14_000_000);
     const econ = await first<any>(world.db, `SELECT factory_income, mine_income FROM nation_economy WHERE nation_id = ?`, nationGrp);
     expect(Number(econ.factory_income)).toBe(150_000);
     expect(Number(econ.mine_income)).toBe(100_000);
   });
 });
 
-describe('قانون جدید کارخانه‌ها و معادن + خرید آزاد برای همه', () => {
-  it('همهٔ ۵۰ کارخانه/معدن در بازهٔ قیمت ۹۰۰k–۱.۱M و درآمد ۹۰۰k–۱.۶M هستند', async () => {
+describe('۲۵ ساختمان اقتصادی طبق مشخصات (۱۰ معدن + ۱۵ کارخانه) + خرید آزاد برای همه', () => {
+  const EXPECTED: Record<string, [number, number]> = {
+    // معدن‌ها: قیمت ۷–۹ میلیون · درآمد ۸–۱۳ میلیون
+    iron_mine: [7_000_000, 9_000_000],
+    gold_mine: [9_000_000, 13_000_000],
+    oil_field: [9_000_000, 13_000_000],
+    copper_mine: [8_000_000, 10_000_000],
+    coal_mine: [7_000_000, 8_000_000],
+    uranium_mine: [9_000_000, 12_000_000],
+    silver_mine: [8_000_000, 10_000_000],
+    diamond_mine: [9_000_000, 13_000_000],
+    lithium_mine: [8_000_000, 11_000_000],
+    bauxite_mine: [7_000_000, 8_000_000],
+    // کارخانه‌ها: قیمت ۸–۱۰ میلیون · درآمد ۸–۱۳ میلیون
+    steel_plant: [9_000_000, 12_000_000],
+    car_factory: [10_000_000, 13_000_000],
+    weapons_factory: [9_000_000, 12_000_000],
+    aircraft_plant: [10_000_000, 13_000_000],
+    shipyard_factory: [10_000_000, 12_000_000],
+    food_factory: [8_000_000, 9_000_000],
+    military_factory: [9_000_000, 13_000_000],
+    textile_factory: [8_000_000, 8_000_000],
+    pharma_factory: [9_000_000, 11_000_000],
+    cement_factory: [8_000_000, 10_000_000],
+    electronics_factory: [10_000_000, 13_000_000],
+    petrochemical_factory: [9_000_000, 12_000_000],
+    glass_factory: [8_000_000, 9_000_000],
+    rubber_factory: [8_000_000, 10_000_000],
+    machinery_factory: [10_000_000, 13_000_000],
+  };
+
+  it('دقیقاً ۲۵ ساختمان فعالِ قابل‌فروش در دسته‌های کارخانه/معدن وجود دارد', async () => {
     const rows = await all<{ code: string; price: number; income_per_cycle: number }>(
       world.db,
       `SELECT t.code, t.price, t.income_per_cycle
          FROM equipment_templates t JOIN equipment_categories c ON c.id = t.category_id
-        WHERE c.key IN ('factories','mines')`,
+        WHERE c.key IN ('factories','mines') AND t.is_for_sale = 1 AND t.is_active = 1`,
     );
-    expect(rows.length).toBeGreaterThanOrEqual(50);
-    for (const r of rows) {
-      expect(Number(r.price), `${r.code} price`).toBeGreaterThanOrEqual(900_000);
-      expect(Number(r.price), `${r.code} price`).toBeLessThanOrEqual(1_100_000);
-      expect(Number(r.income_per_cycle), `${r.code} income`).toBeGreaterThanOrEqual(900_000);
-      expect(Number(r.income_per_cycle), `${r.code} income`).toBeLessThanOrEqual(1_600_000);
+    expect(rows.length).toBe(25);
+    const byCode = new Map(rows.map((r) => [r.code, r]));
+    for (const [code, [price, income]] of Object.entries(EXPECTED)) {
+      const row = byCode.get(code);
+      expect(row, `${code} باید قابل‌فروش باشد`).toBeTruthy();
+      expect(Number(row!.price), `${code} price`).toBe(price);
+      expect(Number(row!.income_per_cycle), `${code} income`).toBe(income);
+    }
+    // ۱۰ معدن + ۱۵ کارخانه
+    const mines = await first<{ c: number }>(world.db, `SELECT COUNT(*) AS c FROM equipment_templates t JOIN equipment_categories c0 ON c0.id = t.category_id WHERE c0.key='mines' AND t.is_for_sale=1 AND t.is_active=1`);
+    const factories = await first<{ c: number }>(world.db, `SELECT COUNT(*) AS c FROM equipment_templates t JOIN equipment_categories c0 ON c0.id = t.category_id WHERE c0.key='factories' AND t.is_for_sale=1 AND t.is_active=1`);
+    expect(Number(mines!.c)).toBe(10);
+    expect(Number(factories!.c)).toBe(15);
+  });
+
+  it('بقیهٔ معادن/کارخانه‌های قدیمی از فروش خارج شده‌اند (موجودی صاحبان حفظ می‌شود)', async () => {
+    const forSale = await all<{ code: string }>(
+      world.db,
+      `SELECT t.code FROM equipment_templates t JOIN equipment_categories c ON c.id = t.category_id
+        WHERE c.key IN ('factories','mines') AND t.is_for_sale = 1`,
+    );
+    const codes = new Set(forSale.map((r) => r.code));
+    for (const stale of ['lead_mine', 'nickel_mine', 'zinc_mine', 'cobalt_mine', 'plastic_factory', 'paint_factory', 'brick_factory', 'recycling_factory']) {
+      expect(codes.has(stale), stale).toBe(false);
     }
   });
 
-  it('مثال‌های مدیر دقیقاً: فولاد ۹۰۰k/۱M · خودروسازی ۱M/۱.۲M · هواپیماسازی ۱.۱M/۱.۶M · آهن ۹۰۰k/۹۰۰k · طلا ۱M/۱.۳M · الماس ۱.۱M/۱.۶M', async () => {
+  it('مثال‌های مدیر دقیقاً: فولاد ۹M/۱۲M · خودروسازی ۱۰M/۱۳M · هواپیماسازی ۱۰M/۱۳M · آهن ۷M/۹M · طلا ۹M/۱۳M · الماس ۹M/۱۳M', async () => {
     const rows = await all<{ code: string; price: number; income_per_cycle: number }>(
       world.db,
       `SELECT code, price, income_per_cycle FROM equipment_templates WHERE code IN ('steel_plant','car_factory','aircraft_plant','iron_mine','gold_mine','diamond_mine')`,
     );
     const byCode = new Map(rows.map((r) => [r.code, r]));
     const expected: Record<string, [number, number]> = {
-      steel_plant: [900_000, 1_000_000],
-      car_factory: [1_000_000, 1_200_000],
-      aircraft_plant: [1_100_000, 1_600_000],
-      iron_mine: [900_000, 900_000],
-      gold_mine: [1_000_000, 1_300_000],
-      diamond_mine: [1_100_000, 1_600_000],
+      steel_plant: [9_000_000, 12_000_000],
+      car_factory: [10_000_000, 13_000_000],
+      aircraft_plant: [10_000_000, 13_000_000],
+      iron_mine: [7_000_000, 9_000_000],
+      gold_mine: [9_000_000, 13_000_000],
+      diamond_mine: [9_000_000, 13_000_000],
     };
     for (const [code, [price, income]] of Object.entries(expected)) {
       expect(Number(byCode.get(code)!.price), `${code} price`).toBe(price);
@@ -123,6 +171,8 @@ describe('قانون جدید کارخانه‌ها و معادن + خرید آ�
   });
 
   it('گروهک هم می‌تواند فولاد و معدن مس بخرد — هیچ محدودیت tier روی کارخانه/معدن نیست', async () => {
+    // تأمین خزانه برای پوشش خریدها (تمرکز تست روی نبودِ محدودیت tier است، نه موجودی)
+    await run(world.db, `UPDATE nations SET treasury = treasury + 30000000 WHERE id = ?`, nationGrp);
     const tpl = await first<{ id: number }>(world.db, `SELECT id FROM equipment_templates WHERE code = 'steel_plant'`);
     const res = await world.api('POST', '/api/shop/purchase', { token: grpToken, body: { templateId: Number(tpl!.id), quantity: 1, idempotencyKey: 'grp-steel-0001' } });
     expect(res.status, JSON.stringify(res.json)).toBe(200);
@@ -250,7 +300,8 @@ describe('🎛️ کنترل وضعیت جنگ‌ها — سه کلید مستق
     await botCallback(world, TID_REG, `atktype:cat:air:${nationReg2}:fighters`);
     await botCallback(world, TID_REG, `atktype:tpl:air:${nationReg2}:${tplId}`);
     await botCallback(world, TID_REG, `atktype:qty:air:${nationReg2}:${tplId}:25`);
-    await botCallback(world, TID_REG, `atktype:go:air:${nationReg2}`);
+    await botCallback(world, TID_REG, `atktype:preview:air:${nationReg2}`);
+    await botCallback(world, TID_REG, lastInlineCallback(world, `atktype:go:air:${nationReg2}:`, TID_REG));
     const after = Number((await first<{ c: number }>(world.db, `SELECT COUNT(*) AS c FROM missile_strikes WHERE attacker_nation_id = ?`, nationReg))!.c);
     expect(after).toBe(before + 1);
   });
@@ -278,9 +329,9 @@ describe('🎛️ کنترل وضعیت جنگ‌ها — سه کلید مستق
     expect(sentTexts().some((t) => t.includes('انتخاب کشور هدف'))).toBe(true);
   });
 
-  it('دکمهٔ «🎛️ کنترل وضعیت جنگ‌ها» در پنل ادمین با وضعیت فعلی و بدون تأثیر بر دو نوع دیگر', async () => {
-    // ابتدا زمینی را باز می‌کنیم تا هر سه باز باشند
-    await world.api('POST', '/api/admin/settings', { token: adminToken, body: { feature_flags: { groundAttackEnabled: true } } });
+  it('«🎛️ کنترل وضعیت جنگ‌ها»: انتخاب چندگانه + «تأیید و اعمال تغییرات» — بدون تأیید هیچ تغییری ثبت نمی‌شود', async () => {
+    // ابتدا هر سه نوع را باز می‌کنیم تا وضعیت شناخته شود
+    await world.api('POST', '/api/admin/settings', { token: adminToken, body: { feature_flags: { groundAttackEnabled: true, airAttackEnabled: true, navalAttackEnabled: true } } });
     world.sent.length = 0;
     await botCallback(world, TID_ADMIN, 'adm:warstatus');
     const panel = sentTexts().find((t) => t.includes('کنترل وضعیت جنگ‌ها'));
@@ -289,21 +340,57 @@ describe('🎛️ کنترل وضعیت جنگ‌ها — سه کلید مستق
     expect(panel).toContain('هوایی');
     expect(panel).toContain('دریایی');
     expect(panel).toContain('✅ باز');
-    // بستن فقط دریایی از طریق دکمهٔ ربات ادمین
+
+    const flagsNow = async () => JSON.parse((await first<{ value: string }>(world.db, `SELECT value FROM game_settings WHERE key = 'feature_flags'`))!.value) as Record<string, boolean>;
+
+    // ۱) زدن دکمه‌های بستن زمینی و هوایی فقط انتخاب می‌کند — دیتابیس نباید عوض شود
     world.sent.length = 0;
-    await botCallback(world, TID_ADMIN, 'adm:warstatus:toggle:naval');
-    const flags = await first<{ value: string }>(world.db, `SELECT value FROM game_settings WHERE key = 'feature_flags'`);
-    const parsed = JSON.parse(flags!.value);
-    expect(parsed.navalAttackEnabled).toBe(false);
+    await botCallback(world, TID_ADMIN, 'adm:warstatus:toggle:land');
+    await botCallback(world, TID_ADMIN, 'adm:warstatus:toggle:air');
+    let parsed = await flagsNow();
     expect(parsed.groundAttackEnabled).toBe(true);
     expect(parsed.airAttackEnabled).toBe(true);
-    // لاگ حسابرسی ثبت شده است
-    const audit = await first<{ c: number }>(world.db, `SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'war.status_toggle'`);
+    expect(parsed.navalAttackEnabled).toBe(true);
+    // پنل باید انتخاب‌ها را با ☑️ نشان دهد و دکمهٔ تأیید ظاهر شود
+    const staged = sentTexts().find((t) => t.includes('انتخاب‌شده برای تغییر'));
+    expect(staged).toBeTruthy();
+    expect(staged).toContain('زمینی');
+    expect(staged).toContain('هوایی');
+    const applyBtn = world.sent.find((s) => s.method === 'editMessageText' && (s.payload as any).reply_markup);
+    expect(JSON.stringify(applyBtn?.payload?.reply_markup ?? {})).toContain('تأیید و اعمال تغییرات');
+
+    // ۲) تأیید → هر دو بسته می‌شوند (دریایی دست‌نخورده)
+    const apply = lastInlineCallback(world, 'adm:warstatus:apply:', TID_ADMIN);
+    world.sent.length = 0;
+    await botCallback(world, TID_ADMIN, apply);
+    parsed = await flagsNow();
+    expect(parsed.groundAttackEnabled).toBe(false);
+    expect(parsed.airAttackEnabled).toBe(false);
+    expect(parsed.navalAttackEnabled).toBe(true);
+    const limitMsg = sentTexts().find((t) => t.includes('محدودیت حملات اعمال شد!'));
+    expect(limitMsg).toBeTruthy();
+    expect(limitMsg).toContain('انواع حمله بسته‌شده:');
+    expect(limitMsg).toContain('- حملهٔ زمینی');
+    expect(limitMsg).toContain('- حملهٔ هوایی');
+    const audit = await first<{ c: number }>(world.db, `SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'war.status_apply'`);
     expect(Number(audit!.c)).toBeGreaterThanOrEqual(1);
-    // باز کردن دوبارهٔ دریایی
-    await botCallback(world, TID_ADMIN, 'adm:warstatus:toggle:naval');
-    const flags2 = await first<{ value: string }>(world.db, `SELECT value FROM game_settings WHERE key = 'feature_flags'`);
-    expect(JSON.parse(flags2!.value).navalAttackEnabled).toBe(true);
+
+    // ۳) بازکردن دوباره — همین سیستم تأیید
+    world.sent.length = 0;
+    await botCallback(world, TID_ADMIN, 'adm:warstatus:toggle:land');
+    await botCallback(world, TID_ADMIN, lastInlineCallback(world, 'adm:warstatus:apply:', TID_ADMIN));
+    parsed = await flagsNow();
+    expect(parsed.groundAttackEnabled).toBe(true);
+    expect(parsed.airAttackEnabled).toBe(false);
+    const reopenMsg = sentTexts().find((t) => t.includes('بازشدهٔ دوباره'));
+    expect(reopenMsg).toBeTruthy();
+    expect(reopenMsg).toContain('- حملهٔ زمینی');
+
+    // پاکسازی وضعیت تست: هوایی را هم باز کن
+    await botCallback(world, TID_ADMIN, 'adm:warstatus:toggle:air');
+    await botCallback(world, TID_ADMIN, lastInlineCallback(world, 'adm:warstatus:apply:', TID_ADMIN));
+    parsed = await flagsNow();
+    expect(parsed.airAttackEnabled).toBe(true);
   });
 });
 

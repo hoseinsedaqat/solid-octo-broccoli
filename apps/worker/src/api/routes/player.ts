@@ -204,7 +204,7 @@ playerRoutes.post('/bank/loan', async (c) => {
   const db = c.get('db');
   const body = parse(z.object({ principal: z.number().int().positive() }), await parseJson(c));
   const nation = c.get('nation');
-  const result = await takeLoan(db, nation, body.principal);
+  const result = await takeLoan(db, nation, body.principal, nowSeconds(), { env: c.env });
   return c.json(result);
 });
 
@@ -212,7 +212,7 @@ playerRoutes.post('/bank/loan', async (c) => {
 playerRoutes.post('/bank/loan/repay', async (c) => {
   const db = c.get('db');
   const body = await c.req.json().catch(() => ({}));
-  const amount = typeof (body as { amount?: unknown }).amount === 'number' ? Number((body as { amount: number }).amount) : undefined;
+  const { amount } = parse(z.object({ amount: z.number().int().positive().optional() }), body);
   const result = await repayLoan(db, c.get('nation'), nowSeconds(), amount);
   return c.json(result);
 });

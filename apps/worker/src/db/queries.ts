@@ -35,6 +35,8 @@ export interface NationRow {
   last_flag_change_at: number | null;
   starter_template_id: number | null;
   created_at: number;
+  damage_percent?: number;
+  conquered_at?: number | null;
   government: string;
   religion: string;
   at_war_since: number | null;
@@ -193,26 +195,37 @@ export async function ensureNationExt(db: Db, nationId: number) {
   });
 }
 
-/** per-template incomes (factories honor nation_factory_levels) + null-income counts for the flat starter rate */
+/**
+ * درآمد خریدهای فعال، بدون دوباره‌شماری بستهٔ اولیه. سهم اولیه به تفکیک
+ * قالب ذخیره شده است؛ غیرفعال‌شدن یا تغییر قیمت یک قالب نباید درآمد قالب
+ * دیگر را از بین ببرد. ارتقای کارخانه همچنان به واحدهای اولیه پاداش می‌دهد.
+ */
 export async function templateIncomeSums(db: Db, nationId: number) {
-  const factories = await db.first<{ tpl: number | null; flat: number | null }>(
-    sql`SELECT COALESCE(SUM(t.income_per_cycle * COALESCE(l.level, 1) * i.quantity), 0) AS tpl,
-               COALESCE(SUM(CASE WHEN t.income_per_cycle IS NULL THEN i.quantity ELSE 0 END), 0) AS flat
+  const factories = await db.first<{ tpl: number | null; flat: number | null; starter_active: number | null }>(
+    sql`SELECT COALESCE(SUM(MIN(i.quantity, COALESCE(s.quantity, 0))), 0) AS starter_active,
+               COALESCE(SUM(t.income_per_cycle *
+                 (MAX(0, i.quantity - COALESCE(s.quantity, 0)) + i.quantity * (MAX(1, COALESCE(l.level, 1)) - 1))), 0) AS tpl,
+               COALESCE(SUM(CASE WHEN t.income_per_cycle IS NULL THEN MAX(0, i.quantity - COALESCE(s.quantity, 0)) ELSE 0 END), 0) AS flat
           FROM nation_inventory i
           JOIN equipment_templates t ON t.id = i.template_id
           JOIN equipment_categories c ON c.id = t.category_id
           LEFT JOIN nation_factory_levels l ON l.nation_id = i.nation_id AND l.template_id = t.id
-         WHERE i.nation_id = ${nationId} AND c.key = 'factories'`,
+          LEFT JOIN nation_starter_industries s ON s.nation_id = i.nation_id AND s.template_id = i.template_id
+         WHERE i.nation_id = ${nationId} AND c.key = 'factories' AND t.is_active = 1`,
   );
-  const mines = await db.first<{ tpl: number | null; flat: number | null }>(
-    sql`SELECT COALESCE(SUM(t.income_per_cycle * i.quantity), 0) AS tpl,
-               COALESCE(SUM(CASE WHEN t.income_per_cycle IS NULL THEN i.quantity ELSE 0 END), 0) AS flat
+  const mines = await db.first<{ tpl: number | null; flat: number | null; starter_active: number | null }>(
+    sql`SELECT COALESCE(SUM(MIN(i.quantity, COALESCE(s.quantity, 0))), 0) AS starter_active,
+               COALESCE(SUM(t.income_per_cycle * MAX(0, i.quantity - COALESCE(s.quantity, 0))), 0) AS tpl,
+               COALESCE(SUM(CASE WHEN t.income_per_cycle IS NULL THEN MAX(0, i.quantity - COALESCE(s.quantity, 0)) ELSE 0 END), 0) AS flat
           FROM nation_inventory i
           JOIN equipment_templates t ON t.id = i.template_id
           JOIN equipment_categories c ON c.id = t.category_id
-         WHERE i.nation_id = ${nationId} AND c.key = 'mines'`,
+          LEFT JOIN nation_starter_industries s ON s.nation_id = i.nation_id AND s.template_id = i.template_id
+         WHERE i.nation_id = ${nationId} AND c.key = 'mines' AND t.is_active = 1`,
   );
   return {
+    activeStarterFactories: Number(factories?.starter_active ?? 0),
+    activeStarterMines: Number(mines?.starter_active ?? 0),
     templateFactoryIncome: Number(factories?.tpl ?? 0),
     templateMineIncome: Number(mines?.tpl ?? 0),
     nullIncomeFactories: Number(factories?.flat ?? 0),
@@ -295,19 +308,21 @@ export async function computeNation(db: Db, nation: NationRow, settings: Setting
     mineIncome: Number(economyRow?.mine_income ?? 0),
     starterFactoryCount: Number(economyRow?.starter_factory_count ?? 0),
     starterMineCount: Number(economyRow?.starter_mine_count ?? 0),
+    activeStarterFactories: tplIncome.activeStarterFactories,
+    activeStarterMines: tplIncome.activeStarterMines,
     factoryCount,
     mineCount,
     upkeepBase: Number(economyRow?.upkeep_base ?? 0),
     perUnitMaintenance: perUnit,
     taxRateOverride: nationSettings?.tax_rate_override ?? null,
     cycleSecondsOverride: nationSettings?.income_cycle_seconds ?? null,
-    templateFactoryIncome: Math.max(0, tplIncome.templateFactoryIncome - Number(economyRow?.starter_factory_template_income ?? 0)),
-    templateMineIncome: Math.max(0, tplIncome.templateMineIncome - Number(economyRow?.starter_mine_template_income ?? 0)),
+    templateFactoryIncome: tplIncome.templateFactoryIncome,
+    templateMineIncome: tplIncome.templateMineIncome,
     nullIncomeFactories: tplIncome.nullIncomeFactories,
     nullIncomeMines: tplIncome.nullIncomeMines,
     policeUpkeep: Math.max(0, Number(ext?.police ?? 0) * POLICE_UPKEEP_PER_DAY),
-    starterFlatFactories: economyRow?.starter_flat_factories ?? null,
-    starterFlatMines: economyRow?.starter_flat_mines ?? null,
+    starterFlatFactories: 0, // nullIncomeFactories already excludes the starter units
+    starterFlatMines: 0, // nullIncomeMines already excludes the starter units
     incomeFactor,
     projectDailyIncome,
   };

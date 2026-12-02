@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { all, botCallback, botText, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
+import { all, botCallback, botText, lastInlineCallback, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
 
 /**
  * «حذف کامل کشور» + قفل انتخاب مجدد + بلایای ۴–۷٪ + فهرست اعلام جنگ — تست یکپارچگی.
@@ -188,8 +188,9 @@ describe('🌪️ بلایای طبیعی ۴ تا ۷٪', () => {
     await botText(world, TID_ADMIN, '6');
     expect(sentTexts().some((t) => t.includes('تأیید عملیات'))).toBe(true);
 
+    const confirm = lastInlineCallback(world, 'admconfirm:yes:', TID_ADMIN);
     world.sent.length = 0;
-    await botCallback(world, TID_ADMIN, 'admconfirm:yes');
+    await botCallback(world, TID_ADMIN, confirm);
     expect(sentTexts().some((t) => t.includes('اعمال شد'))).toBe(true);
 
     const d = await first<{ severity_percent: number; nation_id: number; industry_lost: number; population_lost: number }>(
@@ -211,7 +212,7 @@ describe('🌪️ بلایای طبیعی ۴ تا ۷٪', () => {
     await botCallback(world, TID_ADMIN, 'adm:disaster:type:volcano');
     await botText(world, TID_ADMIN, String(nationS));
     await botText(world, TID_ADMIN, '7');
-    await botCallback(world, TID_ADMIN, 'admconfirm:yes');
+    await botCallback(world, TID_ADMIN, lastInlineCallback(world, 'admconfirm:yes:', TID_ADMIN));
     const after = await first<{ treasury: number }>(world.db, `SELECT treasury FROM nations WHERE id = ?`, nationS);
     const lost = beforeTreasury - Number(after!.treasury);
     expect(lost).toBeGreaterThanOrEqual(0);

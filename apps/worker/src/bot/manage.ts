@@ -59,6 +59,20 @@ export async function sendAssetsCardFor(ctx: OpsCtx, chatId: number, userId: num
   await sweepCities(ctx.db, nation.id, nowSeconds(), ctx.env).catch(() => 0);
   const status = await nationalStatus(ctx.db, nation, ctx.settings, ctx.env);
   let text = formatNationalReport(nation, status);
+  // Purchased factories and mines are actual assets, not just a total buried
+  // in another menu. Show the current catalogue first; older owned stock is
+  // retained and can still be inspected in the full inventory.
+  const industrial = (await inventoryView(ctx.db, nation.id, ctx.settings))
+    .filter((g) => g.categoryKey === 'factories' || g.categoryKey === 'mines');
+  const industryLines: string[] = [];
+  for (const group of industrial) {
+    const items = [...group.items].filter((i) => i.quantity > 0).sort((a, b) => Number(b.purchasable) - Number(a.purchasable));
+    if (!items.length) continue;
+    industryLines.push(`${group.emoji} <b>${escapeHtml(group.labelFa)}</b>`);
+    industryLines.push(...items.slice(0, 30).map((i) => `• ${escapeHtml(i.nameFa)}: ${formatNumber(i.quantity)} ${escapeHtml(i.unitFa)}`));
+    if (items.length > 30) industryLines.push('سایر موارد در انبار تجهیزات دیده می‌شوند.');
+  }
+  if (industryLines.length) text = [text, '', ...industryLines].join('\n');
   const cityLines = await cityAssetLines(ctx.db, nation.id, nowSeconds());
   if (cityLines.length) text = [text, '', ...cityLines].join('\n');
   if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, assetsCardRows());

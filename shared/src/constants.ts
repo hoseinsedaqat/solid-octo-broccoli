@@ -185,18 +185,22 @@ export interface StarterEconomyDef {
 }
 
 export const STARTER_ECONOMY: StarterEconomyDef = {
-  treasury: 2_000_000,
+  treasury: 14_000_000,
   factoryIncome: 50_000,
   mineIncome: 30_000,
   incomeCycleSeconds: 24 * 60 * 60,
 };
 
-/** بودجهٔ اولیهٔ خزانه بر اساس نوع کشور (تعادل جدید — نوامبر ۲۰۲۶): VIP ۵M · متوسط ۳M · معمولی ۲M · گروهک ۲M */
+/**
+ * بودجهٔ اولیهٔ خزانه بر اساس نوع کشور (به‌روزرسانی نهایی نوامبر ۲۰۲۶):
+ * VIP ۲۰M · متوسط ۱۵M · معمولی ۱۴M · گروهک ۱۴M — فقط برای کشورهای تازه‌ساخت اعمال می‌شود؛
+ * خزانهٔ کشورهای موجود به‌صورت خودکار تغییر نمی‌کند.
+ */
 export const TIER_STARTER_TREASURY: Readonly<Record<CountryTierKey, number>> = {
-  vip: 5_000_000,
-  medium: 3_000_000,
-  regular: 2_000_000,
-  group: 2_000_000,
+  vip: 20_000_000,
+  medium: 15_000_000,
+  regular: 14_000_000,
+  group: 14_000_000,
 } as const;
 
 /** سطح دسترسی (برای قید «min_tier» تجهیزات): گروهک ۰ < معمولی ۱ < متوسط ۲ < VIP ۳ */

@@ -380,7 +380,7 @@ UPDATE equipment_templates SET name_fa='نیروهای ویژه', price=190000, 
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (13, 'special_guard', 'گارد ویژه', 'نفر', 190000, NULL, NULL, NULL, 'نیروی انسانی — فروشگاه نظامی', 1, 1);
 
 -- ═══════════ factories (5) ═══════════
-UPDATE equipment_templates SET name_fa='کارخانه فولاد', price=900000, income_per_cycle=1000000, is_for_sale=1, is_active=1, unit_fa='عدد', description='تولید درآمد روزانه' WHERE code='steel_plant';
+UPDATE equipment_templates SET name_fa='کارخانه فولاد', price=900000, income_per_cycle=1000000, is_for_sale=1, unit_fa='عدد', description='تولید درآمد روزانه' WHERE code='steel_plant';
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (5, 'car_factory', 'کارخانه خودروسازی', 'عدد', 1000000, 1200000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (5, 'cement_factory', 'کارخانه سیمان', 'عدد', 930000, 1000000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (5, 'glass_factory', 'کارخانه شیشه‌سازی', 'عدد', 920000, 980000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
@@ -394,7 +394,7 @@ INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, 
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (5, 'electronics_factory', 'کارخانه الکترونیک', 'عدد', 1040000, 1400000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (5, 'battery_factory', 'کارخانه باتری‌سازی', 'عدد', 960000, 1100000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (5, 'shipyard_factory', 'کارخانه کشتی‌سازی', 'عدد', 1060000, 1450000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
-UPDATE equipment_templates SET name_fa='کارخانه هواپیماسازی', price=1100000, income_per_cycle=1600000, is_for_sale=1, is_active=1, unit_fa='عدد', description='تولید درآمد روزانه' WHERE code='aircraft_plant';
+UPDATE equipment_templates SET name_fa='کارخانه هواپیماسازی', price=1100000, income_per_cycle=1600000, is_for_sale=1, unit_fa='عدد', description='تولید درآمد روزانه' WHERE code='aircraft_plant';
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (5, 'machinery_factory', 'کارخانه ماشین‌آلات', 'عدد', 980000, 1200000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (5, 'fertilizer_factory', 'کارخانه کود شیمیایی', 'عدد', 940000, 1020000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (5, 'paint_factory', 'کارخانه رنگ‌سازی', 'عدد', 900000, 900000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
@@ -407,9 +407,9 @@ INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, 
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (5, 'rail_factory', 'کارخانه قطار و واگن', 'عدد', 1040000, 1400000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
 
 -- ═══════════ mines (6) ═══════════
-UPDATE equipment_templates SET name_fa='معدن طلا', price=1000000, income_per_cycle=1300000, is_for_sale=1, is_active=1, unit_fa='عدد', description='تولید درآمد روزانه' WHERE code='gold_mine';
+UPDATE equipment_templates SET name_fa='معدن طلا', price=1000000, income_per_cycle=1300000, is_for_sale=1, unit_fa='عدد', description='تولید درآمد روزانه' WHERE code='gold_mine';
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (6, 'silver_mine', 'معدن نقره', 'عدد', 960000, 1150000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
-UPDATE equipment_templates SET name_fa='معدن آهن', price=900000, income_per_cycle=900000, is_for_sale=1, is_active=1, unit_fa='عدد', description='تولید درآمد روزانه' WHERE code='iron_mine';
+UPDATE equipment_templates SET name_fa='معدن آهن', price=900000, income_per_cycle=900000, is_for_sale=1, unit_fa='عدد', description='تولید درآمد روزانه' WHERE code='iron_mine';
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (6, 'copper_mine', 'معدن مس', 'عدد', 950000, 1100000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (6, 'diamond_mine', 'معدن الماس', 'عدد', 1100000, 1600000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
 INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale) VALUES (6, 'coal_mine', 'معدن زغال‌سنگ', 'عدد', 920000, 1000000, NULL, NULL, 'تولید درآمد روزانه', 1, 1);
@@ -867,3 +867,51 @@ UPDATE equipment_templates SET min_tier = 'vip' WHERE code = 'e2';
 UPDATE equipment_templates SET min_tier = 'vip' WHERE code = 'p8';
 UPDATE equipment_templates SET min_tier = 'vip' WHERE code = 'a100';
 UPDATE equipment_templates SET min_tier = 'vip' WHERE code = 'an124';
+
+-- ═══════════ هم‌ترازی ۲۵ ساختمان اقتصادی (نوامبر ۲۰۲۶ — مطابق مایگریشن 0021) ═══════════
+-- قیمت‌ها و درآمدهای دقیق مشخصات؛ کلیدها روی ردیف‌های موجود اعمال می‌شود و ۴ قالب تازه اضافه می‌گردد.
+-- اجرای دوبارهٔ seed، وضعیت فعال/غیرفعال تعیین‌شده توسط مدیر را تغییر نمی‌دهد.
+-- معادن (دسته ۶)
+UPDATE equipment_templates SET name_fa='معدن آهن',       price=7000000, income_per_cycle=9000000,  description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='iron_mine';
+UPDATE equipment_templates SET name_fa='معدن طلا',       price=9000000, income_per_cycle=13000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='gold_mine';
+UPDATE equipment_templates SET name_fa='معدن مس',        price=8000000, income_per_cycle=10000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='copper_mine';
+UPDATE equipment_templates SET name_fa='معدن زغال‌سنگ',  price=7000000, income_per_cycle=8000000,  description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='coal_mine';
+UPDATE equipment_templates SET name_fa='معدن اورانیوم',  price=9000000, income_per_cycle=12000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='uranium_mine';
+UPDATE equipment_templates SET name_fa='معدن نقره',      price=8000000, income_per_cycle=10000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='silver_mine';
+UPDATE equipment_templates SET name_fa='معدن الماس',     price=9000000, income_per_cycle=13000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='diamond_mine';
+UPDATE equipment_templates SET name_fa='معدن لیتیوم',    price=8000000, income_per_cycle=11000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='lithium_mine';
+UPDATE equipment_templates SET name_fa='معدن بوکسیت',    price=7000000, income_per_cycle=8000000,  description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='bauxite_mine';
+INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale)
+SELECT id, 'oil_field', 'معدن نفت', 'عدد', 9000000, 13000000, NULL, NULL, 'تولید درآمد روزانه', 1, 1 FROM equipment_categories WHERE key='mines';
+UPDATE equipment_templates SET name_fa='معدن نفت', price=9000000, income_per_cycle=13000000, description='تولید درآمد روزانه', is_for_sale=1 WHERE code='oil_field';
+-- کارخانه‌ها (دسته ۵)
+UPDATE equipment_templates SET name_fa='کارخانه فولاد',            price=9000000,  income_per_cycle=12000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='steel_plant';
+UPDATE equipment_templates SET name_fa='کارخانه خودروسازی',        price=10000000, income_per_cycle=13000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='car_factory';
+UPDATE equipment_templates SET name_fa='کارخانه هواپیماسازی',      price=10000000, income_per_cycle=13000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='aircraft_plant';
+UPDATE equipment_templates SET name_fa='کارخانه کشتی‌سازی',        price=10000000, income_per_cycle=12000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='shipyard_factory';
+UPDATE equipment_templates SET name_fa='کارخانه مواد غذایی',       price=8000000,  income_per_cycle=9000000,  description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='food_factory';
+UPDATE equipment_templates SET name_fa='کارخانه داروسازی',         price=9000000,  income_per_cycle=11000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='pharma_factory';
+UPDATE equipment_templates SET name_fa='کارخانه سیمان',            price=8000000,  income_per_cycle=10000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='cement_factory';
+UPDATE equipment_templates SET name_fa='کارخانه الکترونیک',        price=10000000, income_per_cycle=13000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='electronics_factory';
+UPDATE equipment_templates SET name_fa='کارخانه شیشه‌سازی',        price=8000000,  income_per_cycle=9000000,  description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='glass_factory';
+UPDATE equipment_templates SET name_fa='کارخانه لاستیک‌سازی',      price=8000000,  income_per_cycle=10000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='rubber_factory';
+UPDATE equipment_templates SET name_fa='کارخانه ماشین‌آلات صنعتی', price=10000000, income_per_cycle=13000000, description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='machinery_factory';
+UPDATE equipment_templates SET name_fa='کارخانه پوشاک',            price=8000000,  income_per_cycle=8000000,  description='تولید درآمد روزانه', is_for_sale=1, unit_fa='عدد' WHERE code='textile_factory';
+INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale)
+SELECT id, 'weapons_factory', 'کارخانه اسلحه‌سازی', 'عدد', 9000000, 12000000, NULL, NULL, 'تولید درآمد روزانه', 1, 1 FROM equipment_categories WHERE key='factories';
+INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale)
+SELECT id, 'military_factory', 'کارخانه تجهیزات نظامی', 'عدد', 9000000, 13000000, NULL, NULL, 'تولید درآمد روزانه', 1, 1 FROM equipment_categories WHERE key='factories';
+INSERT OR IGNORE INTO equipment_templates (category_id, code, name_fa, unit_fa, price, income_per_cycle, attack_points, defense_points, description, is_active, is_for_sale)
+SELECT id, 'petrochemical_factory', 'کارخانه پتروشیمی', 'عدد', 9000000, 12000000, NULL, NULL, 'تولید درآمد روزانه', 1, 1 FROM equipment_categories WHERE key='factories';
+UPDATE equipment_templates SET name_fa='کارخانه اسلحه‌سازی',    price=9000000, income_per_cycle=12000000, description='تولید درآمد روزانه', is_for_sale=1 WHERE code='weapons_factory';
+UPDATE equipment_templates SET name_fa='کارخانه تجهیزات نظامی', price=9000000, income_per_cycle=13000000, description='تولید درآمد روزانه', is_for_sale=1 WHERE code='military_factory';
+UPDATE equipment_templates SET name_fa='کارخانه پتروشیمی',      price=9000000, income_per_cycle=12000000, description='تولید درآمد روزانه', is_for_sale=1 WHERE code='petrochemical_factory';
+-- بقیهٔ معادن/کارخانه‌ها از فروش خارج می‌شوند (موجودی صاحبان حفظ می‌شود)
+UPDATE equipment_templates
+   SET is_for_sale = 0
+ WHERE category_id IN (SELECT id FROM equipment_categories WHERE key IN ('factories','mines'))
+   AND code NOT IN (
+     'iron_mine','gold_mine','oil_field','copper_mine','coal_mine','uranium_mine','silver_mine','diamond_mine','lithium_mine','bauxite_mine',
+     'steel_plant','car_factory','weapons_factory','aircraft_plant','shipyard_factory','food_factory','military_factory','textile_factory','pharma_factory',
+     'cement_factory','electronics_factory','petrochemical_factory','glass_factory','rubber_factory','machinery_factory'
+   );

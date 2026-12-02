@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { all, botCallback, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
+import { all, botCallback, lastInlineCallback, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
 
 /** The in-bot attack wizard: انتخاب هدف → آرایش حمله → تعداد → تأیید */
 let world: World;
@@ -94,8 +94,9 @@ describe('bot attack wizard (آرایش حمله, step by step)', () => {
     expect(sentTexts().some((t) => t.includes('پیش‌نمایش حمله'))).toBe(true);
 
     // confirm → typed strike operation is launched and persisted
+    const confirmAttack = lastInlineCallback(world, `atktype:go:air:${nationB}:`, TID_A);
     world.sent.length = 0;
-    await botCallback(world, TID_A, `atktype:go:air:${nationB}`);
+    await botCallback(world, TID_A, confirmAttack);
     expect(sentTexts().some((t) => t.includes('هوایی') && t.includes('انجام شد'))).toBe(true);
 
     const strike = await first<any>(world.db, `SELECT * FROM missile_strikes WHERE attacker_nation_id = ? AND defender_nation_id = ?`, nationA, nationB);

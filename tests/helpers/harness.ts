@@ -19,7 +19,7 @@ export async function bundleWorker(): Promise<string> {
   mkdirSync(dirname(BUNDLE_PATH), { recursive: true });
   await build({
     absWorkingDir: ROOT,
-    entryPoints: ['apps/worker/src/index.ts'],
+    entryPoints: ['tests/helpers/worker-test-entry.ts'],
     outfile: 'tests/.cache/worker.bundle.mjs',
     bundle: true,
     format: 'esm',
@@ -126,7 +126,7 @@ export async function execScript(db: D1Database, sql: string): Promise<number> {
 
 export const BOT_TOKEN = '123456:TEST-token-for-harness-only';
 
-export const MIGRATIONS = ['0001_init.sql', '0002_rate_limits.sql', '0003_war_attack_plan.sql', '0004_attack_plan_remaining.sql', '0005_defense_plan_daily_prizes.sql', '0006_transactions_prize_type.sql', '0007_central_bank.sql', '0008_nation_buildings.sql', '0009_resources.sql', '0010_catalog_operations.sql', '0011_channel_operations.sql', '0012_nation_catalog.sql', '0013_expansion.sql', '0014_nation_reset.sql', '0015_full_wipe.sql', '0016_disaster_damage.sql', '0017_reconstruction.sql', '0018_economy_rebalance.sql', '0019_equipment_tiers.sql', '0020_cities_economic_media.sql'].map((f) => ({
+export const MIGRATIONS = ['0001_init.sql', '0002_rate_limits.sql', '0003_war_attack_plan.sql', '0004_attack_plan_remaining.sql', '0005_defense_plan_daily_prizes.sql', '0006_transactions_prize_type.sql', '0007_central_bank.sql', '0008_nation_buildings.sql', '0009_resources.sql', '0010_catalog_operations.sql', '0011_channel_operations.sql', '0012_nation_catalog.sql', '0013_expansion.sql', '0014_nation_reset.sql', '0015_full_wipe.sql', '0016_disaster_damage.sql', '0017_reconstruction.sql', '0018_economy_rebalance.sql', '0019_equipment_tiers.sql', '0020_cities_economic_media.sql', '0021_nation_damage_and_industry.sql'].map((f) => ({
   name: f,
   sql: readFileSync(join(ROOT, 'apps/worker/migrations', f), 'utf8'),
 }));
@@ -137,6 +137,8 @@ export interface SentTelegramCall {
   method: string;
   payload: Record<string, any>;
   url: string;
+  /** Test-injected failure, when this recorded call did not return success. */
+  failure?: 'rejected' | 'disconnect';
 }
 
 function url0(href: string): string {
@@ -160,12 +162,13 @@ export interface World {
   /** drives the real bot code path, offline (outbound fetch is intercepted) */
   telegramUpdate: (update: Record<string, unknown>) => Promise<void>;
   sent: SentTelegramCall[];
+  failNextTelegram: (method: string, chatId: number | string, failure: 'rejected' | 'disconnect') => void;
   dispose: () => Promise<void>;
 }
 
 let updateCounter = 1_000_000;
 
-export async function createWorld(opts: { adminIds?: string; env?: Record<string, string> } = {}): Promise<World> {
+export async function createWorld(opts: { adminIds?: string; env?: Record<string, string>; throughMigration?: string } = {}): Promise<World> {
   const script = await bundleWorker();
   const bindings: Record<string, string> = {
     BOT_TOKEN,
@@ -178,6 +181,7 @@ export async function createWorld(opts: { adminIds?: string; env?: Record<string
   // the worker lands here (TELEGRAM_API_BASE), so tests assert on real payloads
   // without any network access.
   const sent: SentTelegramCall[] = [];
+  const failures: { method: string; chatId: number | string; failure: 'rejected' | 'disconnect' }[] = [];
   const server = createServer((req, res) => {
     let raw = '';
     req.on('data', (chunk) => (raw += chunk));
@@ -189,7 +193,15 @@ export async function createWorld(opts: { adminIds?: string; env?: Record<string
       } catch {
         payload = { raw };
       }
-      sent.push({ method, payload, url: req.url ?? '' });
+      const failureIndex = failures.findIndex((f) => f.method === method && String(f.chatId) === String(payload.chat_id));
+      const failure = failureIndex < 0 ? undefined : failures.splice(failureIndex, 1)[0]!.failure;
+      sent.push({ method, payload, url: req.url ?? '', ...(failure ? { failure } : {}) });
+      if (failure === 'disconnect') { req.socket.destroy(); return; }
+      if (failure === 'rejected') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error_code: 429, description: 'Too Many Requests', parameters: { retry_after: 60 } }));
+        return;
+      }
       res.writeHead(200, { 'content-type': 'application/json' });
       const result =
         method === 'getMe'
@@ -216,7 +228,9 @@ export async function createWorld(opts: { adminIds?: string; env?: Record<string
   });
 
   const db = (await mf.getD1Database('DB')) as unknown as D1Database;
-  for (const m of MIGRATIONS) await execScript(db, m.sql);
+  const throughIndex = opts.throughMigration ? MIGRATIONS.findIndex((m) => m.name === opts.throughMigration) : MIGRATIONS.length - 1;
+  if (throughIndex < 0) throw new Error(`unknown migration ${opts.throughMigration}`);
+  for (const m of MIGRATIONS.slice(0, throughIndex + 1)) await execScript(db, m.sql);
   await execScript(db, SEED_SQL);
   await execScript(db, CATALOG_SQL);
 
@@ -245,6 +259,7 @@ export async function createWorld(opts: { adminIds?: string; env?: Record<string
     db,
     api,
     sent,
+    failNextTelegram(method, chatId, failure) { failures.push({ method, chatId, failure }); },
     async login(telegramId: number) {
       const res = await api('POST', '/api/auth/dev-login', { body: { telegramId } });
       if (res.status !== 200) throw new Error(`dev-login failed: ${res.status} ${res.text}`);
@@ -272,8 +287,7 @@ export async function createWorld(opts: { adminIds?: string; env?: Record<string
         headers: { 'x-telegram-bot-api-secret-token': bindings.TELEGRAM_WEBHOOK_SECRET ?? '' },
       });
       if (res.status !== 200) throw new Error(`webhook ${res.status}: ${res.text}`);
-      // give waitUntil work a chance to finish (webhook answers fast on purpose)
-      await new Promise((r) => setTimeout(r, 40));
+      // The test entry point waits for the real webhook's waitUntil work.
     },
     async dispose() {
       await mf.dispose();
@@ -308,13 +322,26 @@ export async function advanceTime(db: D1Database, nationId: number, seconds: num
  * POST /api/admin/jobs/run, which calls the very same job functions as the worker's
  * `scheduled` handler (see src/scheduled/cron.ts: triggerJobsManually).
  */
-export async function runCron(world: World, adminToken: string, jobs: ('wars' | 'war_expiry' | 'ranking' | 'diplomacy_expiry' | 'housekeeping')[] = ['wars', 'ranking', 'diplomacy_expiry']): Promise<any> {
+export async function runCron(world: World, adminToken: string, jobs: ('wars' | 'war_expiry' | 'ranking' | 'diplomacy_expiry' | 'housekeeping' | 'loan_announcements')[] = ['wars', 'ranking', 'diplomacy_expiry']): Promise<any> {
   const res = await world.api('POST', '/api/admin/jobs/run', { token: adminToken, body: { jobs } });
   if (res.status !== 200) throw new Error(`jobs/run failed: ${res.status} ${res.text}`);
   return res.json;
 }
 
 /* ------------------------- bot-flow driving helpers ------------------------- */
+
+/** Fetch the actual most-recent inline button, including its per-draft token. */
+export function lastInlineCallback(world: World, prefix: string, chatId?: number | string): string {
+  for (const call of [...world.sent].reverse()) {
+    if (chatId !== undefined && String(call.payload.chat_id) !== String(chatId)) continue;
+    const rows = call.payload.reply_markup?.inline_keyboard;
+    if (!Array.isArray(rows)) continue;
+    for (const button of rows.flat()) {
+      if (typeof button?.callback_data === 'string' && button.callback_data.startsWith(prefix)) return button.callback_data;
+    }
+  }
+  throw new Error(`inline button not found: ${prefix} for ${chatId ?? 'any chat'}`);
+}
 
 export async function botText(world: World, telegramId: number, text: string, chatId?: number) {
   await world.telegramUpdate({

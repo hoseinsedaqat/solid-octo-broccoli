@@ -4,11 +4,10 @@ import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
 import { dayKey, nowSeconds, toIso } from '../core/format';
 import type { SettingsBundle } from '../core/settings';
+import type { Env } from '../types';
 import { uuid } from '../core/ids';
 import { computeNation, loadNation, type NationRow } from '../db/queries';
 import { completedCycleIndex, creditCycle } from './financeService';
-import { audit } from './auditService';
-import { notify } from './notificationService';
 
 export interface PendingIncome {
   /** due-but-uncollected cycles */
@@ -79,6 +78,7 @@ export interface LoanRow {
   principal: number;
   interest_rate: number;
   repay_amount: number;
+  remaining_amount: number | null;
   status: string;
   created_at: number;
   due_at: number;
@@ -97,8 +97,9 @@ export async function bankState(db: Db, nation: NationRow, settings: SettingsBun
     pendingIncome: pending,
     activeLoan: loan
       ? {
+          id: Number(loan.id),
           principal: Number(loan.principal),
-          repayAmount: Number(loan.repay_amount),
+          repayAmount: Number(loan.remaining_amount ?? loan.repay_amount),
           interestRate: Number(loan.interest_rate),
           createdAt: toIso(Number(loan.created_at)),
           dueAt: toIso(Number(loan.due_at)),
@@ -117,7 +118,7 @@ export async function bankState(db: Db, nation: NationRow, settings: SettingsBun
 }
 
 /** grants one of the documented loan options; one active loan per nation (DB-enforced) */
-export async function takeLoan(db: Db, nation: NationRow, principal: number, now = nowSeconds()) {
+export async function takeLoan(db: Db, nation: NationRow, principal: number, now = nowSeconds(), opts: { env?: Env } = {}) {
   const allowed = BANK_LOAN.options.find((o) => o === principal);
   if (!allowed) throw ApiError.validation('مبلغ وام منتخب معتبر نیست.');
   const repayAmount = allowed + Math.round(allowed * BANK_LOAN.interestRate);
@@ -125,26 +126,63 @@ export async function takeLoan(db: Db, nation: NationRow, principal: number, now
   if (existing) throw ApiError.conflict('شما یک وام فعال دارید؛ تا تسویه آن امکان دریافت وام جدید وجود ندارد.');
   const at = now;
   const dueAt = at + BANK_LOAN.termDays * 86400;
-  const idempotencyKey = `loan:${nation.id}:${uuid().slice(0, 12)}`;
+  const idempotencyKey = `loan:${nation.id}:${uuid()}`;
+  const dueIso = new Date(dueAt * 1000).toISOString();
+  const num = (n: number) => Number(n).toLocaleString('en-US');
+  const noticeBeforeId = [
+    '━━━━━━━━━━━━━━━━━━━━',
+    `🏳️ کشور/گروهک: ${nation.name}`,
+    'نوع وام: وام کوتاه‌مدت',
+    `مبلغ دریافتی: ${num(allowed)} دلار`,
+    `مبلغ بازپرداخت: ${num(repayAmount)} دلار`,
+    `مهلت بازپرداخت: ${dueIso.slice(0, 10)} | ${dueIso.slice(11, 16)}`,
+  ].join('\n');
+  const noticeAfterId = [
+    '━━━━━━━━━━━━━━━━━━━━',
+    'تا زمان تسویه کامل مبلغ بازپرداخت، امکان دریافت وام جدید وجود ندارد.',
+    '🏦 بانک مرکزی جهان',
+  ].join('\n');
+  let committed: { reference_id: number; balance_after: number } | undefined;
   try {
-    await db.batch([
-      sql`INSERT INTO nation_loans (nation_id, principal, interest_rate, repay_amount, status, created_at, due_at)
-           VALUES (${nation.id}, ${allowed}, ${BANK_LOAN.interestRate}, ${repayAmount}, 'active', ${at}, ${dueAt})`,
+    const results = await db.batch([
+      sql`INSERT INTO nation_loans (nation_id, principal, interest_rate, repay_amount, remaining_amount, status, created_at, due_at)
+           VALUES (${nation.id}, ${allowed}, ${BANK_LOAN.interestRate}, ${repayAmount}, ${repayAmount}, 'active', ${at}, ${dueAt})`,
       sql`UPDATE nations SET treasury = treasury + ${allowed}, updated_at = ${at} WHERE id = ${nation.id}`,
       sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
                                     idempotency_key, reference_type, reference_id, reason, meta, created_at)
-           VALUES (${uuid()}, ${nation.id}, 'loan_disbursement', ${allowed}, ${nation.treasury}, ${nation.treasury + allowed}, 'coin',
-                   ${idempotencyKey}, 'nation_loan',
-                   (SELECT id FROM nation_loans WHERE nation_id = ${nation.id} AND status = 'active' ORDER BY id DESC LIMIT 1),
-                   ${`دریافت وام بانکی ${allowed.toLocaleString('en-US')}$‌ای`},
-                   ${JSON.stringify({ principal: allowed, interestRate: BANK_LOAN.interestRate, repayAmount, dueAt })}, ${at})`,
+           SELECT ${uuid()}, n.id, 'loan_disbursement', ${allowed}, n.treasury - ${allowed}, n.treasury, 'coin',
+                  ${idempotencyKey}, 'nation_loan', l.id,
+                  ${`دریافت وام بانکی ${allowed.toLocaleString('en-US')}$‌ای`},
+                  ${JSON.stringify({ principal: allowed, interestRate: BANK_LOAN.interestRate, repayAmount, dueAt })}, ${at}
+             FROM nations n JOIN nation_loans l ON l.nation_id = n.id AND l.status = 'active'
+            WHERE n.id = ${nation.id}
+           RETURNING reference_id, balance_after`,
+      sql`INSERT INTO announcements (kind, title, body, audience, nation_id, loan_id, is_active, created_at)
+           SELECT 'event', '🏦 دریافت وام جدید', ${noticeBeforeId} || char(10) || 'شناسه وام: #' || tx.reference_id || char(10) || ${noticeAfterId},
+                  'global', ${nation.id}, tx.reference_id, 1, ${at}
+             FROM transactions tx WHERE tx.idempotency_key = ${idempotencyKey}`,
+      sql`INSERT INTO loan_announcement_outbox (loan_id, announcement_id, status, next_attempt_at, updated_at)
+           SELECT a.loan_id, a.id, 'pending', ${at}, ${at}
+             FROM announcements a JOIN transactions tx ON tx.reference_id = a.loan_id
+            WHERE tx.idempotency_key = ${idempotencyKey}` ,
       sql`INSERT INTO nation_stat_history (nation_id, day, treasury, income, power, equipment, created_at)
            VALUES (${nation.id}, ${dayKey(at)},
                    (SELECT treasury FROM nations WHERE id = ${nation.id}), 0,
                    (SELECT military_power FROM nations WHERE id = ${nation.id}),
                    (SELECT equipment_count FROM nations WHERE id = ${nation.id}), ${at})
            ON CONFLICT (nation_id, day) DO UPDATE SET treasury = excluded.treasury`,
+      sql`INSERT INTO audit_logs (action, target_type, target_id, before_json, after_json, reason, created_at)
+           SELECT 'bank.take_loan', 'nation', ${nation.id}, json_object('treasury', balance_before),
+                  json_object('treasury', balance_after, 'principal', ${allowed}, 'dueAt', ${dueAt}), 'وام بانکی', ${at}
+             FROM transactions WHERE idempotency_key = ${idempotencyKey}`,
+      sql`INSERT INTO notifications (nation_id, user_id, kind, title, body, is_read, created_at)
+           SELECT n.id, n.owner_user_id, 'bank', 'وام بانکی دریافت شد',
+                  ${`وام ${allowed.toLocaleString('en-US')}$‌ای به خزانه واریز شد. مبلغ بازپرداخت ${repayAmount.toLocaleString('en-US')}$ (سود ۱۰٪) تا ${dueIso.slice(0, 10)}.`}, 0, ${at}
+             FROM nations n JOIN transactions tx ON tx.nation_id = n.id
+            WHERE n.id = ${nation.id} AND tx.idempotency_key = ${idempotencyKey}`,
     ]);
+    committed = results[2]?.results?.[0] as typeof committed;
+    if (!committed) throw new Error('تراکنش وام ثبت نشد.');
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (/UNIQUE constraint failed/i.test(message)) {
@@ -152,31 +190,32 @@ export async function takeLoan(db: Db, nation: NationRow, principal: number, now
     }
     throw err;
   }
-  const after = await db.first<{ treasury: number }>(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
-  await audit(db, {
-    actor: null,
-    action: 'bank.take_loan',
-    targetType: 'nation',
-    targetId: nation.id,
-    before: { treasury: nation.treasury },
-    after: { treasury: Number(after?.treasury ?? 0), principal: allowed, dueAt },
-    reason: 'وام بانکی',
-  });
-  await notify(db, {
-    nationId: nation.id,
-    kind: 'bank',
-    title: 'وام بانکی دریافت شد',
-    body: `وام ${allowed.toLocaleString('en-US')}$‌ای به خزانه واریز شد. مبلغ بازپرداخت ${repayAmount.toLocaleString('en-US')}$ (سود ۱۰٪) تا ${new Date(dueAt * 1000).toISOString().slice(0, 10)}.`,
-  });
-  return { principal: allowed, repayAmount, dueAt, treasury: Number(after?.treasury ?? nation.treasury + allowed) };
+  // The feed entry and its outbox record were committed atomically with the
+  // loan. Delivery is attempted immediately; the scheduler retries definite
+  // rejections and leaves ambiguous network outcomes for admin verification.
+  let announcementStatus: 'pending' | 'delivered' | 'unknown' = 'pending';
+  if (opts.env) {
+    try {
+      const { deliverLoanAnnouncement } = await import('./loanAnnouncementService');
+      announcementStatus = await deliverLoanAnnouncement(db, opts.env, Number(committed.reference_id), at);
+    } catch (err) {
+      // The loan is already committed. The persistent outbox prevents it from
+      // being lost even if the isolate stops before attempting delivery.
+      console.error('[bank] امکان پردازش صف اعلان وام نبود:', err instanceof Error ? err.message : err);
+    }
+  }
+  return { principal: allowed, repayAmount, dueAt, treasury: Number(committed.balance_after), announcementStatus };
 }
 
 /** repays the active loan early or on due date; treasury may never go negative.
  *  Optional `partial` pays a smaller amount against the outstanding repay amount (the «پرداخت بدهی» screen). */
-export async function repayLoan(db: Db, nation: NationRow, now = nowSeconds(), partial?: number) {
+export async function repayLoan(db: Db, nation: NationRow, now = nowSeconds(), partial?: number, expectedLoanId?: number) {
   const loan = await activeLoan(db, nation.id);
   if (!loan) throw ApiError.validation('وامی برای بازپرداخت ندارید.');
-  const fullAmount = Number(loan.repay_amount);
+  if (expectedLoanId !== undefined && Number(loan.id) !== expectedLoanId) {
+    throw ApiError.conflict('وام عوض شده است؛ پرداخت را دوباره بررسی کنید.');
+  }
+  const fullAmount = Number(loan.remaining_amount ?? loan.repay_amount);
   const repayAmount = partial === undefined ? fullAmount : Math.floor(Number(partial));
   if (!Number.isFinite(repayAmount) || repayAmount <= 0) throw ApiError.validation('مبلغ بازپرداخت نامعتبر است.');
   if (repayAmount > fullAmount) throw ApiError.validation('مبلغ بازپرداخت بیشتر از باقی‌ماندهٔ بدهی است.');
@@ -185,26 +224,46 @@ export async function repayLoan(db: Db, nation: NationRow, now = nowSeconds(), p
   }
   const isPartial = repayAmount < fullAmount;
   const at = now;
-  const idempotencyKey = isPartial ? `loan-repay:${loan.id}:${at}:${repayAmount}` : `loan-repay:${loan.id}`;
+  // Every attempt, including a full payment, needs a unique key. Otherwise a
+  // losing batch could find the winning transaction in its EXISTS clauses and
+  // debit the treasury again even though its own INSERT matched no active loan.
+  // The outstanding balance and funds are rechecked atomically in the batch.
+  const idempotencyKey = `loan-repay:${loan.id}:${uuid()}`;
+  let committed: { balance_after: number } | undefined;
   try {
-    await db.batch([
-      isPartial
-        ? sql`UPDATE nation_loans SET repay_amount = repay_amount - ${repayAmount} WHERE id = ${loan.id} AND status = 'active' AND repay_amount >= ${repayAmount}`
-        : sql`UPDATE nation_loans SET status = 'repaid', repaid_at = ${at} WHERE id = ${loan.id} AND status = 'active'`,
-      sql`UPDATE nations SET treasury = treasury - ${repayAmount}, updated_at = ${at} WHERE id = ${nation.id}`,
+    const results = await db.batch([
       sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
                                     idempotency_key, reference_type, reference_id, reason, meta, created_at)
-           VALUES (${uuid()}, ${nation.id}, 'loan_repayment', ${-repayAmount}, ${nation.treasury}, ${nation.treasury - repayAmount}, 'coin',
-                   ${idempotencyKey}, 'nation_loan', ${loan.id},
-                   ${`تسویه وام بانکی ${Number(loan.principal).toLocaleString('en-US')}$‌ای (سود ۱۰٪)`},
-                   ${JSON.stringify({ principal: Number(loan.principal), interestRate: Number(loan.interest_rate), repayAmount })}, ${at})`,
+           SELECT ${uuid()}, n.id, 'loan_repayment', ${-repayAmount}, n.treasury, n.treasury - ${repayAmount}, 'coin',
+                  ${idempotencyKey}, 'nation_loan', l.id,
+                  ${`پرداخت وام بانکی ${Number(loan.principal).toLocaleString('en-US')}$‌ای`},
+                  ${JSON.stringify({ principal: Number(loan.principal), interestRate: Number(loan.interest_rate), repayAmount })}, ${at}
+             FROM nations n JOIN nation_loans l ON l.nation_id = n.id
+            WHERE n.id = ${nation.id} AND l.id = ${loan.id} AND l.status = 'active'
+              AND COALESCE(l.remaining_amount, l.repay_amount) = ${fullAmount} AND n.treasury >= ${repayAmount}
+           RETURNING balance_after`,
+      sql`UPDATE nation_loans
+             SET remaining_amount = ${fullAmount - repayAmount},
+                 status = ${isPartial ? 'active' : 'repaid'},
+                 repaid_at = ${isPartial ? null : at}
+           WHERE id = ${loan.id} AND status = 'active'
+             AND EXISTS (SELECT 1 FROM transactions WHERE idempotency_key = ${idempotencyKey})`,
+      sql`UPDATE nations SET treasury = treasury - ${repayAmount}, updated_at = ${at}
+           WHERE id = ${nation.id} AND EXISTS (SELECT 1 FROM transactions WHERE idempotency_key = ${idempotencyKey})`,
       sql`INSERT INTO nation_stat_history (nation_id, day, treasury, income, power, equipment, created_at)
-           VALUES (${nation.id}, ${dayKey(at)},
-                   (SELECT treasury FROM nations WHERE id = ${nation.id}), 0,
-                   (SELECT military_power FROM nations WHERE id = ${nation.id}),
-                   (SELECT equipment_count FROM nations WHERE id = ${nation.id}), ${at})
+           SELECT id, ${dayKey(at)}, treasury, 0, military_power, equipment_count, ${at} FROM nations
+            WHERE id = ${nation.id} AND EXISTS (SELECT 1 FROM transactions WHERE idempotency_key = ${idempotencyKey})
            ON CONFLICT (nation_id, day) DO UPDATE SET treasury = excluded.treasury`,
+      sql`INSERT INTO audit_logs (action, target_type, target_id, before_json, after_json, reason, created_at)
+           SELECT 'bank.repay_loan', 'nation', ${nation.id}, json_object('treasury', balance_before),
+                  json_object('treasury', balance_after, 'repayAmount', ${repayAmount}),
+                  ${isPartial ? 'پرداخت جزئی بدهی بانکی' : 'تسویه وام بانکی'}, ${at}
+             FROM transactions WHERE idempotency_key = ${idempotencyKey}`,
     ]);
+    committed = results[0]?.results?.[0] as typeof committed;
+    if (!committed || Number(results[0]?.meta?.changes ?? 0) !== 1) {
+      throw ApiError.conflict('ماندهٔ بدهی یا موجودی تغییر کرده است؛ دوباره تلاش کنید.');
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (/UNIQUE constraint failed/i.test(message)) {
@@ -215,17 +274,7 @@ export async function repayLoan(db: Db, nation: NationRow, now = nowSeconds(), p
     }
     throw err;
   }
-  const after = await db.first<{ treasury: number }>(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
-  await audit(db, {
-    actor: null,
-    action: 'bank.repay_loan',
-    targetType: 'nation',
-    targetId: nation.id,
-    before: { treasury: nation.treasury },
-    after: { treasury: Number(after?.treasury ?? 0), repayAmount },
-    reason: isPartial ? 'پرداخت جزئی بدهی بانکی' : 'تسویه وام بانکی',
-  });
-  return { repayAmount, partial: isPartial, remaining: isPartial ? fullAmount - repayAmount : 0, treasury: Number(after?.treasury ?? nation.treasury - repayAmount) };
+  return { repayAmount, partial: isPartial, remaining: isPartial ? fullAmount - repayAmount : 0, treasury: Number(committed.balance_after) };
 }
 
 /** تاریخچهٔ همهٔ وام‌های کشور — برای صفحهٔ «تاریخچه وام‌ها» */

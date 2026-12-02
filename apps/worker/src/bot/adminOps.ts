@@ -4,7 +4,7 @@ import { loadNationOwnedBy, type NationRow } from '../db/queries';
 import type { Db } from '../core/db';
 import type { InlineKeyboardButton, KeyboardRow } from './telegram';
 import { escapeHtml, coins } from './telegram';
-import { backButton, formatNumber, pager, yesNoRows } from './ui';
+import { backButton, formatNumber, pager } from './ui';
 import { spendTreasury, creditTreasury } from '../services/coinSpend';
 import { determineCountry, assignExistingNation } from '../services/assignCountryService';
 import { setFxSpreadPct } from '../services/currencyService';
@@ -14,7 +14,8 @@ import { publishRankingsToChannel } from './warOps';
 import { publishToChannel } from '../services/channelService';
 import { DISASTER_TYPES, DISASTER_BY_TYPE, applyDisaster, severityLabel, severityEmoji } from '../services/disasterService';
 import { finalizeWar } from '../services/warService';
-import { WAR_ATTACK_FLAGS, isWarAttackOpen } from '../services/warControlService';
+import { WAR_ATTACK_FLAGS, isWarAttackOpen, type PendingWarSelection } from '../services/warControlService';
+import { listDamageReport, nationDamageRow, nationConditionFa, nationConditionEmoji } from '../services/damageService';
 import { audit } from '../services/auditService';
 import { notify } from '../services/notificationService';
 import type { Env } from '../types';
@@ -53,10 +54,13 @@ export function adminPanelRows(primary = true): KeyboardRow<InlineKeyboardButton
     [M('💱 کنترل بازار ارز', 'adm:fx'), btn('🗑️ حذف کشور', 'adm:pickflow:delete')],
     [btn('📰 اخبار جهان', 'adm:flow:news_text'), btn('📢 ارسال پیام همگانی', 'adm:flow:broadcast_text')],
     [btn('⚔️ مدیریت جنگ‌ها', 'adm:wars'), btn('🏆 مدیریت رتبه‌بندی', 'adm:rankings')],
-    [M('🎛️ کنترل وضعیت جنگ‌ها', 'adm:warstatus')],
+    [M('🎛️ کنترل وضعیت جنگ‌ها', 'adm:warstatus'), btn('📉 مدیریت درصد خسارت کشورها', 'adm:damage')],
     [btn('🌪️ مدیریت خسارات', 'adm:disasters'), btn('⚙️ تنظیمات بازی', 'adm:settings')],
   ];
-  if (primary) rows.push([btn('🟢 روشن کردن ربات', 'adm:bot:on'), btn('🔴 خاموش کردن ربات', 'adm:bot:off')]);
+  if (primary) {
+    rows.push([btn('🏦 وضعیت اعلان‌های وام', 'adm:loanqueue')]);
+    rows.push([btn('🟢 روشن کردن ربات', 'adm:bot:on'), btn('🔴 خاموش کردن ربات', 'adm:bot:off')]);
+  }
   rows.push([M('🏠 بازگشت به منوی اصلی', 'm')]);
   return rows;
 }
@@ -330,7 +334,10 @@ export async function handleAdminFlowText(
 export function adminConfirmSummary(summary: string): string {
   return ['👑 <b>تأیید عملیات</b>', '', summary, '', 'این عملیات ثبت و در لاگ مدیران ذخیره می‌شود. تأیید می‌کنید؟'].join('\n');
 }
-export const ADMIN_CONFIRM_ROWS = () => yesNoRows('admconfirm', '✅ تأیید و اعمال', '❌ انصراف');
+export const ADMIN_CONFIRM_ROWS = (token: string): KeyboardRow<InlineKeyboardButton>[] => [[
+  M('✅ تأیید و اعمال', `admconfirm:yes:${token}`),
+  M('❌ انصراف', `admconfirm:no:${token}`),
+]];
 
 /** اجرای عملیات تأیید شدهٔ پنل مدیریت */
 export async function dispatchAdminConfirm(
@@ -509,29 +516,161 @@ async function deliver(ctx: OpsCtx, chatId: number, messageId: number | null, te
 
 /* --------------------- 🎛️ کنترل وضعیت جنگ‌ها (باز/بستهٔ حمله‌ها) --------------------- */
 
-/** نمایش وضعیت سه نوع حمله + دکمه‌های باز/بستهٔ مستقل — فقط حمله‌های تازه را مسدود می‌کند */
-export async function renderAdminWarStatus(ctx: OpsCtx, chatId: number, messageId: number | null) {
+/**
+ * نمایش وضعیت سه نوع حمله + انتخاب چندگانه با مرحلهٔ «تأیید و اعمال تغییرات».
+ * زدن دکمه‌های نوع عملیات فقط علامت می‌زند (در bot_flow_states)؛ تا ضربهٔ مدیر روی
+ * «تأیید و اعمال تغییرات» هیچ پرچمی در دیتابیس عوض نمی‌شود.
+ */
+export async function renderAdminWarStatus(
+  ctx: OpsCtx,
+  chatId: number,
+  messageId: number | null,
+  selection: PendingWarSelection | null = null,
+) {
+  const pending = selection?.selected ?? [];
   const features = ctx.settings.features;
   const lines = WAR_ATTACK_FLAGS.map((f) => {
     const open = isWarAttackOpen(features, f.key);
     return `${f.emoji} <b>${f.label}</b>: ${open ? '✅ باز' : '🔒 بسته'}`;
   });
+  const pendingDefs = WAR_ATTACK_FLAGS.filter((f) => pending.includes(f.key));
   const text = [
     '🎛️ <b>کنترل وضعیت جنگ‌ها</b>',
     '',
     ...lines,
     '',
-    'با زدن دکمهٔ هر نوع عملیات، همان حمله برای <b>همهٔ بازیکنان</b> باز یا بسته می‌شود.',
-    'دو نوع دیگر بدون تغییر می‌مانند.',
+    pendingDefs.length > 0
+      ? `☑️ <b>انتخاب‌شده برای تغییر:</b> ${pendingDefs.map((f) => `${f.emoji} ${f.label}`).join('، ')}`
+      : 'هیچ نوع عملیاتی انتخاب نشده است.',
     '',
-    'ℹ️ فقط حمله‌های تازه مسدود می‌شوند؛ تاریخچه، گزارش‌ها و جنگ‌های ثبت‌شده دست نمی‌خورند.',
-    'با بازکردن دوباره، حمله‌ها فوراً برای همه فعال می‌شوند.',
+    'با زدن دکمهٔ هر نوع عملیات (می‌توانید هم‌زمان یک تا سه نوع را انتخاب کنید)، آن مورد علامت می‌خورد؛',
+    'هیچ تغییری اعمال نمی‌شود تا دکمهٔ «✅ تأیید و اعمال تغییرات» را بزنید.',
+    '',
+    'ℹ️ فقط حمله‌های تازه محدود می‌شوند؛ تاریخچه، گزارش‌ها و جنگ‌های ثبت‌شده دست نمی‌خورند.',
+    'با تأیید دوباره، حمله‌ها فوراً برای همه باز می‌شوند.',
   ].join('\n');
   const inline: KeyboardRow<InlineKeyboardButton>[] = WAR_ATTACK_FLAGS.map((f) => {
     const open = isWarAttackOpen(features, f.key);
-    return [M(open ? `🔒 بستن حملهٔ ${f.label}` : `✅ باز کردن حملهٔ ${f.label}`, `adm:warstatus:toggle:${f.key}`)];
+    const selected = pending.includes(f.key);
+    const label = open ? `🔒 بستن حملهٔ ${f.label}` : `✅ باز کردن حملهٔ ${f.label}`;
+    return [M(selected ? `☑️ ${label}` : label, `adm:warstatus:toggle:${f.key}`)];
   });
+  if (selection && pending.length > 0) {
+    inline.push([M('✅ تأیید و اعمال تغییرات', `adm:warstatus:apply:${selection.token}`)]);
+    inline.push([M('🗑️ پاک‌کردن انتخاب‌ها', `adm:warstatus:clear:${selection.token}`)]);
+  }
   inline.push([M('⬅️ بازگشت به مدیریت جنگ‌ها', 'adm:wars')]);
   inline.push([M('🏠 پنل مدیریت', 'adm:home')]);
   await deliver(ctx, chatId, messageId, text, inline);
+}
+
+
+/* --------------------- 📉 مدیریت درصد خسارت کشورها --------------------- */
+
+const damagePercentLabel = (n: number) => `${Math.max(0, Math.min(100, Math.floor(Number(n) || 0))).toLocaleString('fa-IR')}٪`;
+
+/** فهرست تمام کشورها با «میزان خسارت» و «وضعیت کشور» — طبق مشخصات */
+export async function renderAdminDamageList(ctx: OpsCtx, chatId: number, messageId: number | null, requestedOffset = 0) {
+  const nations = await listDamageReport(ctx.db);
+  const pageSize = 10;
+  const lastOffset = Math.max(0, Math.floor((nations.length - 1) / pageSize) * pageSize);
+  const offset = Math.min(lastOffset, Math.max(0, Math.floor((Number(requestedOffset) || 0) / pageSize) * pageSize));
+  const page = nations.slice(offset, offset + pageSize);
+  const lines = nations.length === 0
+    ? ['(هیچ کشور فعالی ثبت نشده است.)']
+    : page.flatMap((n) => [
+        `${escapeHtml(n.flag)} ${escapeHtml(n.name)}`,
+        `میزان خسارت: ${damagePercentLabel(n.damage_percent)}`,
+        `وضعیت کشور: ${nationConditionEmoji(n.damage_percent)} ${nationConditionFa(n.damage_percent)}`,
+        '',
+      ]);
+  const text = ['📉 <b>مدیریت درصد خسارت کشورها</b>', '', ...lines, `تعداد کشورها: ${nations.length.toLocaleString('fa-IR')}`, 'برای انتخاب کشور روی دکمهٔ آن بزنید.'].join('\n').trimEnd();
+  const inline: KeyboardRow<InlineKeyboardButton>[] = [];
+  for (let i = 0; i < page.length; i += 2) {
+    inline.push(
+      page.slice(i, i + 2).map((n) => M(`${n.flag} ${n.name.slice(0, 24)} — ${damagePercentLabel(n.damage_percent)}`, `adm:damage:view:${n.id}`)),
+    );
+  }
+  if (nations.length > pageSize) inline.push(...pager('adm:damage:page', offset, nations.length, pageSize));
+  inline.push([M('⬅️ بازگشت به پنل مدیریت', 'adm:home')]);
+  await deliver(ctx, chatId, messageId, text, inline);
+}
+
+/** جزئیات یک کشور + دکمه‌های عملیات خسارت */
+export async function renderAdminDamageDetail(ctx: OpsCtx, chatId: number, messageId: number | null, nationId: number) {
+  const n = await nationDamageRow(ctx.db, nationId);
+  if (!n) {
+    const text = 'این کشور دیگر در بازی نیست.';
+    const rows: KeyboardRow<InlineKeyboardButton>[] = [[M('⬅️ بازگشت به فهرست کشورها', 'adm:damage')]];
+    if (messageId) await ctx.tg.editMessageText(chatId, messageId, text, rows);
+    else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+    return;
+  }
+  const text = [
+    '📉 <b>مدیریت درصد خسارت کشور</b>',
+    '',
+    `${escapeHtml(n.flag)} <b>${escapeHtml(n.name)}</b>`,
+    `میزان خسارت: <b>${damagePercentLabel(n.damage_percent)}</b>`,
+    `وضعیت کشور: <b>${nationConditionEmoji(n.damage_percent)} ${nationConditionFa(n.damage_percent)}</b>`,
+    ...(n.damage_percent >= 100 ? ['', '🏴 این کشور فتح شده است.'] : []),
+    '',
+    'عملیات موردنظر را انتخاب کنید؛ مدیر عدد را وارد می‌کند و سپس «تأیید تغییرات» را می‌زند.',
+  ].join('\n');
+  const inline: KeyboardRow<InlineKeyboardButton>[] = [
+    [M('➕ افزایش درصد خسارت', `adm:damage:inc:${n.id}`), M('➖ کاهش درصد خسارت', `adm:damage:dec:${n.id}`)],
+    [M('✏️ تنظیم درصد دلخواه', `adm:damage:set:${n.id}`), M('♻️ بازنشانی خسارت به صفر', `adm:damage:reset:${n.id}`)],
+    [M('👁️ مشاهده وضعیت خسارت کشور', `adm:damage:view:${n.id}`)],
+    [M('⬅️ بازگشت به فهرست کشورها', 'adm:damage')],
+    [M('🏠 پنل مدیریت', 'adm:home')],
+  ];
+  if (messageId) await ctx.tg.editMessageText(chatId, messageId, text, inline);
+  else await ctx.tg.sendMessage(chatId, text, { inline });
+}
+
+
+/* ---------------------- 🏦 وضعیت اعلان وام‌ها ---------------------- */
+
+/** Failed sends remain durable; uncertain sends must be checked in the channel. */
+export async function renderAdminLoanQueue(ctx: OpsCtx, chatId: number, messageId: number | null, requestedOffset = 0) {
+  const count = await ctx.db.first<{ c: number }>(sql`SELECT COUNT(*) AS c FROM loan_announcement_outbox WHERE status <> 'delivered'`);
+  const total = Number(count?.c ?? 0);
+  const pageSize = 8;
+  const lastOffset = Math.max(0, Math.floor((total - 1) / pageSize) * pageSize);
+  const offset = Math.min(lastOffset, Math.max(0, Math.floor((Number(requestedOffset) || 0) / pageSize) * pageSize));
+  const items = await ctx.db.all<{ loan_id: number; status: string; name: string }>(
+    sql`SELECT q.loan_id, q.status, n.name FROM loan_announcement_outbox q
+         JOIN nation_loans l ON l.id = q.loan_id JOIN nations n ON n.id = l.nation_id
+        WHERE q.status <> 'delivered' ORDER BY q.loan_id LIMIT ${pageSize} OFFSET ${offset}`,
+  );
+  const statusFa = (status: string) => status === 'unknown' ? '⚠️ نیازمند بررسی' : status === 'sending' ? 'در حال ارسال' : 'در صف تلاش دوباره';
+  const text = [
+    '🏦 <b>وضعیت اعلان‌های وام</b>', '',
+    'اعلان‌های ردشده خودکار دوباره فرستاده می‌شوند. اگر پاسخ تلگرام نامشخص باشد، برای جلوگیری از تکرار باید کانال را بررسی کنید.', '',
+    ...(items.length ? items.map((item) => `#${item.loan_id} — ${escapeHtml(item.name)}: ${statusFa(item.status)}`) : ['همهٔ اعلان‌ها فرستاده شده‌اند.']),
+    '', `تعداد باقی‌مانده: ${total.toLocaleString('fa-IR')}`,
+  ].join('\n');
+  const inline: KeyboardRow<InlineKeyboardButton>[] = items.filter((item) => item.status === 'unknown').map((item) => [M(`⚠️ بررسی وام #${item.loan_id}`, `adm:loanqueue:check:${item.loan_id}`)]);
+  if (total > pageSize) inline.push(...pager('adm:loanqueue:page', offset, total, pageSize));
+  inline.push([M('🔄 تازه‌سازی', 'adm:loanqueue')], [M('⬅️ بازگشت به پنل', 'adm:home')]);
+  await deliver(ctx, chatId, messageId, text, inline);
+}
+
+export async function renderAdminLoanQueueCheck(ctx: OpsCtx, chatId: number, messageId: number, loanId: number): Promise<boolean> {
+  const item = await ctx.db.first<{ body: string }>(
+    sql`SELECT a.body FROM loan_announcement_outbox q JOIN announcements a ON a.id = q.announcement_id
+         WHERE q.loan_id = ${loanId} AND q.status = 'unknown'`,
+  );
+  if (!item) return false;
+  const text = [
+    `⚠️ <b>بررسی اعلان وام #${loanId}</b>`, '',
+    'چند دقیقه صبر کنید تا درخواست قبلی تمام شود، سپس کانال را برای همین شناسه جست‌وجو کنید.',
+    'اگر پیام وجود دارد «موجود است» را بزنید؛ اگر نیست «موجود نیست» را بزنید تا دوباره فرستاده شود.',
+    'انتخاب اشتباه می‌تواند باعث ارسال تکراری یا حذف اعلان شود.', '', escapeHtml(item.body),
+  ].join('\n');
+  await ctx.tg.editMessageText(chatId, messageId, text, [
+    [M('✅ بررسی کردم؛ پیام موجود است', `adm:loanqueue:resolve:present:${loanId}`)],
+    [M('📤 بررسی کردم؛ پیام موجود نیست', `adm:loanqueue:resolve:absent:${loanId}`)],
+    [M('⬅️ بازگشت', 'adm:loanqueue')],
+  ]);
+  return true;
 }
