@@ -140,7 +140,7 @@ function WarRow({ w, mine, onOpen, compact = false }: { w: any; mine: number[]; 
   const iAmAttacker = mine.includes(w.attackerNationId);
   const opponent = iAmAttacker ? { name: w.defenderName, flag: w.defenderFlag } : { name: w.attackerName, flag: w.attackerFlag };
   const myChance = iAmAttacker ? Number(w.attackerWinChance) : 1 - Number(w.attackerWinChance);
-  const nextIn = w.nextRoundAt ? Math.max(0, (new Date(w.nextRoundAt).getTime() - Date.now()) / 1000) : 0;
+  const nextIn = Math.max(0, Number(w.nextRoundInSeconds ?? 0));
 
   return (
     <Card className={compact ? '!py-2' : ''}>
@@ -193,7 +193,7 @@ function WarDetail({
   const iAmAttacker = mine.includes(war.attackerNationId);
   const iAmDefender = mine.includes(war.defenderNationId);
   const opponent = iAmAttacker ? { name: war.defenderName, flag: war.defenderFlag } : { name: war.attackerName, flag: war.attackerFlag };
-  const nextIn = war.nextRoundAt ? Math.max(0, (new Date(war.nextRoundAt).getTime() - Date.now()) / 1000) : 0;
+  const nextIn = Math.max(0, Number(war.nextRoundInSeconds ?? 0));
   const winnerIsMine = war.winnerNationId ? mine.includes(war.winnerNationId) : null;
   const myPower = iAmAttacker ? war.attackerPower : war.defenderPower;
   const theirPower = iAmAttacker ? war.defenderPower : war.attackerPower;

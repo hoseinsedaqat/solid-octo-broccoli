@@ -2,6 +2,7 @@ import type { Db } from '../core/db';
 import { sql } from '../core/sql';
 import { loadNationOwnedBy } from '../db/queries';
 import { nowSeconds } from '../core/format';
+import { uuid } from '../core/ids';
 import { escapeHtml, type InlineKeyboardButton, type KeyboardRow } from './telegram';
 import { nationGridRows } from './pickers';
 import { formatNumber } from './ui';
@@ -321,7 +322,7 @@ export async function renderAidReceived(ctx: OpsCtx, chatId: number, messageId: 
   const lines = ['📥 <b>کمک‌های مالی دریافتی</b>', ''];
   if (rows.length === 0) lines.push('هنوز کمک مالی دریافت نکرده‌اید.');
   for (const r of rows) {
-    const d = new Date(Number(r.created_at) * 1000).toLocaleDateString('fa-IR', { day: 'numeric', month: 'long' });
+    const d = new Date(Number(r.created_at) * 1000).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran', day: 'numeric', month: 'long' });
     lines.push(`• ${r.from_flag} ${escapeHtml(String(r.from_name))}: <b>${usd(Number(r.amount))}</b> — ${d}${r.reason ? ` — ${escapeHtml(String(r.reason))}` : ''} 🟢`);
   }
   await ctx.tg.editMessageText(chatId, messageId, lines.join('\n'), [[M('⬅️ بازگشت', 'dp2:aid')]]);
@@ -334,7 +335,7 @@ export async function renderAidSent(ctx: OpsCtx, chatId: number, messageId: numb
   const lines = ['📤 <b>کمک‌های مالی ارسال‌شده</b>', ''];
   if (rows.length === 0) lines.push('هنوز کمک مالی ارسال نکرده‌اید.');
   for (const r of rows) {
-    const d = new Date(Number(r.created_at) * 1000).toLocaleDateString('fa-IR', { day: 'numeric', month: 'long' });
+    const d = new Date(Number(r.created_at) * 1000).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran', day: 'numeric', month: 'long' });
     lines.push(`• به ${r.to_flag} ${escapeHtml(String(r.to_name))}: <b>${usd(Number(r.amount))}</b> — ${d}${r.reason ? ` — ${escapeHtml(String(r.reason))}` : ''} 🟢`);
   }
   await ctx.tg.editMessageText(chatId, messageId, lines.join('\n'), [[M('⬅️ بازگشت', 'dp2:aid')]]);
@@ -438,12 +439,12 @@ export async function renderReceivedSanctions(ctx: OpsCtx, chatId: number, messa
   if (rows.length === 0) lines.push('🕊️ در حال حاضر تحریم فعالی علیه شما نیست.');
   for (const s of rows) {
     const t = SANCTION_TYPES.find((x) => x.key === s.type);
-    const d = new Date(Number(s.ends_at) * 1000).toLocaleDateString('fa-IR', { day: 'numeric', month: 'long' });
+    const d = new Date(Number(s.ends_at) * 1000).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran', day: 'numeric', month: 'long' });
     const daysLeft = Math.max(0, Math.ceil((Number(s.ends_at) - nowSeconds()) / 86400));
     lines.push(`🚫 <b>تحریم اقتصادی علیه کشور شما</b>`);
     lines.push(`• از طرف: ${s.from_flag} ${escapeHtml(String(s.from_name))}`);
     lines.push(`• نوع: ${t?.emoji ?? '🚫'} ${escapeHtml(t?.label ?? String(s.type))}`);
-    lines.push(`• آغاز: ${new Date(Number(s.created_at) * 1000).toLocaleDateString('fa-IR', { day: 'numeric', month: 'long' })} | باقی‌مانده: <b>${daysLeft} روز</b> (تا ${d})`);
+    lines.push(`• آغاز: ${new Date(Number(s.created_at) * 1000).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran', day: 'numeric', month: 'long' })} | باقی‌مانده: <b>${daysLeft} روز</b> (تا ${d})`);
     lines.push(`• دلیل: ${s.reason ? escapeHtml(String(s.reason)) : 'ذکر نشده'} | وضعیت: 🔴 فعال`);
     kb.push([M('🤝 درخواست لغو تحریم', `dp2:san:liftreq:${s.id}`), M('📜 قرارداد رفع تحریم', `dp2:san:contract:${s.id}`)]);
   }
@@ -523,7 +524,7 @@ export async function renderSanctionStatus(ctx: OpsCtx, chatId: number, messageI
   const appliedCount = { oil: 0, financial: 0, trade: 0, full: 0 } as Record<string, number>;
   for (const r of s.applied) appliedCount[r.type as string] = (appliedCount[r.type as string] ?? 0) + 1;
   const soonest = s.soonestExpiry
-    ? new Date(Number(s.soonestExpiry) * 1000).toLocaleDateString('fa-IR', { day: 'numeric', month: 'long' })
+    ? new Date(Number(s.soonestExpiry) * 1000).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran', day: 'numeric', month: 'long' })
     : '—';
   const lines = [
     '📊 <b>وضعیت تحریم‌ها</b>',
@@ -875,11 +876,13 @@ export async function handleP2PCallback(
   if (rest[0] === 'aidgo') {
     const n = await needNation(); if (!n) return fail('x');
     const flow = await loadFlow(ctx.db, userId);
-    if (!flow || flow.data.step !== 'aidconfirm') return fail('تاییدی در انتظار نیست.');
+    const requestId = String(rest[1] ?? '');
+    if (!flow || flow.data.step !== 'aidconfirm' || !requestId || flow.data.requestId !== requestId) return fail('این تأیید قدیمی است؛ دوباره پیش‌نمایش کمک را باز کنید.');
     try {
-      await sendAid(ctx.db, n.id, { userId, telegramId: identity.telegramId }, { targetNationId: Number(flow.data.targetId), amount: Number(flow.data.amount), reason: String(flow.data.reason ?? '') }, ctx.env);
-      await clearP2PFlow(ctx.db, userId);
-      if (messageId) await ctx.tg.editMessageText(chatId, messageId, '✅ کمک مالی با موفقیت ارسال شد و در کانال اعلام شد.', backToAid);
+      await sendAid(ctx.db, n.id, { userId, telegramId: identity.telegramId }, { targetNationId: Number(flow.data.targetId), amount: Number(flow.data.amount), reason: String(flow.data.reason ?? ''), requestId }, ctx.env);
+      await ctx.db.run(sql`DELETE FROM bot_flow_states WHERE user_id=${userId} AND state='p2pflow' AND json_valid(data)
+        AND json_extract(data,'$.step')='aidconfirm' AND json_extract(data,'$.requestId')=${requestId}`);
+      if (messageId) await ctx.tg.editMessageText(chatId, messageId, '✅ کمک مالی ثبت شد؛ گزارش در فید بازی قرار گرفت.', backToAid);
       return ok('dp2:aid_sent', '✅ ارسال شد');
     } catch (err) { return fail(err instanceof Error ? err.message : 'خطا'); }
   }
@@ -1110,7 +1113,8 @@ export async function handleP2PFlowMessage(
 
   if (step === 'aidreason') {
     const reason = text.trim() === 'بدون توضیح' ? '' : text.trim().slice(0, 200);
-    await setFlowData(ctx.db, userId, nation.id, { ...data, step: 'aidconfirm', reason });
+    const requestId = uuid();
+    await setFlowData(ctx.db, userId, nation.id, { ...data, step: 'aidconfirm', reason, requestId });
     const target = await getNationShort(ctx.db, Number(data.targetId));
     await ctx.tg.sendMessage(chatId, [
       '💵 <b>تأیید ارسال کمک مالی</b>',
@@ -1120,7 +1124,7 @@ export async function handleP2PFlowMessage(
       ...(reason ? [`دلیل: ${escapeHtml(reason)}`] : []),
       '',
       'تأیید می‌کنید؟',
-    ].join('\n'), { inline: [[M('✅ ارسال کمک', 'dp2:aidgo'), M('❌ انصراف', 'dp2:aidcancel')]] });
+    ].join('\n'), { inline: [[M('✅ ارسال کمک', `dp2:aidgo:${requestId}`), M('❌ انصراف', 'dp2:aidcancel')]] });
     return { handled: 'p2pflow:aidreason' };
   }
 
@@ -1146,7 +1150,7 @@ export async function handleP2PFlowMessage(
     try {
       await respondAidRequest(ctx.db, nation.id, actor, { requestId: Number(data.requestId), accept: true, acceptedAmount: Math.floor(num) }, ctx.env);
       await clearP2PFlow(ctx.db, userId);
-      await ctx.tg.sendMessage(chatId, `✅ کمک مالی با مبلغ ${usd(Math.floor(num))} پرداخت شد و در کانال اعلام شد.`, { inline: [[M('⬅️ بازگشت', 'dp2:aid')]] });
+      await ctx.tg.sendMessage(chatId, `✅ کمک مالی با مبلغ ${usd(Math.floor(num))} پرداخت و در فید بازی ثبت شد.`, { inline: [[M('⬅️ بازگشت', 'dp2:aid')]] });
       return { handled: 'p2pflow:aidcounter_done' };
     } catch (err) { return failMsg(errText(err)); }
   }

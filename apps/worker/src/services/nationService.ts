@@ -1,4 +1,4 @@
-import { TIER_BASE_DAILY_INCOME, TIER_STARTER_TREASURY, splitTierBaseIncome, type CountryTierKey } from '@ww/shared';
+import { RESOURCES, REFINED_PRODUCTS, TIER_BASE_DAILY_INCOME, TIER_STARTER_TREASURY, splitTierBaseIncome, type CountryTierKey } from '@ww/shared';
 import type { NationSummary } from '@ww/shared';
 import type { Db } from '../core/db';
 import type { Env } from '../types';
@@ -150,6 +150,10 @@ export async function createNation(
 
   await db.batch([
     ...invStmts,
+    ...RESOURCES.map((r) => sql`INSERT OR IGNORE INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at)
+      VALUES (${nationId}, ${r.key}, ${r.reserve}, ${r.stock}, ${now})`),
+    ...REFINED_PRODUCTS.map((p) => sql`INSERT OR IGNORE INTO nation_resources (nation_id, resource_key, reserves, stock, updated_at)
+      VALUES (${nationId}, ${p.key}, 0, 0, ${now})`),
     ...starter.items.filter((i) => i.quantity > 0 && (i.category_key === 'factories' || i.category_key === 'mines')).map((i) =>
       sql`INSERT INTO nation_starter_industries (nation_id, template_id, quantity)
            VALUES (${nationId}, ${i.equipment_template_id}, ${i.quantity})

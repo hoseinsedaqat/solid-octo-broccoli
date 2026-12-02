@@ -1,6 +1,6 @@
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
@@ -126,7 +126,7 @@ export async function execScript(db: D1Database, sql: string): Promise<number> {
 
 export const BOT_TOKEN = '123456:TEST-token-for-harness-only';
 
-export const MIGRATIONS = ['0001_init.sql', '0002_rate_limits.sql', '0003_war_attack_plan.sql', '0004_attack_plan_remaining.sql', '0005_defense_plan_daily_prizes.sql', '0006_transactions_prize_type.sql', '0007_central_bank.sql', '0008_nation_buildings.sql', '0009_resources.sql', '0010_catalog_operations.sql', '0011_channel_operations.sql', '0012_nation_catalog.sql', '0013_expansion.sql', '0014_nation_reset.sql', '0015_full_wipe.sql', '0016_disaster_damage.sql', '0017_reconstruction.sql', '0018_economy_rebalance.sql', '0019_equipment_tiers.sql', '0020_cities_economic_media.sql', '0021_nation_damage_and_industry.sql'].map((f) => ({
+export const MIGRATIONS = readdirSync(join(ROOT, 'apps/worker/migrations')).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort().map((f) => ({
   name: f,
   sql: readFileSync(join(ROOT, 'apps/worker/migrations', f), 'utf8'),
 }));
@@ -322,7 +322,7 @@ export async function advanceTime(db: D1Database, nationId: number, seconds: num
  * POST /api/admin/jobs/run, which calls the very same job functions as the worker's
  * `scheduled` handler (see src/scheduled/cron.ts: triggerJobsManually).
  */
-export async function runCron(world: World, adminToken: string, jobs: ('wars' | 'war_expiry' | 'ranking' | 'diplomacy_expiry' | 'housekeeping' | 'loan_announcements')[] = ['wars', 'ranking', 'diplomacy_expiry']): Promise<any> {
+export async function runCron(world: World, adminToken: string, jobs: ('wars' | 'war_expiry' | 'ranking' | 'diplomacy_expiry' | 'housekeeping' | 'loan_announcements' | 'currency_market' | 'currency_announcements' | 'car_market' | 'car_production' | 'car_announcements' | 'media_projects' | 'media_notifications' | 'income' | 'resources' | 'exercise_announcements' | 'pack_notifications' | 'construction_notifications' | 'build_sweep' | 'city_sweep' | 'repair_sweep' | 'strikes' | 'global_profit' | 'military_messages' | 'blockades')[] = ['wars', 'ranking', 'diplomacy_expiry']): Promise<any> {
   const res = await world.api('POST', '/api/admin/jobs/run', { token: adminToken, body: { jobs } });
   if (res.status !== 200) throw new Error(`jobs/run failed: ${res.status} ${res.text}`);
   return res.json;

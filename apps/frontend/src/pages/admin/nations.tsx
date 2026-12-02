@@ -441,7 +441,7 @@ export function AdminEconomy() {
               { key: 'amount', label: 'مبلغ', render: (v) => <span className={Number(v) >= 0 ? 'text-ok' : 'text-danger'}>{faMoney(Number(v))}</span> },
               { key: 'balance_after', label: 'مانده', render: (v) => faMoney(Number(v)) },
               { key: 'reason', label: 'دلیل' },
-              { key: 'created_at', label: 'زمان', render: (v) => new Date(Number(v) * 1000).toLocaleString('fa-IR') },
+              { key: 'created_at', label: 'زمان', render: (v) => new Date(Number(v) * 1000).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }) },
             ]}
           />
           <JsonView data={txs.data?.rows?.[0]} label="نمونه خام ردیف" />

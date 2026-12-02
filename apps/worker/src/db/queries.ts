@@ -266,7 +266,7 @@ export interface NationComputed {
   mineCount: number;
 }
 
-export async function computeNation(db: Db, nation: NationRow, settings: SettingsBundle, opts: { forceZeroMaintenance?: boolean } = {}): Promise<NationComputed> {
+export async function computeNation(db: Db, nation: NationRow, settings: SettingsBundle, opts: { forceZeroMaintenance?: boolean; projectAsOf?: number } = {}): Promise<NationComputed> {
   const inventory = await loadInventory(db, nation.id);
   const weights = await loadCategoryWeights(db);
   const economyRow = await loadEconomyRow(db, nation.id);
@@ -291,14 +291,17 @@ export async function computeNation(db: Db, nation: NationRow, settings: Setting
   let projectDailyIncome = 0;
   try {
     const built = await db.all<{ building_key: string }>(
-      sql`SELECT building_key FROM nation_buildings WHERE nation_id = ${nation.id}`,
+      sql`SELECT building_key FROM nation_buildings WHERE nation_id = ${nation.id} AND built_at <= ${opts.projectAsOf ?? nowSeconds()}`,
     );
     const incomeByKey = new Map(ECONOMIC_PROJECTS.map((p) => [p.key, p.dailyIncome] as const));
     for (const row of built) projectDailyIncome += incomeByKey.get(String(row.building_key)) ?? 0;
     const cityRow = await db.first<{ c: number }>(
-      sql`SELECT COUNT(*) AS c FROM nation_cities WHERE nation_id = ${nation.id} AND status = 'active'`,
+      sql`SELECT COUNT(*) AS c FROM nation_cities WHERE nation_id = ${nation.id} AND status = 'active' AND built_at <= ${opts.projectAsOf ?? nowSeconds()}`,
     );
     projectDailyIncome += Number(cityRow?.c ?? 0) * CITY_DAILY_INCOME;
+    const media = await db.first<{ income: number }>(sql`SELECT COALESCE(SUM(daily_income), 0) AS income FROM media_projects
+      WHERE nation_id = ${nation.id} AND status = 'active' AND activated_at <= ${opts.projectAsOf ?? nowSeconds()}`);
+    projectDailyIncome += Number(media?.income ?? 0);
   } catch (err) {
     console.error('[economy] خواندن پروژه‌های درآمدزا/شهرها ناموفق بود (مایگریشن 0020؟):', err instanceof Error ? err.message : err);
   }

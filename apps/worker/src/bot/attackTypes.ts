@@ -32,7 +32,9 @@ export function attackTypeRows(features?: FeatureFlags): KeyboardRow<InlineKeybo
   };
   return [
     [btn('land'), btn('air')],
-    [btn('naval'), M('🔙 بازگشت', 'm')],
+    [btn('naval'), M('🎖️ رزمایش', 'ex:home')],
+    [M('🚢 محاصرهٔ دریایی', 'blk:home')],
+    [M('🔙 بازگشت', 'm')],
   ];
 }
 
@@ -61,10 +63,11 @@ export async function sendAttackTypeMenu(ctx: OpsCtx, chatId: number, opts: { ed
 }
 
 /** فهرست کشورهای فعالِ دارای مالک (خود و بی‌مالک‌ها پنهان) — طبق مشخصات */
-export async function listActiveTargets(db: Db, excludeNationId: number) {
+export async function listActiveTargets(db: Db, excludeNationId: number, attackType?: AttackType) {
   return db.all<{ id: number; name: string; flag: string }>(
     sql`SELECT id, name, flag FROM nations
          WHERE status = 'active' AND owner_user_id IS NOT NULL AND id <> ${excludeNationId}
+           AND (${attackType ?? ''} <> 'land' OR EXISTS (SELECT 1 FROM land_attack_routes r WHERE r.attacker_nation_id = ${excludeNationId} AND r.target_nation_id = nations.id))
          ORDER BY name`,
   );
 }
@@ -72,7 +75,7 @@ export async function listActiveTargets(db: Db, excludeNationId: number) {
 /** «🎯 انتخاب کشور هدف» + نمایش نوع عملیات انتخاب‌شده */
 export async function sendAttackTargetGrid(ctx: OpsCtx, chatId: number, nationId: number, attackType: AttackType, opts: { editMessageId?: number } = {}) {
   const def = attackTypeDef(attackType);
-  const targets = await listActiveTargets(ctx.db, nationId);
+  const targets = await listActiveTargets(ctx.db, nationId, attackType);
   const rows: KeyboardRow<InlineKeyboardButton>[] = [];
   for (let i = 0; i < targets.length; i += 2) {
     rows.push(targets.slice(i, i + 2).map((t) => ({ text: `${t.flag} ${t.name}`.slice(0, 40), callback_data: `atk:tgt:${attackType}:${t.id}` })));
@@ -83,7 +86,7 @@ export async function sendAttackTargetGrid(ctx: OpsCtx, chatId: number, nationId
     '',
     `نوع عملیات: <b>${def.emoji} ${def.label}</b> (${def.short})`,
     '',
-    targets.length === 0 ? 'در حال حاضر هیچ کشور فعالی (دارای صاحب) برای هدف قرار دادن وجود ندارد.' : 'کشور هدف را انتخاب کنید:',
+    targets.length === 0 ? (attackType === 'land' ? 'هم‌مرز مستقیم یا هم‌مرز میزبان پایگاه فعال برای حملهٔ زمینی وجود ندارد.' : 'در حال حاضر هیچ کشور فعالی (دارای صاحب) برای هدف قرار دادن وجود ندارد.') : 'کشور هدف را انتخاب کنید:',
   ].join('\n');
   if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
   else await ctx.tg.sendMessage(chatId, text, { inline: rows });

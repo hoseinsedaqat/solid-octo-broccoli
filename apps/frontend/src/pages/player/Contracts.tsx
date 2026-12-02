@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useApi } from '../../auth';
 import { api, type ApiError } from '../../api';
 import { fa, useToast, Loading, ErrorBox } from '../../ui';
@@ -36,6 +36,7 @@ export function ContractsPage() {
   const [partnerKey, setPartnerKey] = useState<string>('russia');
   const [quantity, setQuantity] = useState<string>('10000');
   const [busy, setBusy] = useState(false);
+  const pending = useRef<{ signature: string; requestId: string } | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [cancelId, setCancelId] = useState<number | null>(null);
 
@@ -53,8 +54,11 @@ export function ContractsPage() {
     }
     setBusy(true);
     try {
-      await api.post('/player/contracts', { side, contractType, resourceKey, partnerKey, quantity: qty });
-      toast('✅ قرارداد ثبت شد و برای کشور مقابل ارسال شد.', 'ok');
+      const signature = JSON.stringify([side, contractType, resourceKey, partnerKey, qty]);
+      if (!pending.current || pending.current.signature !== signature) pending.current = { signature, requestId: crypto.randomUUID() };
+      await api.post('/player/contracts', { side, contractType, resourceKey, partnerKey, quantity: qty, requestId: pending.current.requestId });
+      pending.current = null;
+      toast('✅ قرارداد ثبت و دارایی لازم رزرو شد.', 'ok');
       await Promise.all([contracts.reload(), res.reload()]);
     } catch (err) {
       toast((err as ApiError).message ?? 'خطا در ثبت قرارداد', 'err');

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useAuth, useApi } from '../../auth';
 import { api, type ApiError } from '../../api';
 import { useRouter } from '../../router';
@@ -83,6 +83,7 @@ export function ExportDetailPage({ resourceKey }: { resourceKey: string }) {
   const [qty, setQty] = useState<number | null>(null);
   const [partner, setPartner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const pending = useRef<{ signature: string; requestId: string } | null>(null);
   const def = resourceByKey(resourceKey);
   const r = res.data?.resources.find((x) => x.key === resourceKey);
 
@@ -107,7 +108,10 @@ export function ExportDetailPage({ resourceKey }: { resourceKey: string }) {
     }
     setBusy(true);
     try {
-      const out = await api.post<{ total: number }>('/player/trade/export', { resourceKey: def.key, quantity: amount, partnerKey: partner });
+      const signature = JSON.stringify([def.key, amount, partner]);
+      if (!pending.current || pending.current.signature !== signature) pending.current = { signature, requestId: crypto.randomUUID() };
+      const out = await api.post<{ total: number }>('/player/trade/export', { resourceKey: def.key, quantity: amount, partnerKey: partner, requestId: pending.current.requestId });
+      pending.current = null;
       toast(`✅ صادرات تأیید شد — ${fa(out.total)}$ دریافت شد.`, 'ok');
       navigate('/app/economy/foreign-trade');
     } catch (err) {
@@ -196,6 +200,7 @@ export function ImportDetailPage({ resourceKey }: { resourceKey: string }) {
   const [qty, setQty] = useState<number | null>(null);
   const [partner, setPartner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const pending = useRef<{ signature: string; requestId: string } | null>(null);
   const def = resourceByKey(resourceKey);
   const r = res.data?.resources.find((x) => x.key === resourceKey);
 
@@ -218,7 +223,10 @@ export function ImportDetailPage({ resourceKey }: { resourceKey: string }) {
     }
     setBusy(true);
     try {
-      const out = await api.post<{ total: number }>('/player/trade/import', { resourceKey: def.key, quantity: amount, partnerKey: partner });
+      const signature = JSON.stringify([def.key, amount, partner]);
+      if (!pending.current || pending.current.signature !== signature) pending.current = { signature, requestId: crypto.randomUUID() };
+      const out = await api.post<{ total: number }>('/player/trade/import', { resourceKey: def.key, quantity: amount, partnerKey: partner, requestId: pending.current.requestId });
+      pending.current = null;
       toast(`✅ خرید ${def.nameFa} تأیید شد — ${fa(out.total)}$ پرداخت شد.`, 'ok');
       navigate('/app/economy/foreign-trade');
     } catch (err) {

@@ -30,8 +30,16 @@ export function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
 
+// Existing daily ledgers and Cloudflare quota reset on UTC days. Preserve
+// those persisted keys; display and Tehran-day workflows use an IANA zone.
 export function dayKey(seconds: number): string {
   return new Date(seconds * 1000).toISOString().slice(0, 10);
+}
+
+export function tehranDayKey(seconds: number): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(seconds * 1000));
+  const part = (name: string) => parts.find((p) => p.type === name)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 export function humanDuration(seconds: number): string {
@@ -59,10 +67,10 @@ export function escapeHtml(text: string): string {
 
 /** تاریخ کامل فارسی برای گزارش‌های رسمی (مثلاً بیانیه‌ها) — اعضای اعداد فارسی */
 export function faDateLong(at: number): string {
-  return new Date(at * 1000).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+  return new Date(at * 1000).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran', year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 /** ساعت فارسی (HH:MM) برای گزارش‌های رسمی */
 export function faTimeShort(at: number): string {
-  return new Date(at * 1000).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+  return new Date(at * 1000).toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' });
 }

@@ -132,7 +132,7 @@ function WarRow({ w, onChanged }: { w: any; onChanged: () => void }) {
               { key: 'attacker_losses', label: 'زیان مهاجم' },
               { key: 'defender_losses', label: 'زیان مدافع' },
               { key: 'winner_nation_id', label: 'برنده' },
-              { key: 'created_at', label: 'زمان', render: (v) => new Date(Number(v) * 1000).toLocaleString('fa-IR') },
+              { key: 'created_at', label: 'زمان', render: (v) => new Date(Number(v) * 1000).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }) },
             ]}
             empty="راندی ثبت نشده است."
           />
@@ -187,7 +187,7 @@ export function AdminDiplomacy() {
               { key: 'n2', label: 'کشور دوم', render: (v, r) => `${(r.f2 as string) ?? ''} ${String(v)}` },
               { key: 'status', label: 'وضعیت' },
               { key: 'alliance_id', label: 'اتحاد' },
-              { key: 'updated_at', label: 'به‌روزرسانی', render: (v) => new Date(Number(v) * 1000).toLocaleString('fa-IR') },
+              { key: 'updated_at', label: 'به‌روزرسانی', render: (v) => new Date(Number(v) * 1000).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }) },
             ]}
             empty="هنوز رابطه‌ای ثبت نشده است."
           />
@@ -207,7 +207,7 @@ export function AdminDiplomacy() {
               { key: 'from_name', label: 'فرستنده' },
               { key: 'to_name', label: 'گیرنده' },
               { key: 'message', label: 'پیام' },
-              { key: 'expires_at', label: 'انقضا', render: (v) => (v ? new Date(Number(v) * 1000).toLocaleString('fa-IR') : '—') },
+              { key: 'expires_at', label: 'انقضا', render: (v) => (v ? new Date(Number(v) * 1000).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }) : '—') },
             ]}
             empty="درخواست بازی نیست؛ کران diplomacy_expiry آن‌ها را منقضی می‌کند."
           />
@@ -238,7 +238,7 @@ function AllianceRow({ a, canWrite, onDone }: { a: any; canWrite: boolean; onDon
         <span className="mr-2 text-[10px] text-slate-400">{fa(Number(a.members ?? 0))} عضو · رهبر: {a.leader_name ?? '—'}</span>
       </span>
       <span className="flex shrink-0 items-center gap-2">
-        <span className="text-[10px] text-slate-500">{new Date(Number(a.created_at) * 1000).toLocaleDateString('fa-IR')}</span>
+        <span className="text-[10px] text-slate-500">{new Date(Number(a.created_at) * 1000).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran' })}</span>
         {canWrite ? (
           <Btn
             variant="danger"

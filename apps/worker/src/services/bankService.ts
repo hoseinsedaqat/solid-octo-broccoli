@@ -2,7 +2,7 @@ import { BANK_LOAN } from '@ww/shared';
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
-import { dayKey, nowSeconds, toIso } from '../core/format';
+import { dayKey, faDateLong, faTimeShort, nowSeconds, toIso } from '../core/format';
 import type { SettingsBundle } from '../core/settings';
 import type { Env } from '../types';
 import { uuid } from '../core/ids';
@@ -18,32 +18,32 @@ export interface PendingIncome {
   cycleSeconds: number;
 }
 
-/**
- * Income is claim-based: cycles complete on schedule but are only paid out when
- * the player taps «دریافت درآمد» in بانک مرکزی (the reference-game flow).
- * The simulation mirrors creditCycle exactly (same clamping), so the number on
- * the button is the number that lands in the treasury.
- */
+/** Preview the same oldest completed cycles as a manual or automatic payout. */
 export async function pendingIncome(db: Db, nation: NationRow, settings: SettingsBundle, now = nowSeconds()): Promise<PendingIncome> {
-  const override = await db.first<{ income_cycle_seconds: number | null }>(
-    sql`SELECT income_cycle_seconds FROM nation_settings WHERE nation_id = ${nation.id}`,
-  );
+  const override = await db.first<{ income_cycle_seconds: number | null }>(sql`SELECT income_cycle_seconds FROM nation_settings WHERE nation_id = ${nation.id}`);
   const cycleSeconds = Math.max(60, override?.income_cycle_seconds ?? settings.economy.incomeCycleSeconds);
   const due = completedCycleIndex(nation.income_anchor_at, cycleSeconds, now);
-  const lastCredited = Number(nation.last_income_cycle ?? -1);
-  const cycles = Math.max(0, due - lastCredited);
-  if (cycles <= 0) return { cycles: 0, amount: 0, netPerCycle: 0, cycleSeconds };
-  const computed = await computeNation(db, nation, settings);
-  const rawNet = computed.income.netIncome;
-  let sim = nation.treasury;
-  let total = 0;
-  for (let i = 0; i < cycles; i++) {
-    let net = rawNet;
-    if (net < 0) net = -Math.min(-net, sim);
-    sim += net;
-    total += net;
+  const last = Number(nation.last_income_cycle ?? -1);
+  const cycles = Math.min(240, Math.max(0, due - last));
+  if (!cycles) return { cycles: 0, amount: 0, netPerCycle: 0, cycleSeconds };
+  const { sweepNationMediaProjects } = await import('./mediaProjectService');
+  const { sweepBuildProjects } = await import('./buildService');
+  const { sweepCities } = await import('./cityService');
+  await sweepBuildProjects(db, nation.id, now);
+  await sweepCities(db, nation.id, now);
+  await sweepNationMediaProjects(db, nation.id, now);
+  if (await db.first(sql`SELECT id FROM media_projects WHERE nation_id = ${nation.id} AND status = 'building' AND completes_at <= ${now} LIMIT 1`)) {
+    throw ApiError.conflict('پروژه‌های سررسیده هنوز در حال تسویه‌اند؛ دوباره تلاش کنید.');
   }
-  return { cycles, amount: total, netPerCycle: rawNet, cycleSeconds };
+  let sim = nation.treasury; let total = 0; let netPerCycle = 0;
+  for (let i = 0; i < cycles; i++) {
+    const cycleEnd = Number(nation.income_anchor_at) + (last + i + 2) * cycleSeconds;
+    const computed = await computeNation(db, nation, settings, { projectAsOf: cycleEnd });
+    const net = Math.max(-sim, computed.income.netIncome);
+    if (i === 0) netPerCycle = computed.income.netIncome;
+    sim += net; total += net;
+  }
+  return { cycles, amount: total, netPerCycle, cycleSeconds };
 }
 
 /** collects every completed (uncollected) income cycle, oldest first */
@@ -127,7 +127,7 @@ export async function takeLoan(db: Db, nation: NationRow, principal: number, now
   const at = now;
   const dueAt = at + BANK_LOAN.termDays * 86400;
   const idempotencyKey = `loan:${nation.id}:${uuid()}`;
-  const dueIso = new Date(dueAt * 1000).toISOString();
+  const dueDisplay = `${faDateLong(dueAt)}، ساعت ${faTimeShort(dueAt)} (ایران)`;
   const num = (n: number) => Number(n).toLocaleString('en-US');
   const noticeBeforeId = [
     '━━━━━━━━━━━━━━━━━━━━',
@@ -135,7 +135,7 @@ export async function takeLoan(db: Db, nation: NationRow, principal: number, now
     'نوع وام: وام کوتاه‌مدت',
     `مبلغ دریافتی: ${num(allowed)} دلار`,
     `مبلغ بازپرداخت: ${num(repayAmount)} دلار`,
-    `مهلت بازپرداخت: ${dueIso.slice(0, 10)} | ${dueIso.slice(11, 16)}`,
+    `مهلت بازپرداخت: ${dueDisplay}`,
   ].join('\n');
   const noticeAfterId = [
     '━━━━━━━━━━━━━━━━━━━━',
@@ -177,7 +177,7 @@ export async function takeLoan(db: Db, nation: NationRow, principal: number, now
              FROM transactions WHERE idempotency_key = ${idempotencyKey}`,
       sql`INSERT INTO notifications (nation_id, user_id, kind, title, body, is_read, created_at)
            SELECT n.id, n.owner_user_id, 'bank', 'وام بانکی دریافت شد',
-                  ${`وام ${allowed.toLocaleString('en-US')}$‌ای به خزانه واریز شد. مبلغ بازپرداخت ${repayAmount.toLocaleString('en-US')}$ (سود ۱۰٪) تا ${dueIso.slice(0, 10)}.`}, 0, ${at}
+                  ${`وام ${allowed.toLocaleString('en-US')}$‌ای به خزانه واریز شد. مبلغ بازپرداخت ${repayAmount.toLocaleString('en-US')}$ (سود ۱۰٪) تا ${dueDisplay}.`}, 0, ${at}
              FROM nations n JOIN transactions tx ON tx.nation_id = n.id
             WHERE n.id = ${nation.id} AND tx.idempotency_key = ${idempotencyKey}`,
     ]);

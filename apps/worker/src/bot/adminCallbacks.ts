@@ -15,6 +15,10 @@ import { setBotMaintenance } from '../services/maintenanceService';
 import { deleteNation, NATION_DELETED_SUCCESS_TEXT } from '../services/deleteNationService';
 import { audit } from '../services/auditService';
 import { sql as sqlTag } from '../core/sql';
+import { handleAdminCars } from './adminCars';
+import { handleAdminPacks } from './adminPacks';
+import { handleAdminFinance } from './adminFinance';
+import { handleAdminNotices } from './adminNotices';
 
 const M = (text: string, data: string): InlineKeyboardButton => ({ text, callback_data: data });
 
@@ -86,6 +90,10 @@ export async function handleAdminCallback(
   const actor = { userId, telegramId: from.id };
   const actorFull = { userId, telegramId: from.id, role: identity.role as 'player' | 'admin' | 'super_admin' };
   void actorFull;
+  if (await handleAdminNotices(ctx, cb, actor, rest)) return true;
+  if (await handleAdminFinance(ctx, cb, actor, rest)) return true;
+  if (await handleAdminPacks(ctx, cb, actor, rest)) return true;
+  if (await handleAdminCars(ctx, cb, actor, rest)) return true;
 
   // ─── شروع جریان «انتخاب کشور» (دکمه‌های ۲ ستونی — بدون تایپ شناسه)
   if (rest[0] === 'pickflow' && rest[1]) {
@@ -297,7 +305,7 @@ export async function handleAdminCallback(
     }
     if (sub === 'bumpall' && rest[2]) {
       const pct = Number(rest[2]);
-      const res = await adjustAllRates(ctx.db, pct / 100, userId);
+      const res = await adjustAllRates(ctx.db, pct / 100, userId, ctx.env);
       await sendFxManageMenu(ctx, chatId, messageId);
       await answer(`✅ ${res.updated} ارز ${pct >= 0 ? 'افزایش' : 'کاهش'} یافت`);
       return true;
@@ -309,26 +317,13 @@ export async function handleAdminCallback(
     }
     if (sub === 'bump' && rest[2] && rest[3]) {
       const pct = Number(rest[3]);
-      try { await adjustOneRate(ctx.db, rest[2], pct / 100, userId); } catch (err) { await answer(err instanceof Error ? err.message : 'خطا', true); return true; }
+      try { await adjustOneRate(ctx.db, rest[2], pct / 100, userId, ctx.env); } catch (err) { await answer(err instanceof Error ? err.message : 'خطا', true); return true; }
       await sendFxCurrencyMenu(ctx, chatId, messageId, rest[2]);
       await answer('✅ نرخ به‌روز شد');
       return true;
     }
-    if (sub === 'spread' && rest.length === 2) {
-      await saveFlow(ctx.db, userId, { step: 'fxspread' });
-      await edit(ctx, chatId, messageId, '⚙️ گستردگی خرید/فروش را بین ۰.۵ تا ۱۰ (مثلاً ۳) وارد کنید:', [[M('❌ انصراف', 'adm:fx')]]);
-      await answer();
-      return true;
-    }
-    if (sub === 'interval' && rest.length === 2) {
-      await sendFxIntervalGrid(ctx, chatId, messageId);
-      await answer();
-      return true;
-    }
-    if (sub === 'interval' && rest[2]) {
-      const minutes = await setFxIntervalMinutes(ctx.db, Number(rest[2]));
-      await sendFxManageMenu(ctx, chatId, messageId);
-      await answer(`⏱️ نوسان هر ${minutes} دقیقه`);
+    if (sub === 'spread' || sub === 'interval') {
+      await answer('نوسان هر ۳۰ دقیقه انجام می‌شود و اختلاف خرید/فروش حفظ می‌شود.', true);
       return true;
     }
     if (sub === 'status') { await sendFxStatus(ctx, chatId, messageId); await answer(); return true; }

@@ -10,6 +10,9 @@ interface ArsenalItem {
   nameFa: string;
   quantity: number;
   deployed: number;
+  exerciseLocked: number;
+  blockadeLocked: number;
+  warLocked: number;
   total: number;
   unitFa: string;
   price: number | null;
@@ -119,7 +122,7 @@ export function ArsenalPage() {
                           <span className="min-w-0">
                             <b className="block truncate text-[11px]">{item.nameFa}</b>
                             <span className="text-[9px] text-[#6b7280]">
-                              انبار: {fa(item.quantity)} · یگان: {fa(item.deployed)} · قدرت: {fa(item.powerPoints)} · {item.statusFa}
+                              آزاد: {fa(item.quantity)} · یگان: {fa(item.deployed)} · رزمایش: {fa(item.exerciseLocked)} · محاصره: {fa(item.blockadeLocked)} · جنگ: {fa(item.warLocked)} · قدرت: {fa(item.powerPoints)} · {item.statusFa}
                             </span>
                           </span>
                           <span className="flex shrink-0 gap-1">

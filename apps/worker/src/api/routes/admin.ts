@@ -558,7 +558,7 @@ adminRoutes.get('/quota', requireAdmin('quota'), async (c) => c.json(await snaps
 
 adminRoutes.post('/jobs/run', write('settings'), async (c) => {
   const body = parse(
-    z.object({ jobs: z.array(z.enum(['wars', 'war_expiry', 'ranking', 'diplomacy_expiry', 'housekeeping', 'loan_announcements'])).min(1).max(6) }),
+    z.object({ jobs: z.array(z.enum(['wars', 'war_expiry', 'ranking', 'diplomacy_expiry', 'housekeeping', 'loan_announcements', 'currency_market', 'currency_announcements', 'car_market', 'car_production', 'car_announcements', 'media_projects', 'media_notifications', 'income', 'resources', 'exercise_announcements', 'pack_notifications', 'construction_notifications', 'build_sweep', 'city_sweep', 'repair_sweep', 'strikes', 'global_profit', 'military_messages', 'blockades'])).min(1).max(15) }),
     await parseJson(c),
   );
   const res = await triggerJobsManually(c.env, c.get('db'), body.jobs);
@@ -576,7 +576,7 @@ adminRoutes.get('/backup/export', requireAdmin('backup'), async (c) => {
   return new Response(JSON.stringify(dump), {
     headers: {
       'content-type': 'application/json; charset=utf-8',
-      'content-disposition': `attachment; filename="world-war-backup-${new Date().toISOString().slice(0, 10)}.json"`,
+      'content-disposition': `attachment; filename="world-war-diagnostic-${new Date().toISOString().slice(0, 10)}.json"`,
     },
   });
 });
@@ -585,39 +585,9 @@ adminRoutes.get('/backup/tables', requireAdmin('backup'), async (c) => c.json({ 
 
 adminRoutes.get('/backup/runs', requireAdmin('backup'), async (c) => c.json({ runs: await listBackupRuns(c.get('db')) }));
 
-/**
- * Restore. Deliberately conservative: only allowed on an empty game world
- * (no nations) unless `force` is provided, and never deletes transactions of an
- * existing world. Row inserts are wrapped per table in a D1 batch.
- */
-adminRoutes.post('/backup/restore', write('backup'), async (c) => {
-  const db = c.get('db');
-  const body = (await parseJson(c)) as { data?: Record<string, unknown[]>; force?: boolean };
-  if (!body.data || typeof body.data !== 'object') throw ApiError.validation('ساختار فایل پشتیبان نامعتبر است.');
-  const nations = await db.first<{ c: number }>(sql`SELECT COUNT(*) AS c FROM nations`);
-  if (Number(nations?.c ?? 0) > 0 && !body.force) {
-    throw ApiError.conflict('دیتابیس خالی نیست. برای بازنویسی force: true بفرستید (یا از wrangler d1 restore استفاده کنید).');
-  }
-  const allowed = new Set<string>(BACKUP_TABLES);
-  const applied: Record<string, number> = {};
-  for (const [table, rows] of Object.entries(body.data)) {
-    if (!allowed.has(table) || !Array.isArray(rows)) continue;
-    let count = 0;
-    for (const row of rows.slice(0, 500)) {
-      const obj = row as Record<string, unknown>;
-      const keys = Object.keys(obj).filter((k) => /^[a-z_]+$/.test(k));
-      if (keys.length === 0) continue;
-      const stmt = {
-        sql: `INSERT OR REPLACE INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`,
-        bindings: keys.map((k) => (typeof obj[k] === 'boolean' ? Number(obj[k]) : (obj[k] as never))),
-      };
-      await db.run(stmt);
-      count++;
-    }
-    applied[table] = count;
-  }
-  await audit(db, { actor: adminActorOf(c.get('user')), action: 'backup.restore', after: { tables: applied } });
-  return c.json({ applied });
+/** The bounded JSON export is not a backup. Never partially replace live rows. */
+adminRoutes.post('/backup/restore', write('backup'), async () => {
+  throw ApiError.conflict('بازگردانی JSON محدود و ناقص غیرفعال است؛ از پشتیبان رسمی D1 استفاده کنید.');
 });
 
 adminRoutes.get('/currency-rates', requireAdmin('economy'), async (c) => {
@@ -629,7 +599,7 @@ adminRoutes.put('/currency-rates/:key', write('economy'), async (c) => {
   const db = c.get('db');
   const body = parse(z.object({ buyRate: z.coerce.number().positive(), sellRate: z.coerce.number().positive() }), await parseJson(c));
   const { setCurrencyRate } = await import('../../services/currencyService');
-  const res = await setCurrencyRate(db, c.req.param('key'), body.buyRate, body.sellRate, c.get('user').userId);
+  const res = await setCurrencyRate(db, c.req.param('key'), body.buyRate, body.sellRate, c.get('user').userId, c.env);
   return c.json(res);
 });
 

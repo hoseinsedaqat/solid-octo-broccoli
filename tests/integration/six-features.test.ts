@@ -147,12 +147,14 @@ describe('وام: اعلان واقعی و بازپرداخت جزئی', () => {
     expect(posts).toHaveLength(1);
     const body = String(posts[0]!.payload.text);
     const name = (await first<{ name: string }>(world.db, `SELECT name FROM nations WHERE id = ?`, bankerNation))!.name;
-    const due = new Date(Number(loan.due_at) * 1000).toISOString();
+    const due = new Date(Number(loan.due_at) * 1000);
+    const date = due.toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran', year: 'numeric', month: 'long', day: 'numeric' });
+    const time = due.toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' });
     expect(body).toContain(`کشور/گروهک: ${name}`);
     expect(body).toContain('نوع وام: وام کوتاه‌مدت');
     expect(body).toContain(`مبلغ دریافتی: ${Number(loan.principal).toLocaleString('en-US')} دلار`);
     expect(body).toContain(`مبلغ بازپرداخت: ${Number(loan.repay_amount).toLocaleString('en-US')} دلار`);
-    expect(body).toContain(`مهلت بازپرداخت: ${due.slice(0, 10)} | ${due.slice(11, 16)}`);
+    expect(body).toContain(`مهلت بازپرداخت: ${date}، ساعت ${time} (ایران)`);
     expect(body).toContain('تا زمان تسویه کامل');
     expect(body).toContain('🏦 بانک مرکزی جهان');
     expect(body.match(/━━━━━━━━/g)?.length).toBeGreaterThanOrEqual(2);

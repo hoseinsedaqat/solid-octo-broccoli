@@ -12,17 +12,19 @@ export function RefineryPage() {
   const res = useResources();
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [quantity, setQuantity] = useState(1000);
+  const [preview, setPreview] = useState<{ quantity: number; requestId: string } | null>(null);
   const data = res.data;
   const recipe = REFINERY_RECIPES.find((r) => r.key === selected) ?? null;
   const inputDef = recipe ? RESOURCES.find((r) => r.key === recipe.inputKey) : null;
 
   async function start() {
-    if (!recipe) return;
+    if (!recipe || !preview || busy) return;
     setBusy(true);
     try {
-      await api.post('/player/refinery/start', { recipeKey: recipe.key });
+      await api.post('/player/refinery/start', { recipeKey: recipe.key, quantity: preview.quantity, requestId: preview.requestId });
       toast('✅ عملیات پالایش آغاز شد.', 'ok');
-      setSelected(null);
+      setSelected(null); setPreview(null);
       await res.reload();
     } catch (err) {
       toast((err as ApiError).message ?? 'خطا در شروع عملیات', 'err');
@@ -49,7 +51,7 @@ export function RefineryPage() {
               return (
                 <button
                   key={rc.key}
-                  onClick={() => setSelected(rc.key)}
+                  onClick={() => { setSelected(rc.key); setQuantity(rc.inputQty); setPreview(null); }}
                   className="w-full rounded-3xl border border-black/5 bg-white p-4 text-center shadow-sm transition active:scale-[0.98]"
                 >
                   <div className="flex items-center justify-center gap-2 text-[13px] font-extrabold text-[#111827]">
@@ -93,23 +95,29 @@ export function RefineryPage() {
         <>
           <LightCard className="divide-y divide-black/5">
             <LightBullet emoji="🛢️" label="ماده خام" value={`${inputDef?.emoji} ${inputDef?.nameFa} خام`} />
-            <LightBullet emoji="📥" label="مقدار ورودی" value={`${fa(recipe.inputQty)} ${inputDef?.unitFa}`} />
+            <LightBullet emoji="📥" label="موجودی ورودی" value={`${fa(stockOf(recipe.inputKey))} ${inputDef?.unitFa}`} />
             <LightBullet emoji="🏭" label="محصول نهایی" value={productName(recipe.outputKey)} />
-            <LightBullet emoji="📤" label="مقدار خروجی" value={`${fa(recipe.outputQty)} واحد`} />
-            <LightBullet emoji="💰" label="هزینه پالایش" value={`${fa(recipe.cost)}$`} />
+            <LightBullet emoji="📤" label="مقدار خروجی" value={`${fa(Math.floor((preview?.quantity ?? quantity) * recipe.outputQty / recipe.inputQty))} واحد`} />
+            <LightBullet emoji="💰" label="هزینه پالایش" value={`${fa(Math.ceil((preview?.quantity ?? quantity) * recipe.cost / recipe.inputQty))}$`} />
             <LightBullet emoji="⏱️" label="زمان تکمیل" value={`${fa(recipe.minutes)} دقیقه`} />
           </LightCard>
 
-          <h2 className="mt-4 text-center text-[13px] font-extrabold text-[#111827]">آیا عملیات پالایش را شروع می‌کنید؟</h2>
+          <label className="mt-4 block text-center text-[13px] font-extrabold text-[#111827]" htmlFor="refinery-amount">مقدار مادهٔ خام ورودی</label>
+          <input id="refinery-amount" type="number" min={2} max={1000000000} step={1} value={quantity}
+            disabled={Boolean(preview) || busy} onChange={(e) => setQuantity(Number(e.target.value))}
+            className="mt-2 w-full rounded-2xl border border-black/10 bg-white p-3 text-center" />
           <div className="mt-2 space-y-2">
-            <LightGreenButton loading={busy} disabled={stockOf(recipe.inputKey) < recipe.inputQty} onClick={() => void start()}>
-              ✅ تأیید و شروع پالایش
-            </LightGreenButton>
-            <button onClick={() => setSelected(null)} className="w-full rounded-2xl border border-black/10 py-3 text-[13px] font-bold text-[#374151]">
-              لغو عملیات ❌
-            </button>
+            {!preview ? (
+              <LightGreenButton disabled={!Number.isSafeInteger(quantity) || quantity < 2 || quantity > stockOf(recipe.inputKey) || quantity > 1000000000}
+                onClick={() => setPreview({ quantity, requestId: crypto.randomUUID() })}>🔎 پیش‌نمایش پالایش</LightGreenButton>
+            ) : <>
+              <p className="text-center text-xs font-bold">تأیید پالایش {fa(preview.quantity)} {inputDef?.unitFa} و کسر {fa(Math.ceil(preview.quantity * recipe.cost / recipe.inputQty))}$؟</p>
+              <LightGreenButton loading={busy} onClick={() => void start()}>✅ تأیید و شروع پالایش</LightGreenButton>
+              <button disabled={busy} onClick={() => setPreview(null)} className="w-full rounded-2xl border border-black/10 py-3 text-[13px] font-bold text-[#374151]">تغییر مقدار</button>
+            </>}
+            <button disabled={busy} onClick={() => { setSelected(null); setPreview(null); }} className="w-full rounded-2xl border border-black/10 py-3 text-[13px] font-bold text-[#374151]">لغو عملیات ❌</button>
           </div>
-          {stockOf(recipe.inputKey) < recipe.inputQty ? <p className="mt-2 text-center text-[11px] font-bold text-red-500">موجودی مادهٔ خام کافی نیست ({fa(stockOf(recipe.inputKey))} از {fa(recipe.inputQty)}).</p> : null}
+          {quantity > stockOf(recipe.inputKey) ? <p className="mt-2 text-center text-[11px] font-bold text-red-500">موجودی مادهٔ خام کافی نیست.</p> : null}
 
           <div className="mt-4">
             <LightSectionTitle>بعد از تأیید چه اتفاقی می‌افتد؟</LightSectionTitle>
@@ -117,7 +125,7 @@ export function RefineryPage() {
               <li>{inputDef?.nameFa} خام از انبار کم بشه.</li>
               <li>هزینه پالایش از خزانه کم بشه.</li>
               <li>تایمر {fa(recipe.minutes)} دقیقه‌ای شروع بشه.</li>
-              <li>بعد از پایان، {fa(recipe.outputQty)} واحد محصول به انبار اضافه بشه.</li>
+              <li>بعد از پایان، {fa(Math.floor((preview?.quantity ?? quantity) * recipe.outputQty / recipe.inputQty))} واحد محصول به انبار اضافه بشه.</li>
             </ol>
           </div>
           <div className="mt-3"><LightNote>پس از تکمیل عملیات، محصول به انبار کشور اضافه می‌شود.</LightNote></div>

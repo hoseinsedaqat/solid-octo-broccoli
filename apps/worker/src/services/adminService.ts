@@ -731,6 +731,7 @@ export async function adminUpsertStarterTemplate(
 const EXPORT_TABLES = [
   'users',
   'nations',
+  'nation_catalog',
   'nation_settings',
   'nation_economy',
   'nation_inventory',
@@ -743,6 +744,8 @@ const EXPORT_TABLES = [
   'wars',
   'battles',
   'battle_reports',
+  'missile_strikes',
+  'war_declarations',
   'diplomatic_relations',
   'diplomatic_requests',
   'alliances',
@@ -751,7 +754,71 @@ const EXPORT_TABLES = [
   'nation_loans',
   'announcements',
   'loan_announcement_outbox',
+  'currency_rates',
+  'currency_history',
+  'currency_market_events',
+  'nation_currencies',
+  'car_models',
+  'nation_car_lines',
+  'car_production_runs',
+  'car_trades',
+  'car_price_events',
+  'car_price_history',
+  'media_projects',
+  'resource_actions',
+  'nation_resource_facilities',
+  'nation_extraction_ops',
+  'nation_resources',
+  'nation_refinery_ops',
+  'nation_contracts',
+  'nation_budget_pots',
+  'trade_log',
+  'trade_offers',
+  'nation_trade_deals',
+  'trade_routes',
+  'nation_buildings',
+  'nation_build_projects',
+  'nation_cities',
+  'nation_production_orders',
+  'nation_factory_levels',
+  'industry_factory_upgrades',
+  'nation_deployed',
+  'nation_state_ext',
+  'nation_damage_sites',
+  'nation_protected_assets',
+  'nation_repair_projects',
+  'disasters',
+  'daily_prize_claims',
+  'nation_aids',
+  'aid_requests',
+  'nation_sanctions',
+  'sanction_contracts',
+  'sanction_lift_requests',
+  'military_exercises',
+  'admin_packs',
+  'admin_pack_deliveries',
+  'construction_notices',
+  'resource_production_policy',
+  'resource_template_activity_history',
+  'resource_inventory_history',
+  'resource_facility_history',
+  'revenue_resource_production',
+  'admin_payouts',
+  'admin_payout_targets',
+  'global_profit_runs',
+  'global_profit_participants',
+  'catalog_land_borders',
+  'nation_land_border_overrides',
+  'military_bases',
+  'military_message_outbox',
+  'naval_blockades',
+  'naval_blockade_forces',
+  'naval_blockade_aid_requests',
+  'naval_blockade_negotiations',
+  'naval_blockade_battles',
   'notifications',
+  'audit_logs',
+  'job_checkpoints',
   'game_settings',
   'economy_settings',
   'user_roles',
@@ -764,26 +831,22 @@ const EXPORT_TABLES = [
 
 export const BACKUP_TABLES = EXPORT_TABLES;
 
-/**
- * JSON export of the game state (streamed table by table). Used by the admin
- * panel's download button and by `scripts/backup.mjs`.
- */
-export async function exportBackup(db: Db, opts: { tables?: string[] | null; since?: number | null } = {}) {
-  const tables = (opts.tables?.length ? opts.tables : EXPORT_TABLES).filter((t) => (EXPORT_TABLES as readonly string[]).includes(t));
+/** Bounded diagnostic JSON; never a transactional or complete D1 backup. */
+export async function exportBackup(db: Db, opts: { tables?: string[] | null } = {}) {
+  const tables = [...new Set((opts.tables?.length ? opts.tables : EXPORT_TABLES).filter((t) => (EXPORT_TABLES as readonly string[]).includes(t)))];
   const out: Record<string, unknown[]> = {};
+  const tableInfo: { table: string; rows: number; truncated: boolean }[] = [];
   for (const table of tables) {
-    const sinceClause = opts.since ? `WHERE created_at >= ${Number(opts.since)}` : '';
-    const rows = await db.all<Record<string, unknown>>({
-      sql: `SELECT * FROM ${table} ${sinceClause} ORDER BY rowid LIMIT 5000`,
-      bindings: [],
-    });
-    out[table] = rows;
+    // Read one extra row so even a selected table cannot silently truncate.
+    const rows = await db.all<Record<string, unknown>>({ sql: `SELECT * FROM ${table} ORDER BY rowid LIMIT 5001`, bindings: [] });
+    out[table] = rows.slice(0, 5000);
+    tableInfo.push({ table, rows: out[table]!.length, truncated: rows.length > 5000 });
   }
   return {
     meta: {
-      generatedAt: new Date().toISOString(),
-      tables: Object.keys(out).map((t) => ({ table: t, rows: (out[t] as unknown[]).length })),
-      note: 'برای بکاپ کامل و رسمی D1 از «D1 backups» در داشبورد Cloudflare یا wrangler d1 export استفاده کنید.',
+      generatedAt: new Date().toISOString(), tables: tableInfo, rowLimit: 5000,
+      complete: false, restorable: false,
+      note: 'خروجی تشخیصی محدود و غیراتمیک است، شامل همهٔ جدول‌ها نیست و پشتیبان قابل بازیابی محسوب نمی‌شود. برای پشتیبان کامل از D1 backups یا wrangler d1 export استفاده کنید.',
     },
     data: out,
   };

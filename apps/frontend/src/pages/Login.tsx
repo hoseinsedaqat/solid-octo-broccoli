@@ -123,7 +123,7 @@ export function Login() {
       </div>
 
       <p className="mt-4 text-center text-[11px] text-slate-500">
-        زمان سرور: {fa(Math.floor(Date.now() / 1000))} — اگر initData منقضی شده باشد، مینی‌اپ را ببندید و دوباره از ربات باز کنید.
+        اگر اطلاعات ورود منقضی شده باشد، مینی‌اپ را ببندید و دوباره از ربات باز کنید.
       </p>
 
       {/* diagnostics: which channel delivered (or failed to deliver) the launch data */}

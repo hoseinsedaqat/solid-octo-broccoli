@@ -59,6 +59,13 @@ describe('committing an attack plan', () => {
   });
 
   it('creates the war, stores the plan, and notifies the defender with the red-alert', async () => {
+    // Preview while the units are still free. Once the war starts, the same
+    // troops cannot be previewed as an available second attacking force.
+    const pv = await world.api('POST', '/api/war/preview', {
+      token: tokenA,
+      body: { targetNationId: nationB, attackPlan: [{ templateId: fighterTemplateId, quantity: 20 }] },
+    });
+    expect(pv.status).toBe(200);
     const res = await world.api('POST', '/api/war/propose', {
       token: tokenA,
       body: { targetNationId: nationB, attackPlan: [{ templateId: fighterTemplateId, quantity: 20 }] },
@@ -70,14 +77,13 @@ describe('committing an attack plan', () => {
     const war = await first<any>(world.db, `SELECT attack_plan, attack_plan_remaining, attacker_power FROM wars WHERE id = ?`, warId);
     expect(JSON.parse(String(war!.attack_plan))).toEqual([{ templateId: fighterTemplateId, quantity: 20 }]);
     expect(JSON.parse(String(war!.attack_plan_remaining))).toEqual([{ templateId: fighterTemplateId, quantity: 20 }]);
-    // committed force is much smaller than the full army — the power reflects that.
-    // cross-check: power equals committing the SAME plan through the official preview endpoint
-    const pv = await world.api('POST', '/api/war/preview', {
+    // The persisted power is the quoted committed force, and it is now locked.
+    expect(Number(war!.attacker_power)).toBeCloseTo(Number(pv.json.attackerPower), 5);
+    const second = await world.api('POST', '/api/war/preview', {
       token: tokenA,
       body: { targetNationId: nationB, attackPlan: [{ templateId: fighterTemplateId, quantity: 20 }] },
     });
-    expect(pv.status).toBe(200);
-    expect(Number(war!.attacker_power)).toBeCloseTo(Number(pv.json.attackerPower), 5);
+    expect(second.status).toBe(422);
 
     const warnings = await all<any>(world.db, `SELECT * FROM notifications WHERE nation_id = ? AND kind = 'war_warning'`, nationB);
     expect(warnings).toHaveLength(1);
