@@ -16,6 +16,10 @@ const CYCLE = STARTER_ECONOMY.incomeCycleSeconds;
 
 beforeAll(async () => {
   world = await createWorld({ adminIds: '777' });
+  // This suite verifies legacy 250k starter income and old-cycle catch-up.
+  // Keep all of its synthetic past cycles before the new industry's history
+  // activation; separate integration tests exercise the current-rate policy.
+  await run(world.db, `UPDATE industry_income_policy SET activated_at = unixepoch() + 86400 WHERE id = 1`);
   nationA = await onboardViaBot(world, 800_001, 'فولادشهر', 'آرش');
   nationB = await onboardViaBot(world, 800_002, 'میس‌شهر', 'سپهر');
   nationC = await onboardViaBot(world, 800_003, 'مالیات‌شهر', 'دارا');
@@ -101,7 +105,12 @@ describe('claim-based income via «دریافت درآمد» (atomic + idempoten
   it('honours the per-nation cycle override set by the admin', async () => {
     await run(world.db, `UPDATE nation_settings SET income_cycle_seconds = 3600 WHERE nation_id = ?`, nationD);
     const before = (await revenueRows(nationD)).length;
-    await advanceTime(world.db, nationD, 3600 * 2 + 5);
+    // Place both synthetic cycles before history tracking was enabled. Merely
+    // moving the anchor two hours can put the second cycle between migration
+    // and onboarding, before this nation actually received its starter assets.
+    const policy = await first<{ activated_at: number }>(world.db, `SELECT activated_at FROM industry_income_policy WHERE id = 1`);
+    const end = Math.min(Number(policy!.activated_at), Math.floor(Date.now() / 1000)) - 10;
+    await run(world.db, `UPDATE nations SET income_anchor_at = ? WHERE id = ?`, end - 2 * 3600, nationD);
     const res = await claim(tokenD);
     expect(res.status).toBe(200);
     expect(res.json.cycles).toBeGreaterThanOrEqual(2);

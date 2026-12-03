@@ -4,8 +4,8 @@ import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
 import { dayKey, nowSeconds, toIso } from '../core/format';
 import { adminTxKey, revenueCycleKey, uuid } from '../core/ids';
-import { computeNation, type NationRow } from '../db/queries';
-import type { SettingsBundle } from '../core/settings';
+import { computeNation, ensureNationExt, type NationRow } from '../db/queries';
+import { loadSettings, type SettingsBundle } from '../core/settings';
 import { audit } from './auditService';
 import { notify as pushNotification } from './notificationService';
 import { sweepNationMediaProjects } from './mediaProjectService';
@@ -56,6 +56,16 @@ export async function creditCycle(db: Db, nation: NationRow, settings: SettingsB
   await sweepBuildProjects(db, nation.id, now);
   await sweepCities(db, nation.id, now);
   await sweepNationMediaProjects(db, nation.id, now);
+  // Some upgraded countries do not yet have their optional state row. Create
+  // it before taking the revision, otherwise our own later read would mutate
+  // the snapshot and unnecessarily reject the first payout.
+  await ensureNationExt(db, nation.id);
+  // Take the revision *before* the pending-project check. A new overdue
+  // project inserted after that check must invalidate the later settlement,
+  // rather than being silently included in a freshly read revision.
+  const versions = await db.first<{ nation_version:number; global_version:number }>(sql`SELECT r.version AS nation_version,g.version AS global_version
+    FROM nation_income_revisions r CROSS JOIN income_global_revision g WHERE r.nation_id=${nation.id} AND g.id=1`);
+  if (!versions) throw ApiError.conflict('نسخهٔ محاسبهٔ سود آماده نیست؛ مهاجرت پایگاه داده را بررسی کنید.');
   if (await db.first(sql`SELECT 1 FROM media_projects WHERE nation_id = ${nation.id} AND status = 'building' AND completes_at <= ${now}
     UNION ALL SELECT 1 FROM nation_build_projects WHERE nation_id = ${nation.id} AND completes_at <= ${now}
     UNION ALL SELECT 1 FROM nation_cities WHERE nation_id = ${nation.id} AND status = 'building' AND completes_at <= ${now} LIMIT 1`)) {
@@ -63,8 +73,13 @@ export async function creditCycle(db: Db, nation: NationRow, settings: SettingsB
   }
   const cycleIndex = lastCredited + 1;
   const cycleEnd = Number(nation.income_anchor_at) + (cycleIndex + 1) * cycleSeconds;
+  // Settings are cached per isolate; reject a stale caller instead of committing
+  // a snapshot based on old rates after another admin changed the rules.
+  const currentSettings = await loadSettings(db, { force: true });
+  if (JSON.stringify(settings.economy) !== JSON.stringify(currentSettings.economy))
+    throw ApiError.conflict('تنظیمات اقتصاد تغییر کرده است؛ دوباره تلاش کنید.');
   const computed = await computeNation(db, nation, settings, { projectAsOf: cycleEnd });
-  const { grossIncome, taxCost, maintenanceCost } = computed.income;
+  const { grossIncome, taxCost, maintenanceCost, mineIncomeEffective, factoryIncomeEffective, projectIncomeEffective } = computed.income;
   const rawNet = grossIncome - taxCost - maintenanceCost;
   const key = revenueCycleKey(nation.id, cycleIndex);
   const attempt = uuid();
@@ -86,7 +101,14 @@ export async function creditCycle(db: Db, nation: NationRow, settings: SettingsB
         CASE WHEN MAX(-n.treasury, ${rawNet}) = 0 THEN 'skipped' ELSE 'pending' END, ${now},
         CASE WHEN MAX(-n.treasury, ${rawNet}) = 0 THEN ${now} ELSE NULL END, ${attempt}
       FROM nations n LEFT JOIN nation_settings ns ON ns.nation_id = n.id
-      WHERE n.id = ${nation.id} AND n.last_income_cycle = ${lastCredited} AND n.income_anchor_at = ${nation.income_anchor_at}
+      WHERE n.id = ${nation.id} AND n.owner_user_id IS ${nation.owner_user_id} AND n.status IN ('active','at_war')
+        AND EXISTS (SELECT 1 FROM users u WHERE u.id=n.owner_user_id AND u.status='active')
+        AND n.last_income_cycle = ${lastCredited} AND n.income_anchor_at = ${nation.income_anchor_at}
+        AND (SELECT version FROM nation_income_revisions WHERE nation_id=n.id)=${Number(versions.nation_version)}
+        AND (SELECT version FROM income_global_revision WHERE id=1)=${Number(versions.global_version)}
+        AND NOT EXISTS (SELECT 1 FROM media_projects WHERE nation_id=n.id AND status='building' AND completes_at<=${now}
+          UNION ALL SELECT 1 FROM nation_build_projects WHERE nation_id=n.id AND completes_at<=${now}
+          UNION ALL SELECT 1 FROM nation_cities WHERE nation_id=n.id AND status='building' AND completes_at<=${now})
         AND MAX(60, COALESCE(ns.income_cycle_seconds, ${settings.economy.incomeCycleSeconds})) = ${cycleSeconds}
         AND n.income_anchor_at + (${cycleIndex} + 1) * ${cycleSeconds} <= ${dueAsOf}
       RETURNING cycle_index, net_amount, status`,
@@ -96,35 +118,35 @@ export async function creditCycle(db: Db, nation: NationRow, settings: SettingsB
           CAST(json_extract(j.value, '$.capacity') AS REAL) * ${cycleSeconds} / 86400.0 /
           CAST(json_extract(j.value, '$.wells') AS REAL) * (
             COALESCE((SELECT h.active_wells FROM resource_facility_history h WHERE h.nation_id = c.nation_id
-              AND h.resource_key = r.resource_key AND h.effective_at <= ${cycleEnd} ORDER BY h.effective_at DESC, h.id DESC LIMIT 1),
+              AND h.resource_key = r.resource_key AND h.effective_at < ${cycleEnd} ORDER BY h.effective_at DESC, h.id DESC LIMIT 1),
               CAST(json_extract(j.value, '$.base') AS INTEGER))
             + COALESCE((SELECT SUM(h.quantity) FROM resource_inventory_history h JOIN equipment_templates t ON t.id = h.template_id
               JOIN equipment_categories cat ON cat.id = t.category_id
-              WHERE h.nation_id = c.nation_id AND h.effective_at <= ${cycleEnd} AND cat.key = 'mines'
+              WHERE h.nation_id = c.nation_id AND h.effective_at < ${cycleEnd} AND cat.key = 'mines'
                 AND t.code = json_extract(j.value, '$.mine')
                 AND COALESCE((SELECT th.is_active FROM resource_template_activity_history th WHERE th.template_id = t.id
-                  AND th.effective_at <= ${cycleEnd} ORDER BY th.effective_at DESC, th.id DESC LIMIT 1), 0) = 1
+                  AND th.effective_at < ${cycleEnd} ORDER BY th.effective_at DESC, th.id DESC LIMIT 1), 0) = 1
                 AND h.id = (SELECT hh.id FROM resource_inventory_history hh WHERE hh.nation_id = h.nation_id AND hh.template_id = h.template_id
-                  AND hh.effective_at <= ${cycleEnd} ORDER BY hh.effective_at DESC, hh.id DESC LIMIT 1)), 0)
+                  AND hh.effective_at < ${cycleEnd} ORDER BY hh.effective_at DESC, hh.id DESC LIMIT 1)), 0)
           ) AS INTEGER))),
         MAX(0, CAST(CAST(json_extract(j.value, '$.capacity') AS REAL) * ${cycleSeconds} / 86400.0 /
           CAST(json_extract(j.value, '$.wells') AS REAL) * (
             COALESCE((SELECT h.active_wells FROM resource_facility_history h WHERE h.nation_id = c.nation_id
-              AND h.resource_key = r.resource_key AND h.effective_at <= ${cycleEnd} ORDER BY h.effective_at DESC, h.id DESC LIMIT 1),
+              AND h.resource_key = r.resource_key AND h.effective_at < ${cycleEnd} ORDER BY h.effective_at DESC, h.id DESC LIMIT 1),
               CAST(json_extract(j.value, '$.base') AS INTEGER))
             + COALESCE((SELECT SUM(h.quantity) FROM resource_inventory_history h JOIN equipment_templates t ON t.id = h.template_id
               JOIN equipment_categories cat ON cat.id = t.category_id
-              WHERE h.nation_id = c.nation_id AND h.effective_at <= ${cycleEnd} AND cat.key = 'mines'
+              WHERE h.nation_id = c.nation_id AND h.effective_at < ${cycleEnd} AND cat.key = 'mines'
                 AND t.code = json_extract(j.value, '$.mine')
                 AND COALESCE((SELECT th.is_active FROM resource_template_activity_history th WHERE th.template_id = t.id
-                  AND th.effective_at <= ${cycleEnd} ORDER BY th.effective_at DESC, th.id DESC LIMIT 1), 0) = 1
+                  AND th.effective_at < ${cycleEnd} ORDER BY th.effective_at DESC, th.id DESC LIMIT 1), 0) = 1
                 AND h.id = (SELECT hh.id FROM resource_inventory_history hh WHERE hh.nation_id = h.nation_id AND hh.template_id = h.template_id
-                  AND hh.effective_at <= ${cycleEnd} ORDER BY hh.effective_at DESC, hh.id DESC LIMIT 1)), 0)
+                  AND hh.effective_at < ${cycleEnd} ORDER BY hh.effective_at DESC, hh.id DESC LIMIT 1)), 0)
           ) AS INTEGER)), ${cycleEnd}, ${now}
       FROM revenue_cycles c JOIN nation_resources r ON r.nation_id = c.nation_id JOIN json_each(${productionDefs}) j
         ON json_extract(j.value, '$.key') = r.resource_key
       WHERE c.cycle_key = ${key} AND c.attempt_key = ${attempt}
-        AND ${cycleEnd} >= (SELECT activated_at FROM resource_production_policy WHERE id = 1)`,
+        AND ${cycleEnd} > (SELECT activated_at FROM resource_production_policy WHERE id = 1)`,
     sql`UPDATE nation_resources SET reserves = reserves - (SELECT p.quantity FROM revenue_resource_production p
           JOIN revenue_cycles c ON c.id = p.cycle_id WHERE c.cycle_key = ${key} AND c.attempt_key = ${attempt} AND p.resource_key = nation_resources.resource_key),
         stock = stock + (SELECT p.quantity FROM revenue_resource_production p JOIN revenue_cycles c ON c.id = p.cycle_id
@@ -145,6 +167,16 @@ export async function creditCycle(db: Db, nation: NationRow, settings: SettingsB
     sql`UPDATE revenue_cycles SET status = 'credited', credited_at = ${now},
       transaction_id = (SELECT id FROM transactions WHERE idempotency_key = ${key})
       WHERE cycle_key = ${key} AND attempt_key = ${attempt} AND status = 'pending'`,
+    sql`INSERT INTO revenue_cycle_reports(cycle_id,nation_id,owner_user_id,telegram_user_id,nation_name,nation_flag,cycle_end,
+      mine_income,factory_income,other_income,gross_amount,tax_amount,maintenance_amount,net_amount,treasury_before,treasury_after,
+      status,next_attempt_at,created_at)
+      SELECT r.id,n.id,n.owner_user_id,u.telegram_user_id,n.name,n.flag,${cycleEnd},${mineIncomeEffective},${factoryIncomeEffective},
+        ${projectIncomeEffective},r.gross_amount,r.tax_amount,r.maintenance_amount,r.net_amount,
+        COALESCE(t.balance_before,n.treasury),COALESCE(t.balance_after,n.treasury),
+        CASE WHEN u.status='active' AND u.telegram_user_id IS NOT NULL THEN 'pending' ELSE 'none' END,${now},${now}
+      FROM revenue_cycles r JOIN nations n ON n.id=r.nation_id LEFT JOIN users u ON u.id=n.owner_user_id
+      LEFT JOIN transactions t ON t.idempotency_key=r.cycle_key
+      WHERE r.cycle_key=${key} AND r.attempt_key=${attempt} AND r.status IN ('credited','skipped')`,
     sql`UPDATE nation_economy SET total_income = total_income + MAX(0, (SELECT net_amount FROM revenue_cycles WHERE cycle_key = ${key} AND attempt_key = ${attempt})),
       total_tax = total_tax + ${taxCost}, updated_at = ${now}
       WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM revenue_cycles WHERE cycle_key = ${key} AND attempt_key = ${attempt} AND status = 'credited')`,
@@ -157,7 +189,16 @@ export async function creditCycle(db: Db, nation: NationRow, settings: SettingsB
   ]);
   const inserted = results[0]?.results?.[0] as { net_amount: number; status: string } | undefined;
   const balance = await db.first<{ treasury: number }>(sql`SELECT treasury FROM nations WHERE id = ${nation.id}`);
-  if (!inserted) return { nationId: nation.id, status: 'no_change', cycleIndex, gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net: 0, treasuryAfter: Number(balance?.treasury ?? nation.treasury) };
+  if (!inserted) {
+    const existing = await db.first(sql`SELECT id FROM revenue_cycles WHERE cycle_key=${key}`);
+    if (!existing) {
+      const fresh = await db.first<{ nation_version:number; global_version:number }>(sql`SELECT r.version AS nation_version,g.version AS global_version
+        FROM nation_income_revisions r CROSS JOIN income_global_revision g WHERE r.nation_id=${nation.id} AND g.id=1`);
+      if (!fresh || Number(fresh.nation_version)!==Number(versions.nation_version) || Number(fresh.global_version)!==Number(versions.global_version))
+        throw ApiError.conflict('دارایی یا تنظیمات هم‌زمان تغییر کرد؛ سود دوباره محاسبه می‌شود.');
+    }
+    return { nationId: nation.id, status: 'no_change', cycleIndex, gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net: 0, treasuryAfter: Number(balance?.treasury ?? nation.treasury) };
+  }
   const net = Number(inserted.net_amount);
   return { nationId: nation.id, status: inserted.status === 'skipped' ? 'skipped' : 'credited', cycleIndex,
     gross: grossIncome, tax: taxCost, maintenance: maintenanceCost, net, treasuryAfter: Number(balance?.treasury ?? nation.treasury) };

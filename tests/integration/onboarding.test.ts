@@ -133,10 +133,10 @@ describe('bot onboarding (the real /start flow, offline)', () => {
     expect(inv).toHaveLength(Object.values(STARTER_PACK).reduce((n, items) => n + items.length, 0));
 
     const econ = await first<any>(world.db, `SELECT * FROM nation_economy WHERE nation_id = ?`, nation.id);
-    // درآمد پایه کشور معمولی با تعادل جدید اقتصاد = ۲۵۰k (۱۵۰k کارخانه + ۱۰۰k معدن)
+    // مبالغ پایه ذخیره می‌مانند؛ صنایع اولیه با درآمد ثبت‌شدهٔ واقعی پرداخت می‌شوند.
     expect(Number(econ.factory_income)).toBe(150_000);
     expect(Number(econ.mine_income)).toBe(100_000);
-    expect(Number(econ.gross_income)).toBe(250_000);
+    expect(Number(econ.gross_income)).toBe(90_000_000);
 
     const tx = await first<any>(world.db, `SELECT * FROM transactions WHERE nation_id = ? AND type = 'starter_grant'`, nation.id);
     expect(Number(tx!.amount)).toBe(STARTER_ECONOMY.treasury);

@@ -15,12 +15,22 @@ beforeAll(async()=>{
 afterAll(async()=>{await world.dispose();});
 
 describe('پایگاه، مرز و مجوز واقعی حملهٔ زمینی',()=>{
-  it('بدون مرز مستقیم یا پایگاه فعال حملهٔ زمینی وب و مسیر هدف وجود ندارد',async()=>{
+  it('هدف زمینی نمایش داده می‌شود اما بدون مرز یا پایگاه، اجرای حمله مجاز نیست',async()=>{
     expect(await route()).toBeNull();
     const result=await world.api('POST','/api/war/propose',{token:tokenA,body:{targetNationId:c,attackType:'land'}});
     expect(result.status).toBe(403); expect(String(result.json.error.message)).toContain('هم‌مرز');
     await botCallback(world,A,'atk:type:land');
-    expect(world.sent.some((s)=>s.method==='editMessageText' && JSON.stringify(s.payload.reply_markup).includes(`atk:tgt:land:${c}`))).toBe(false);
+    expect(world.sent.some((s)=>s.method==='editMessageText' && JSON.stringify(s.payload.reply_markup).includes(`atk:tgt:land:${c}`))).toBe(true);
+    await botCallback(world,A,`atk:tgt:land:${c}`);
+    expect(world.sent.some(s=>s.method==='editMessageText' && String(s.payload.text).includes('آرایش حمله'))).toBe(true);
+    // A forged/old equipment draft cannot bypass the route guard at execution.
+    const tank=Number((await first<any>(world.db,`SELECT t.id FROM equipment_templates t JOIN equipment_categories cat ON cat.id=t.category_id WHERE cat.key='tanks' LIMIT 1`))!.id);
+    await run(world.db,`INSERT INTO nation_inventory (nation_id,template_id,quantity) VALUES (?,?,10) ON CONFLICT(nation_id,template_id) DO UPDATE SET quantity=10`,a,tank);
+    await botCallback(world,A,`atktype:qty:land:${c}:${tank}:2`);
+    await botCallback(world,A,`atktype:preview:land:${c}`);
+    await botCallback(world,A,lastInlineCallback(world,`atktype:go:land:${c}:`,A));
+    expect(await all(world.db,`SELECT id FROM missile_strikes WHERE attacker_nation_id=?`,a)).toHaveLength(0);
+    expect(Number((await first<any>(world.db,`SELECT quantity FROM nation_inventory WHERE nation_id=? AND template_id=?`,a,tank))!.quantity)).toBe(10);
   });
   it('درخواست تکراری یک پیام خصوصی دارد و فقط مالک میزبان می‌تواند بپذیرد',async()=>{
     world.sent.length=0; const send=await ask(b);
@@ -93,4 +103,18 @@ describe('پایگاه، مرز و مجوز واقعی حملهٔ زمینی',()
     await botCallback(world,B,`base:accept:${req.id}`);
     expect(Number((await first<any>(world.db,`SELECT COUNT(*) AS n FROM military_bases WHERE host_nation_id=? AND status='active'`,b))!.n)).toBe(2);
   });
+  it('هدف در حال جنگ با مسیر معتبر قابل انتخاب و اجرای ضربهٔ زمینی است',async()=>{
+    expect((await relation())!.status).toBe('active');
+    await run(world.db,`UPDATE nations SET status='at_war' WHERE id=?`,c);
+    world.sent.length=0;await botCallback(world,A,'atk:type:land');
+    expect(world.sent.some(s=>s.method==='editMessageText' && JSON.stringify(s.payload.reply_markup).includes(`atk:tgt:land:${c}`))).toBe(true);
+    await botCallback(world,A,`atk:tgt:land:${c}`);
+    const tank=Number((await first<any>(world.db,`SELECT t.id FROM equipment_templates t JOIN equipment_categories cat ON cat.id=t.category_id WHERE cat.key='tanks' LIMIT 1`))!.id);
+    await botCallback(world,A,`atktype:qty:land:${c}:${tank}:2`);
+    await botCallback(world,A,`atktype:preview:land:${c}`);
+    await botCallback(world,A,lastInlineCallback(world,`atktype:go:land:${c}:`,A));
+    expect(await all(world.db,`SELECT id FROM missile_strikes WHERE attacker_nation_id=? AND defender_nation_id=? AND attack_type='land'`,a,c)).toHaveLength(1);
+    await run(world.db,`UPDATE nations SET status='active' WHERE id=?`,c);
+  });
+
 });

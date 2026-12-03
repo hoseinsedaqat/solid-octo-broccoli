@@ -17,6 +17,7 @@ import { TelegramApi, escapeHtml } from '../bot/telegram';
 import { normalizeAttackType, attackCategoryAllowed, typeMultiplier } from './attackTypeService';
 import { assertWarAttackOpen, warAttackFlagFor } from './warControlService';
 import { loadSettings } from '../core/settings';
+import { planPopulationLoss, populationSnapshot } from './populationService';
 
 export type StrikeReaction = 'air_defense' | 'intercept' | 'jets' | 'radar' | 'counter' | 'none';
 
@@ -82,15 +83,18 @@ export async function createStrike(
   if (attacker.id === targetNationId) throw ApiError.forbidden('حمله به کشور خود امکان‌پذیر نیست.');
   if (attacker.status !== 'active') throw ApiError.forbidden('وضعیت کشور شما اجازه حمله ندارد.');
 
+  const attackType = normalizeAttackType(opts.attackType) ?? 'air';
   const target = await db.first<NationRow>(sql`SELECT * FROM nations WHERE id = ${targetNationId}`);
   if (!target || target.status === 'dissolved') throw ApiError.notFound('کشور هدف یافت نشد.');
-  if (target.status !== 'active') throw ApiError.forbidden('این کشور در وضعیت فعال نیست و نمی‌تواند هدف قرار گیرد.');
+  if (target.status !== 'active' && !(attackType === 'land' && target.status === 'at_war'))
+    throw ApiError.forbidden('این کشور در وضعیت فعال نیست و نمی‌تواند هدف قرار گیرد.');
+  if (attackType === 'land' && !(await db.first(sql`SELECT 1 FROM users WHERE id=${target.owner_user_id} AND status='active'`)))
+    throw ApiError.forbidden('مالک کشور هدف فعال نیست.');
 
   const plan = normalizeAttackPlan(planRaw);
   if (!plan || plan.length === 0) throw ApiError.validation('ابتدا حداقل یک سلاح برای عملیات انتخاب کنید.');
   await validateAttackPlan(db, attacker.id, plan);
 
-  const attackType = normalizeAttackType(opts.attackType) ?? 'air';
   // «کنترل وضعیت جنگ‌ها»: حملهٔ تازه از نوع بسته‌شده رد می‌شود (تاریخچه دست نمی‌خورد)
   assertWarAttackOpen(await loadSettings(db, { force: true }), attackType);
   if (attackType === 'land' && !(await canLandAttack(db, attacker.id, targetNationId))) throw ApiError.forbidden('حمله زمینی فقط به هم‌مرز خود یا هم‌مرز میزبانِ پایگاه فعال ممکن است.');
@@ -131,8 +135,11 @@ export async function createStrike(
                 (SELECT base_id FROM land_attack_routes WHERE attacker_nation_id = ${attacker.id} AND target_nation_id = ${target.id} ORDER BY base_id IS NOT NULL, base_id LIMIT 1)
           WHERE COALESCE((SELECT CASE WHEN json_valid(value) THEN json_extract(value, ${flagPath}) ELSE NULL END
                             FROM game_settings WHERE key = ${GAME_SETTING_KEYS.features}), 1) <> 0
-            AND (SELECT COUNT(*) FROM nations WHERE id IN (${attacker.id}, ${target.id}) AND status = 'active') = 2
-            AND EXISTS (SELECT 1 FROM nations WHERE id = ${attacker.id} AND owner_user_id = ${actor.userId})
+            AND EXISTS (SELECT 1 FROM nations a WHERE a.id=${attacker.id} AND a.status='active' AND a.owner_user_id=${actor.userId})
+            AND EXISTS (SELECT 1 FROM nations d JOIN users u ON u.id=d.owner_user_id
+              WHERE d.id=${target.id} AND d.owner_user_id=${target.owner_user_id}
+                AND (d.status='active' OR (${attackType}='land' AND d.status='at_war'))
+                AND (${attackType}<>'land' OR u.status='active'))
             AND (${attackType} <> 'land' OR EXISTS (SELECT 1 FROM land_attack_routes r WHERE r.attacker_nation_id = ${attacker.id} AND r.target_nation_id = ${target.id}))
             AND EXISTS (
               SELECT 1 FROM bot_flow_states WHERE user_id = ${actor.userId} AND nation_id = ${attacker.id}
@@ -314,20 +321,10 @@ export async function resolveStrike(db: Db, env: Env, strikeId: number, forcedRe
   const resLoss=(key:string)=>Math.min(stockMap.get(key) ?? 0,Math.round((stockMap.get(key) ?? 0)*(0.03+0.22*damageFrac)*(0.8+rng()*0.4)));
   const oilLost=resLoss('oil'), ironLost=resLoss('iron'), goldLost=resLoss('gold');
   const infraDamage=Math.min(0.5,(0.02+0.18*damageFrac)*(0.8+rng()*0.4));
-  const ext=await db.first<{housing_level:number;hospital_level:number;population_lost_total:number}>(sql`SELECT housing_level,hospital_level,population_lost_total FROM nation_state_ext WHERE nation_id=${defender.id}`);
-  const counts=await db.first<{factory_levels:number;mines:number}>(sql`SELECT
-    COALESCE(SUM(CASE WHEN c.key='factories' THEN i.quantity*COALESCE(l.level,1) ELSE 0 END),0) AS factory_levels,
-    COALESCE(SUM(CASE WHEN c.key='mines' THEN i.quantity ELSE 0 END),0) AS mines
-    FROM nation_inventory i JOIN equipment_templates t ON t.id=i.template_id JOIN equipment_categories c ON c.id=t.category_id
-    LEFT JOIN nation_factory_levels l ON l.nation_id=i.nation_id AND l.template_id=t.id WHERE i.nation_id=${defender.id}`);
-  const housing=Math.max(1,Number(ext?.housing_level ?? 1)), hospital=Math.max(1,Number(ext?.hospital_level ?? 1));
-  const previousPopulationLoss=Math.max(0,Number(ext?.population_lost_total ?? 0));
-  const raw=2_200_000+Number(counts?.factory_levels ?? 0)*180_000+Number(counts?.mines ?? 0)*120_000+housing*150_000;
-  const population=Math.min(2_500_000+housing*1_200_000+hospital*300_000,Math.max(100_000,Math.round(raw)-previousPopulationLoss));
-  const populationLost=Math.min(Math.max(0,population-100_000),Math.round(population*(0.004+0.05*damageFrac)*(0.8+rng()*0.4)));
-  // At capacity, account for the excess raw population as well so the reported
-  // loss is reflected by populationState instead of silently disappearing.
-  const populationLossIncrement=populationLost>0?Math.max(0,Math.round(raw)-previousPopulationLoss-(population-populationLost)):0;
+  const population = await populationSnapshot(db, defender);
+  const loss = planPopulationLoss(population,
+    Math.round(population.state.total * (0.004 + 0.05 * damageFrac) * (0.8 + rng() * 0.4)));
+  const populationLost = loss.amount;
   const satisfactionCut=Math.round(3+hit*0.4);
   const counterDamage=reaction==='counter' && counterHave>0?Math.min(Number(attacker.treasury),Math.round(Number(attacker.treasury)*0.03)):0;
   const damageJson=JSON.stringify({cashLost,oilLost,ironLost,goldLost,infraDamage:Math.round(infraDamage*1000)/10,populationLost,satisfactionCut,attackPower:Math.round(attackPower),counterDamage});
@@ -350,12 +347,7 @@ export async function resolveStrike(db: Db, env: Env, strikeId: number, forcedRe
       AND COALESCE((SELECT stock FROM nation_resources WHERE nation_id=${defender.id} AND resource_key='oil'),0)=${stockMap.get('oil') ?? 0}
       AND COALESCE((SELECT stock FROM nation_resources WHERE nation_id=${defender.id} AND resource_key='iron'),0)=${stockMap.get('iron') ?? 0}
       AND COALESCE((SELECT stock FROM nation_resources WHERE nation_id=${defender.id} AND resource_key='gold'),0)=${stockMap.get('gold') ?? 0}
-      AND COALESCE((SELECT housing_level FROM nation_state_ext WHERE nation_id=${defender.id}),1)=${ext?.housing_level ?? 1}
-      AND COALESCE((SELECT hospital_level FROM nation_state_ext WHERE nation_id=${defender.id}),1)=${ext?.hospital_level ?? 1}
-      AND COALESCE((SELECT population_lost_total FROM nation_state_ext WHERE nation_id=${defender.id}),0)=${ext?.population_lost_total ?? 0}
-      AND (SELECT COALESCE(SUM(CASE WHEN c.key='factories' THEN i.quantity*COALESCE(l.level,1) ELSE 0 END),0)
-        FROM nation_inventory i JOIN equipment_templates t ON t.id=i.template_id JOIN equipment_categories c ON c.id=t.category_id
-        LEFT JOIN nation_factory_levels l ON l.nation_id=i.nation_id AND l.template_id=t.id WHERE i.nation_id=${defender.id})=${counts?.factory_levels ?? 0}
+      AND (SELECT population_revision FROM nation_state_ext WHERE nation_id=${defender.id})=${population.revision}
       AND `;
   const stmts=[
     {sql:claim.sql+guard.sql+' RETURNING id',bindings:[...claim.bindings,...guard.bindings]},
@@ -364,8 +356,16 @@ export async function resolveStrike(db: Db, env: Env, strikeId: number, forcedRe
         AND EXISTS(SELECT 1 FROM missile_strikes WHERE id=${strikeId} AND settlement_key=${marker})`,
     sql`INSERT OR IGNORE INTO nation_state_ext(nation_id) SELECT ${defender.id} WHERE EXISTS(SELECT 1 FROM missile_strikes WHERE id=${strikeId} AND settlement_key=${marker})`,
     sql`UPDATE nation_state_ext SET infra_level=MAX(1,infra_level-${Math.max(0,Math.floor(infraDamage*3))}),satisfaction=MAX(5,satisfaction-${satisfactionCut}),
-      population_lost_total=population_lost_total+${populationLossIncrement},updated_at=${at}
+      population_lost_total=population_lost_total+${populationLost},
+      population_admin_losses=population_admin_losses+${loss.adminLosses},updated_at=${at}
       WHERE nation_id=${defender.id} AND EXISTS(SELECT 1 FROM missile_strikes WHERE id=${strikeId} AND settlement_key=${marker})`,
+    // The infrastructure damage advertised in the report is also a real,
+    // repairable site; it is never created if the strike claim rolls back.
+    sql`INSERT INTO nation_damage_sites(nation_id,category,damage_percent,source,source_ref,damaged_at,updated_at)
+      SELECT ${defender.id},'infrastructure',${Math.round(infraDamage*1000)/10},'war',${`strike:${strikeId}`},${at},${at}
+      WHERE EXISTS(SELECT 1 FROM missile_strikes WHERE id=${strikeId} AND settlement_key=${marker})
+      ON CONFLICT(nation_id,category) DO UPDATE SET damage_percent=MIN(100,ROUND(nation_damage_sites.damage_percent+excluded.damage_percent,1)),
+        source=excluded.source,source_ref=excluded.source_ref,updated_at=excluded.updated_at`,
     ...[['oil',oilLost],['iron',ironLost],['gold',goldLost]].map(([key,lost])=>sql`UPDATE nation_resources SET stock=stock-${lost},updated_at=${at}
       WHERE nation_id=${defender.id} AND resource_key=${key} AND EXISTS(SELECT 1 FROM missile_strikes WHERE id=${strikeId} AND settlement_key=${marker})`),
     sql`INSERT INTO transactions(uuid,nation_id,type,amount,balance_before,balance_after,currency,idempotency_key,reference_type,reference_id,counterparty_nation_id,reason,created_at)

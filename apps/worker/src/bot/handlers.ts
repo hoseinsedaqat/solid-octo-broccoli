@@ -61,6 +61,7 @@ import { handleResourceCallback } from './resources';
 import { handleExerciseCallback } from './exercises';
 import { handlePackText } from './adminPacks';
 import { handleAdminFinanceText } from './adminFinance';
+import { handleAdminPopulationText } from './adminPopulation';
 import { handleBaseCallback } from './bases';
 import { handleBlockadeCallback, handleBlockadeText } from './blockades';
 
@@ -265,6 +266,14 @@ async function handleUserMessage(ctx: BotCtx, message: TgMessage, updateId: numb
       return { handled: 'finance:forbidden' };
     }
     return handleAdminFinanceText(ctx, { userId: identity.userId, telegramId: from.id }, message.chat.id, flow.state, flow.data, text);
+  }
+  if (flow?.state === 'adminpop:input') {
+    if (!isAdmin(identity.role) || !(await isPrimaryAdmin(ctx,ctx.db,from.id))) {
+      await clearFlow(ctx.db,identity.userId);
+      await ctx.tg.sendMessage(message.chat.id,'این بخش فقط برای مدیر اصلی است.');
+      return {handled:'adminpop:forbidden'};
+    }
+    return handleAdminPopulationText(ctx,{userId:identity.userId,telegramId:from.id},message.chat.id,flow.data,text);
   }
   if (flow?.state === 'pack:edit_input') {
     if (!isAdmin(identity.role) || !(await isPrimaryAdmin(ctx, ctx.db, from.id))) {
@@ -1055,32 +1064,47 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         await confirmPurchaseAsk(ctx, chatId, messageId, identity.userId, Number(rest[0]), Number(rest[1]));
         await answer();
         return { handled: 'buy' };
+      case 'shopcancel': {
+        const token = String(rest[0] ?? '');
+        if (!/^[a-z0-9]{16}$/.test(token)) throw ApiError.validation('پیش‌نمایش نامعتبر است.');
+        await ctx.db.run(sql`DELETE FROM bot_flow_states WHERE user_id=${identity.userId} AND state='shop:confirm'
+          AND json_valid(data) AND json_extract(data,'$.token')=${token}`);
+        await ctx.tg.editMessageText(chatId, messageId, '❌ سفارش لغو شد.', backButton());
+        await answer('سفارش لغو شد.');
+        return { handled: 'shop:cancel' };
+      }
       case 'bought': {
-        const nation = await currentNation(ctx, identity.userId);
-        if (!nation) throw ApiError.forbidden('ابتدا کشور بسازید.');
+        const token = String(rest[0] ?? '');
+        if (!/^[a-z0-9]{16}$/.test(token) || rest.length !== 1) throw ApiError.conflict('این دکمه قدیمی است؛ سفارش تازه باز کنید.');
+        const flow = await ctx.db.first<{ nation_id:number; data:string }>(sql`SELECT nation_id,data FROM bot_flow_states
+          WHERE user_id=${identity.userId} AND state='shop:confirm' AND (expires_at IS NULL OR expires_at>${nowSeconds()})
+            AND json_valid(data) AND json_extract(data,'$.token')=${token}`);
+        if (!flow) {
+          const old = await ctx.db.first(sql`SELECT id FROM transactions WHERE created_by_user_id=${identity.userId}
+            AND idempotency_key='buy:' || nation_id || ':tgshop:' || ${token}`);
+          if (old) { await answer('این خرید قبلاً ثبت شده و دوباره کسر نشد.'); return {handled:'purchase:replay'}; }
+          throw ApiError.conflict('پیش‌نمایش منقضی شده یا متعلق به شما نیست؛ سفارش تازه باز کنید.');
+        }
+        const draft = safeJson(flow.data);
+        const nation = await loadNationOwnedBy(ctx.db, identity.userId, Number(flow.nation_id));
+        if (!nation || nation.id !== Number(flow.nation_id)) {
+          console.error('[shop.purchase] preview_owner_changed', { nationId:Number(flow.nation_id), userId:identity.userId });
+          throw ApiError.forbidden('مالک کشورِ این سفارش تغییر کرده است.');
+        }
         const result = await purchase(
-          ctx.db,
-          nation,
-          { templateId: Number(rest[0]), quantity: Number(rest[1]), idempotencyKey: `tg${updateId}` },
-          ctx.settings,
-          { userId: identity.userId, telegramId: from.id },
-          ctx.env.BOT_TOKEN,
+          ctx.db, nation,
+          { templateId:Number(draft.templateId), quantity:Number(draft.quantity), idempotencyKey:`tgshop:${token}`,
+            confirmation:{ token, unitPrice:Number(draft.unitPrice) } },
+          ctx.settings, { userId:identity.userId, telegramId:from.id }, ctx.env.BOT_TOKEN,
         );
-        await ctx.tg.editMessageText(
-          chatId,
-          messageId,
-          [
-            `🛒 <b>خرید انجام شد</b>${result.duplicate ? ' (تکراری — اعمال نشد)' : ''}`,
-            `${result.quantity.toLocaleString('en-US')} عدد ${escapeHtml(result.nameFa)}`,
-            statLine('قیمت واحد', coins(result.unitPrice)),
-            statLine('مبلغ کل', coins(result.totalCost)),
-            statLine('موجودی جدید', formatNumber(result.newQuantity)),
-            statLine('خزانه', coins(result.treasuryAfter)),
-          ].join('\n'),
-          backButton(),
-        );
+        await ctx.tg.editMessageText(chatId,messageId,[
+          `🛒 <b>خرید انجام شد</b>${result.duplicate ? ' (تکراری — اعمال نشد)' : ''}`,
+          `${result.quantity.toLocaleString('en-US')} عدد ${escapeHtml(result.nameFa)}`,
+          statLine('قیمت واحد',coins(result.unitPrice)), statLine('مبلغ کل',coins(result.totalCost)),
+          statLine('موجودی جدید',formatNumber(result.newQuantity)), statLine('خزانه',coins(result.treasuryAfter)),
+        ].join('\n'),backButton());
         await answer();
-        return { handled: 'purchase' };
+        return { handled:'purchase' };
       }
       case 'war': {
         if (rest[0] === 'list') {
@@ -1380,6 +1404,7 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         }
         const sub = rest[0];
         if (sub === 'home') {
+          await ctx.db.run(sql`DELETE FROM bot_flow_states WHERE user_id=${identity.userId} AND state='build:confirm'`);
           await editBuildingsHome(ctx, chatId, messageId, nation);
           await answer();
           return { handled: 'build:home' };
@@ -1390,20 +1415,30 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
             await answer('سازه نامعتبر است.', true);
             return { handled: 'build:ask:bad' };
           }
-          const state = await buildState(ctx.db, nation, nowSeconds(), ctx.env);
-          const built = Boolean(state.buildings.find((x) => x.key === b.key)?.built);
-          const incomeLine = 'dailyIncome' in b ? `درآمد روزانه: <b>+${fmt(b.dailyIncome)}$</b> (پس از تکمیل به درآمد ملی افزوده می‌شود)` : null;
-          const text = built
-            ? `${b.emoji} <b>${b.nameFa}</b>\n\n✅ این سازه قبلاً ساخته شده است.${incomeLine ? '\n' + incomeLine : ''}`
-            : [`${b.emoji} <b>${b.nameFa}</b>`, '', escapeHtml(b.descFa), '', `هزینه: <b>${fmt(b.cost)}$</b>`, ...(incomeLine ? [incomeLine] : []), '', 'ساخته شود؟'].join('\n');
-          const rows: KeyboardRow<InlineKeyboardButton>[] = built
-            ? [[{ text: '⬅️ بازگشت', callback_data: 'build:home' }]]
-            : [
-                [
-                  { text: '✅ تأیید و ساخت', callback_data: `build:go:${b.key}` },
-                  { text: '❌ انصراف', callback_data: 'build:home' },
-                ],
-              ];
+          const now = nowSeconds();
+          const state = await buildState(ctx.db, nation, now, ctx.env);
+          const view = state.buildings.find((x) => x.key === b.key);
+          if (!view || view.activeProjectId || view.nextAction === 'max') {
+            await answer(view?.activeProjectId ? 'این سازه در حال ساخت یا ارتقاست.' : 'این سازه به حداکثر سطح رسیده است.', true);
+            return {handled:'build:ask:unavailable'};
+          }
+          const token = randomToken(16);
+          await ctx.db.run(sql`INSERT INTO bot_flow_states(user_id,state,nation_id,data,updated_at,expires_at)
+            VALUES (${identity.userId},'build:confirm',${nation.id},${JSON.stringify({token,key:b.key,level:view.level,cost:view.nextCost})},${now},${now+900})
+            ON CONFLICT(user_id) DO UPDATE SET state=excluded.state,nation_id=excluded.nation_id,data=excluded.data,
+              updated_at=excluded.updated_at,expires_at=excluded.expires_at`);
+          const incomeLines = 'dailyIncome' in b ? [
+            `درآمد روزانه${view.built ? ' فعلی' : ''}: <b>${fmt(b.dailyIncome * Math.max(1, view.level))}$</b>`,
+            ...(view.built ? [`درآمد پس از تکمیل: <b>${fmt(b.dailyIncome * (view.level+1))}$</b>`] : []),
+          ] : [];
+          const text = [ `${b.emoji} <b>${escapeHtml(b.nameFa)}</b>`, '', escapeHtml(b.descFa), '',
+            `سطح فعلی: <b>${view.level}</b> → سطح بعدی: <b>${view.level+1}</b>`,
+            `هزینهٔ ${view.built ? 'ارتقا' : 'ساخت'}: <b>${fmt(view.nextCost)}$</b>`, ...incomeLines, '',
+            'تغییر تنها پس از پایان پروژه فعال می‌شود. تأیید می‌کنید؟'].join('\n');
+          const rows: KeyboardRow<InlineKeyboardButton>[] = [[
+            {text:view.built ? '✅ تأیید ارتقا' : '✅ تأیید و ساخت',callback_data:`build:go:${b.key}:${token}`},
+            {text:'❌ انصراف',callback_data:'build:home'},
+          ]];
           await ctx.tg.editMessageText(chatId, messageId, text, rows);
           await answer();
           return { handled: 'build:ask' };
@@ -1411,7 +1446,15 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
         if (sub === 'go') {
           const key = String(rest[1] ?? '');
           try {
-            const res = await construct(ctx.db, nation, key, nowSeconds(), buildSpeed(ctx.env), ctx.env);
+            const token = String(rest[2] ?? '');
+            if (!/^[a-z0-9]{16}$/.test(token)) throw ApiError.conflict('این دکمه قدیمی است؛ دوباره پیش‌نمایش بگیرید.');
+            const flow = await ctx.db.first<{data:string}>(sql`SELECT data FROM bot_flow_states WHERE user_id=${identity.userId}
+              AND nation_id=${nation.id} AND state='build:confirm' AND (expires_at IS NULL OR expires_at>${nowSeconds()})
+              AND json_valid(data) AND json_extract(data,'$.token')=${token} AND json_extract(data,'$.key')=${key}`);
+            if (!flow) throw ApiError.conflict('پیش‌نمایش منقضی شده یا قبلاً استفاده شده است.');
+            const draft = safeJson(flow.data);
+            const res = await construct(ctx.db, nation, key, nowSeconds(), buildSpeed(ctx.env), ctx.env,
+              {userId:identity.userId,token,expectedLevel:Number(draft.level),expectedCost:Number(draft.cost)});
             const doneLine = res.completed
               ? res.kind === 'build'
                 ? `🏗️ <b>${escapeHtml(res.building.nameFa)}</b> ساخته شد!`
@@ -1639,6 +1682,12 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           await answer();
           return { handled: 'atk:type' };
         }
+        if (sub === 'page') {
+          if (rest[1] !== 'land') { await answer('صفحه نامعتبر است.', true); return {handled:'atk:page:bad'}; }
+          if (await warTypeClosedGuard(ctx,chatId,messageId,answer,'land')) return {handled:'atk:page:closed'};
+          await sendAttackTargetGrid(ctx,chatId,nation.id,'land',{editMessageId:messageId,offset:Number(rest[2] ?? 0)});
+          await answer(); return {handled:'atk:page'};
+        }
         if (sub === 'tgt') {
           const t = normalizeAttackType(rest[1]);
           const targetIdNum = Number(rest[2]);
@@ -1647,7 +1696,8 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
             return { handled: 'atk:tgt:bad' };
           }
           if (await warTypeClosedGuard(ctx, chatId, messageId, answer, t)) return { handled: `atk:tgt:${t}:closed` };
-          await sendAttackTargetConfirm(ctx, chatId, messageId, t, targetIdNum);
+          if (t === 'land') await renderTypedAttackPlanPicker(ctx,chatId,messageId,identity.userId,nation,t,targetIdNum);
+          else await sendAttackTargetConfirm(ctx, chatId, messageId, t, targetIdNum);
           await answer();
           return { handled: 'atk:tgt' };
         }
@@ -2127,8 +2177,8 @@ async function handleCallback(ctx: BotCtx, cb: TgCallbackQuery, updateId: number
           return { handled: 'gov:set' };
         }
         if (rest[0] === 'confirm') {
-          await applyGovernment(ctx, chatId, identity.userId, decodeURIComponent(String(rest[1] ?? '')), { editMessageId: messageId });
-          await answer('حکومت ثبت شد ✅');
+          const changed = await applyGovernment(ctx, chatId, identity.userId, decodeURIComponent(String(rest[1] ?? '')), String(rest[2] ?? ''), { editMessageId: messageId });
+          await answer(changed ? 'حکومت ثبت شد ✅' : 'تغییری لازم نبود.');
           return { handled: 'gov:confirm' };
         }
         await answer('دستور ناشناخته', true);
@@ -3132,8 +3182,11 @@ async function warTypeClosedGuard(ctx: BotCtx, chatId: number, messageId: number
 }
 
 async function renderTypedAttackPlanPicker(ctx: BotCtx, chatId: number, messageId: number, userId: number, nation: NationRow, attackType: AttackType, targetId: number) {
-  const target = await ctx.db.first<{ flag: string; name: string }>(sql`SELECT flag, name FROM nations WHERE id = ${targetId} AND status = 'active'`);
-  if (!target) throw ApiError.notFound('کشور هدف یافت نشد.');
+  const target = attackType === 'land'
+    ? await ctx.db.first<{ flag:string; name:string }>(sql`SELECT n.flag,n.name FROM nations n JOIN users u ON u.id=n.owner_user_id
+        WHERE n.id=${targetId} AND n.id<>${nation.id} AND n.status IN ('active','at_war') AND u.status='active'`)
+    : await ctx.db.first<{ flag:string; name:string }>(sql`SELECT flag,name FROM nations WHERE id=${targetId} AND status='active'`);
+  if (!target) throw ApiError.notFound('کشور هدف فعال یا دارای مالک نیست.');
   const units = await ownedTypedOffenseUnits(ctx.db, nation.id, attackType);
   const draft = await loadAttackDraft(ctx.db, userId);
   const plan = draft && draft.targetNationId === targetId && draft.attackType === attackType ? draft.plan : [];
@@ -3164,7 +3217,7 @@ async function renderTypedAttackPlanPicker(ctx: BotCtx, chatId: number, messageI
     rows.push([{ text: `✅ ادامه و پیش‌نمایش حملهٔ ${typeLabel(attackType)}`, callback_data: `atktype:preview:${attackType}:${targetId}` }]);
     rows.push([{ text: '🗑 پاک کردن آرایش', callback_data: `atktype:clear:${attackType}:${targetId}` }]);
   }
-  rows.push([{ text: '⬅️ بازگشت', callback_data: `atk:confirm:${attackType}:${targetId}` }]);
+  rows.push([{ text:'⬅️ بازگشت', callback_data:attackType === 'land' ? 'atk:type:land' : `atk:confirm:${attackType}:${targetId}` }]);
   await ctx.tg.editMessageText(
     chatId,
     messageId,
@@ -3407,7 +3460,7 @@ async function renderShopItem(ctx: BotCtx, chatId: number, messageId: number, us
   if (!item) throw ApiError.notFound('تجهیزات یافت نشد.');
   const price = item.price === null ? null : Number(item.price);
   // Old or forged callbacks must not display a purchase action for an item
-  // that is no longer offered, is disabled, or is locked to a higher tier.
+  // that is no longer offered or has been disabled.
   const category = await listCategoryItems(ctx.db, nation, String(item.cat), ctx.settings);
   const available = category.items.find((entry) => entry.templateId === templateId);
   const disabledReason = available?.disabledReason ?? (available ? null : 'این کالا غیرفعال است یا فروش آن متوقف شده است.');
@@ -3448,10 +3501,17 @@ async function confirmPurchaseAsk(ctx: BotCtx, chatId: number, messageId: number
   if (item.price === null) throw ApiError.validation('قیمت این تجهیزات هنوز تعیین نشده است.');
   const total = item.price * quantity;
   if (total > nation.treasury) throw ApiError.insufficientFunds(`موجودی خزانه کافی نیست (نیاز: ${coins(total)}).`);
+  const token = randomToken(16);
+  const at = nowSeconds();
+  await ctx.db.run(sql`INSERT INTO bot_flow_states(user_id,state,nation_id,data,updated_at,expires_at)
+    VALUES (${userId},'shop:confirm',${nation.id},${JSON.stringify({token,templateId,quantity,unitPrice:Number(item.price)})},${at},${at+900})
+    ON CONFLICT(user_id) DO UPDATE SET state=excluded.state,nation_id=excluded.nation_id,data=excluded.data,
+      updated_at=excluded.updated_at,expires_at=excluded.expires_at`);
   const summary = [
     '🧾 <b>خلاصه سفارش</b>',
     '',
-    statLine('تجهیز', String(item.name_fa)),
+    statLine('کشور', `${nation.flag} ${escapeHtml(nation.name)}`),
+    statLine('تجهیز', escapeHtml(String(item.name_fa))),
     statLine('تعداد', `${formatNumber(quantity)} ${item.unit_fa}`),
     statLine('قیمت واحد', coins(item.price)),
     statLine('مبلغ کل', coins(total)),
@@ -3461,8 +3521,8 @@ async function confirmPurchaseAsk(ctx: BotCtx, chatId: number, messageId: number
     'با تأیید، مبلغ از خزانه کسر و تجهیزات به انبار اضافه می‌شود.',
   ].join('\n');
   await ctx.tg.editMessageText(chatId, messageId, summary, [
-    [{ text: '✅ تأیید و پرداخت', callback_data: `bought:${templateId}:${quantity}` }],
-    [{ text: '❌ انصراف', callback_data: `item:${templateId}:0` }],
+    [{ text: '✅ تأیید و پرداخت', callback_data: `bought:${token}` }],
+    [{ text: '❌ انصراف', callback_data: `shopcancel:${token}` }],
   ]);
 }
 
@@ -3707,7 +3767,7 @@ function buildingsScreenText(state: Awaited<ReturnType<typeof buildState>>): str
     ...(state.cities ? [`🏙️ شهرها: <b>${state.cities.used} از ${state.cities.capacity}</b> — درآمد: <b>${fmt(state.cities.dailyIncome)}$</b>/روز`] : []),
     ...projectLines,
     '',
-    'پروژه‌های ملی (فرودگاه، بندر، دانشگاه و…) درآمد روزانه دارند و درآمد روزانه از لحظهٔ تکمیل به خزانهٔ شما افزوده می‌شود.',
+    'پروژه‌های ملی پس از تکمیل درآمد روزانه دارند؛ سود در پایان چرخه به خزانه واریز می‌شود.',
     '',
     'برای ساخت یا ارتقای یک سازه، دکمهٔ آن را بزنید:',
   ].join('\n');
@@ -3720,7 +3780,7 @@ function buildingsRows(state: Awaited<ReturnType<typeof buildState>>): KeyboardR
       : {
           text: b.built
             ? b.dailyIncome
-              ? `${b.emoji} ${b.nameFa} ✅ +${fmt(b.dailyIncome)}$/روز`
+              ? `${b.emoji} ${b.nameFa} · سطح ${b.level} · ${fmt(b.dailyIncome)}$/روز${b.nextAction === 'upgrade' ? ` · ارتقا ${fmt(b.nextCost)}$` : ' · حداکثر'}`
               : b.nextAction === 'upgrade'
                 ? `${b.emoji} ${b.nameFa} ✅ سطح ${b.level} — ارتقا ${fmt(b.nextCost)}$`
                 : `${b.emoji} ${b.nameFa} ✅ حداکثر سطح`

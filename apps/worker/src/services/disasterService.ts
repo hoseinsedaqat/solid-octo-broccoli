@@ -3,12 +3,10 @@ import { sql } from '../core/sql';
 import { nowSeconds } from '../core/format';
 import { ApiError } from '../core/errors';
 import type { NationRow } from '../db/queries';
-import { ensureNationExt } from '../db/queries';
 import { mulberry32 } from '../game-engine/battle';
 import { publishToChannel } from './channelService';
-import { populationState } from './populationService';
-import { audit } from './auditService';
-import { applyStructuralDamage } from './reconstructionService';
+import { planPopulationLoss, populationSnapshot } from './populationService';
+import { uuid } from '../core/ids';
 import type { Env } from '../types';
 
 export interface DisasterTypeDef {
@@ -120,11 +118,14 @@ export async function applyDisaster(
   const profile = DISASTER_PROFILES[def.type] ?? DEFAULT_PROFILE;
   void opts.seed; // نگه‌داشته‌شده برای سازگاری API — شدت تصادفی را فراخواننده (کران/ادمین) تعیین می‌کند
 
-  const ext = await ensureNationExt(db, nation.id);
-  const pop = await populationState(db, nation);
+  // Re-read the live nation and take one revision-checked population snapshot.
+  const current = await db.first<NationRow>(sql`SELECT * FROM nations WHERE id=${nation.id}`);
+  if (!current || !['active', 'at_war'].includes(current.status)) throw ApiError.conflict('کشور فعال نیست.');
+  nation = current;
+  const pop = await populationSnapshot(db, nation);
   // وضعیت کشور: پایداری و رضایت بالاتر → خسارت کمتر؛ همه‌جا در بازهٔ ۴ تا ۷٪
-  const stability = Number((ext as { stability?: number })?.stability ?? 85);
-  const satisfaction = Number((ext as { satisfaction?: number })?.satisfaction ?? 85);
+  const stability = pop.stability;
+  const satisfaction = pop.satisfaction;
   const stateFactor = clamp01(1 + (70 - (stability + satisfaction) / 2) / 150);
   const pct = (weight: number) => clampPct(severity * weight * stateFactor);
 
@@ -153,91 +154,98 @@ export async function applyDisaster(
   const diamondLost = resourceLosses.get('diamond') ?? 0;
 
   // زیرساخت: کارخانه‌ها و معادن واقعی انبار — floor تضمین می‌کند خسارت هرگز از ۷٪ بیشتر نشود
-  const factoryRows = await db.all<{ template_id: number; name_fa: string; quantity: number }>(
-    sql`SELECT i.template_id, t.name_fa, i.quantity
+  const factoryRows = await db.all<{ template_id: number; name_fa: string; quantity: number; category_key: string; level: number }>(
+    sql`SELECT i.template_id, t.name_fa, i.quantity, c.key AS category_key, COALESCE(l.level,1) AS level
           FROM nation_inventory i
           JOIN equipment_templates t ON t.id = i.template_id
           JOIN equipment_categories c ON c.id = t.category_id
+          LEFT JOIN nation_factory_levels l ON l.nation_id=i.nation_id AND l.template_id=i.template_id
          WHERE i.nation_id = ${nation.id} AND c.key IN ('factories','mines')`,
   );
   const equipmentLosses: { templateId: number; nameFa: string; quantity: number }[] = [];
   const equipmentUnitsLost: { templateId: number; units: number }[] = [];
+  let removedFactoryLevels = 0, removedMines = 0;
   for (const row of factoryRows) {
     const units = Math.floor(Number(row.quantity) * (infrastructurePct / 100));
     if (units > 0) {
       equipmentLosses.push({ templateId: Number(row.template_id), nameFa: String(row.name_fa), quantity: units });
       equipmentUnitsLost.push({ templateId: Number(row.template_id), units });
+      if (row.category_key === 'factories') removedFactoryLevels += units * Math.max(1, Number(row.level));
+      else removedMines += units;
     }
   }
   const industryLost = infrastructurePct;
 
-  // جمعیت: عدد مشتق‌شده — تلفات در population_lost_total ذخیره و از آن کسر می‌شود
-  const populationLost = Math.floor(pop.total * (populationPct / 100));
+  // Explicit deaths are calculated from the live population and allocated
+  // after the simultaneous loss of factories/mines. This prevents a capacity
+  // cap or industry-dependent base from masking the reported human loss.
+  const populationLoss = planPopulationLoss(pop, Math.floor(pop.state.total * populationPct / 100),
+    { factoryLevels: removedFactoryLevels, mines: removedMines });
+  const populationLost = populationLoss.amount;
   const incomeCut = incomePct;
-  const satisfactionCut = Math.round(2 + severity * 0.9); // ~۶ تا ۸ امتیاز
-  const stabilityCut = Math.round(2 + severity * 0.7);    // ~۵ تا ۷ امتیاز
+  const satisfactionCut = Math.round(2 + severity * 0.9);
+  const stabilityCut = Math.round(2 + severity * 0.7);
+  const at = nowSeconds(), label = severityLabel(severity), key = uuid();
+  const stockSnapshot = JSON.stringify(resourceRows.map((r) => ({ key: r.resource_key, stock: Number(r.stock) })));
+  const after = JSON.stringify({ type: def.type, severity, cashLost, oilLost, ironLost, goldLost,
+    industryLost, populationLost, equipmentLost: equipmentLosses });
 
-  const at = nowSeconds();
-  const label = severityLabel(severity);
-
-  const sets = [sql`UPDATE nations SET treasury = MAX(0, treasury - ${cashLost}), updated_at = ${at} WHERE id = ${nation.id}`];
-  for (const [key, lost] of resourceLosses) {
-    sets.push(sql`UPDATE nation_resources SET stock = MAX(0, stock - ${lost}), updated_at = ${at} WHERE nation_id = ${nation.id} AND resource_key = ${key}`);
-  }
-  for (const item of equipmentUnitsLost) {
-    sets.push(sql`UPDATE nation_inventory SET quantity = quantity - ${item.units}, updated_at = ${at} WHERE nation_id = ${nation.id} AND template_id = ${item.templateId}`);
-  }
-  sets.push(sql`DELETE FROM nation_inventory WHERE nation_id = ${nation.id} AND quantity <= 0`);
-  sets.push(
-    sql`UPDATE nation_state_ext
-           SET satisfaction = MAX(5, satisfaction - ${satisfactionCut}),
-               stability = MAX(5, stability - ${stabilityCut}),
-               population_lost_total = population_lost_total + ${populationLost},
-               last_disaster_at = ${at},
-               last_disaster_type = ${def.type},
-               updated_at = ${at}
-         WHERE nation_id = ${nation.id}`,
-  );
-  await db.batch(sets);
-
-  const row = await db.first<{ id: number }>(
-    sql`INSERT INTO disasters (nation_id, type, name_fa, emoji, severity_percent, severity_label,
-                                cash_lost, oil_lost, iron_lost, gold_lost, gas_lost, uranium_lost, diamond_lost,
-                                industry_lost, population_lost, income_cut, is_manual, created_by_user_id, created_at,
-                                resources_json, equipment_lost_json)
-         VALUES (${nation.id}, ${def.type}, ${def.nameFa}, ${def.emoji}, ${severity}, ${label},
-                 ${cashLost}, ${oilLost}, ${ironLost}, ${goldLost}, ${gasLost}, ${uraniumLost}, ${diamondLost},
-                 ${Math.round(industryLost * 10) / 10}, ${populationLost},
-                 ${Math.round(incomeCut * 10) / 10}, ${opts.isManual ? 1 : 0}, ${opts.createdByUserId ?? null}, ${at},
-                 ${JSON.stringify(Object.fromEntries(resourceLosses))}, ${JSON.stringify(equipmentLosses)})
-         RETURNING id`,
-  );
-  const id = Number(row?.id ?? 0);
-
-  // خسارت ساختاری برای «بازسازی کشور» — همین خسارت واقعی است که بخش بازسازی را فعال می‌کند
+  // The disaster row is the transition claim. Assets, casualty accounting,
+  // reconstruction sites and audit all refer to its unique key and commit in
+  // the same D1 batch. Any stale input rejects the entire operation.
+  const sets = [sql`INSERT INTO disasters (nation_id,type,name_fa,emoji,severity_percent,severity_label,
+      cash_lost,oil_lost,iron_lost,gold_lost,gas_lost,uranium_lost,diamond_lost,
+      industry_lost,population_lost,income_cut,is_manual,created_by_user_id,created_at,
+      resources_json,equipment_lost_json,operation_key)
+    SELECT n.id,${def.type},${def.nameFa},${def.emoji},${severity},${label},${cashLost},${oilLost},${ironLost},${goldLost},
+      ${gasLost},${uraniumLost},${diamondLost},${Math.round(industryLost * 10) / 10},${populationLost},
+      ${Math.round(incomeCut * 10) / 10},${opts.isManual ? 1 : 0},${opts.createdByUserId ?? null},${at},
+      ${JSON.stringify(Object.fromEntries(resourceLosses))},${JSON.stringify(equipmentLosses)},${key}
+    FROM nations n JOIN nation_state_ext e ON e.nation_id=n.id
+    WHERE n.id=${nation.id} AND n.owner_user_id=${nation.owner_user_id} AND n.status IN ('active','at_war')
+      AND n.treasury=${nation.treasury} AND e.population_revision=${pop.revision}
+      AND e.satisfaction=${satisfaction} AND e.stability=${stability}
+      AND (${opts.isManual ? 1 : 0}=1 OR e.last_disaster_at IS NULL OR e.last_disaster_at<${at-6*3600})
+      AND (SELECT COUNT(*) FROM nation_resources r WHERE r.nation_id=n.id)=json_array_length(${stockSnapshot})
+      AND NOT EXISTS (SELECT 1 FROM json_each(${stockSnapshot}) j LEFT JOIN nation_resources r
+        ON r.nation_id=n.id AND r.resource_key=json_extract(j.value,'$.key')
+        WHERE r.resource_key IS NULL OR r.stock<>json_extract(j.value,'$.stock'))
+    RETURNING id`];
+  sets.push(sql`UPDATE nations SET treasury=treasury-${cashLost},updated_at=${at} WHERE id=${nation.id}
+    AND EXISTS(SELECT 1 FROM disasters WHERE operation_key=${key})`);
+  for (const [resource, lost] of resourceLosses) sets.push(sql`UPDATE nation_resources SET stock=stock-${lost},updated_at=${at}
+    WHERE nation_id=${nation.id} AND resource_key=${resource} AND EXISTS(SELECT 1 FROM disasters WHERE operation_key=${key})`);
+  for (const item of equipmentUnitsLost) sets.push(sql`UPDATE nation_inventory SET quantity=quantity-${item.units},updated_at=${at}
+    WHERE nation_id=${nation.id} AND template_id=${item.templateId} AND EXISTS(SELECT 1 FROM disasters WHERE operation_key=${key})`);
+  sets.push(sql`DELETE FROM nation_inventory WHERE nation_id=${nation.id} AND quantity<=0
+    AND EXISTS(SELECT 1 FROM disasters WHERE operation_key=${key})`);
+  sets.push(sql`UPDATE nation_state_ext SET satisfaction=MAX(5,satisfaction-${satisfactionCut}),
+    stability=MAX(5,stability-${stabilityCut}),population_lost_total=population_lost_total+${populationLost},
+    population_admin_losses=population_admin_losses+${populationLoss.adminLosses},last_disaster_at=${at},
+    last_disaster_type=${def.type},updated_at=${at}
+    WHERE nation_id=${nation.id} AND EXISTS(SELECT 1 FROM disasters WHERE operation_key=${key})`);
   const structural = [
-    { category: 'factories', percent: infrastructurePct * 3 },
-    { category: 'infrastructure', percent: infrastructurePct * 2.2 },
-    { category: 'roads', percent: infrastructurePct * 1.6 },
-    { category: 'power_plants', percent: infrastructurePct * 2 },
-    { category: 'hospitals', percent: infrastructurePct * 1.5 },
-    { category: 'cities', percent: infrastructurePct * 2 },
-    { category: 'farmland', percent: infrastructurePct * 1.5 },
+    { category:'factories', percent:infrastructurePct*3 }, { category:'infrastructure', percent:infrastructurePct*2.2 },
+    { category:'roads', percent:infrastructurePct*1.6 }, { category:'power_plants', percent:infrastructurePct*2 },
+    { category:'hospitals', percent:infrastructurePct*1.5 }, { category:'cities', percent:infrastructurePct*2 },
+    { category:'farmland', percent:infrastructurePct*1.5 },
   ];
-  try {
-    await applyStructuralDamage(db, nation.id, structural, 'disaster', id > 0 ? String(id) : def.type, at);
-  } catch (err) {
-    console.error('[disaster] ثبت خسارت ساختاری (بازسازی کشور) ناموفق بود:', err instanceof Error ? err.message : err);
+  for (const site of structural) {
+    const percent = Math.round(Math.min(100,Math.max(0,site.percent))*10)/10;
+    if (percent <= 0) continue;
+    sets.push(sql`INSERT INTO nation_damage_sites(nation_id,category,damage_percent,source,source_ref,damaged_at,updated_at)
+      SELECT ${nation.id},${site.category},${percent},'disaster',CAST(id AS TEXT),${at},${at} FROM disasters WHERE operation_key=${key}
+      ON CONFLICT(nation_id,category) DO UPDATE SET damage_percent=MIN(100,ROUND(nation_damage_sites.damage_percent+excluded.damage_percent,1)),
+        source=excluded.source,source_ref=excluded.source_ref,updated_at=excluded.updated_at`);
   }
-
-  await audit(db, {
-    actor: opts.createdByUserId != null ? { userId: opts.createdByUserId, telegramId: 0 } : null,
-    action: opts.isManual ? 'disaster.manual' : 'disaster.auto',
-    targetType: 'nation',
-    targetId: nation.id,
-    after: { type: def.type, severity, cashLost, oilLost, ironLost, goldLost, industryLost, populationLost, equipmentLost: equipmentLosses },
-    reason: def.nameFa,
-  });
+  sets.push(sql`INSERT INTO audit_logs(actor_user_id,actor_telegram_id,action,target_type,target_id,after_json,reason,created_at)
+    SELECT ${opts.createdByUserId ?? null},(SELECT telegram_user_id FROM users WHERE id=${opts.createdByUserId ?? null}),
+      ${opts.isManual ? 'disaster.manual' : 'disaster.auto'},'nation',nation_id,${after},${def.nameFa},${at}
+    FROM disasters WHERE operation_key=${key}`);
+  const result = await db.batch(sets);
+  const inserted = result[0]?.results?.[0] as { id:number } | undefined;
+  if (!inserted) throw ApiError.conflict('جمعیت، دارایی یا وضعیت کشور هم‌زمان تغییر کرد؛ دوباره تلاش کنید.');
+  const id = Number(inserted.id);
 
   if (opts.settings) {
     try {
@@ -252,7 +260,10 @@ export async function applyDisaster(
   }
 
   const text = formatDisasterChannel(def, severity, label, nation, { cashLost, oilLost, ironLost, goldLost, gasLost, uraniumLost, diamondLost, industryLost, populationLost, incomeCut, equipmentLosses });
-  await publishToChannel(db, env, { kind: 'event', title: `${def.emoji} بلای طبیعی!`, body: text, nationId: nation.id });
+  // The damage is already committed. A later feed or network failure must not
+  // be reported as a failed disaster, which could prompt a second application.
+  try { await publishToChannel(db, env, { kind: 'event', title: `${def.emoji} بلای طبیعی!`, body: text, nationId: nation.id }); }
+  catch (err) { console.error('[disaster] post-commit announcement failed:', err instanceof Error ? err.message : err); }
 
   return {
     id,

@@ -58,7 +58,8 @@ export function adminPanelRows(primary = true): KeyboardRow<InlineKeyboardButton
     [btn('🌪️ مدیریت خسارات', 'adm:disasters'), btn('⚙️ تنظیمات بازی', 'adm:settings')],
   ];
   if (primary) {
-    rows.push([btn('💰 پرداخت و سود کشورها', 'adm:finance')]);
+    rows.push([btn('💰 دادن سود به همه', 'adm:finance:profit'), btn('💵 پرداخت و گزارش', 'adm:finance')]);
+    rows.push([btn('👥 افزایش جمعیت کشور', 'adm:pop')]);
     rows.push([btn('🎁 مدیریت پک‌ها', 'adm:packs')]);
     rows.push([btn('🏦 وضعیت اعلان‌های وام', 'adm:loanqueue')]);
     rows.push([btn('📨 بررسی پیام‌های نامشخص', 'adm:notices')]);

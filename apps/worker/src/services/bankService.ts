@@ -32,7 +32,9 @@ export async function pendingIncome(db: Db, nation: NationRow, settings: Setting
   await sweepBuildProjects(db, nation.id, now);
   await sweepCities(db, nation.id, now);
   await sweepNationMediaProjects(db, nation.id, now);
-  if (await db.first(sql`SELECT id FROM media_projects WHERE nation_id = ${nation.id} AND status = 'building' AND completes_at <= ${now} LIMIT 1`)) {
+  if (await db.first(sql`SELECT 1 FROM media_projects WHERE nation_id = ${nation.id} AND status = 'building' AND completes_at <= ${now}
+    UNION ALL SELECT 1 FROM nation_build_projects WHERE nation_id = ${nation.id} AND completes_at <= ${now}
+    UNION ALL SELECT 1 FROM nation_cities WHERE nation_id = ${nation.id} AND status = 'building' AND completes_at <= ${now} LIMIT 1`)) {
     throw ApiError.conflict('پروژه‌های سررسیده هنوز در حال تسویه‌اند؛ دوباره تلاش کنید.');
   }
   let sim = nation.treasury; let total = 0; let netPerCycle = 0;

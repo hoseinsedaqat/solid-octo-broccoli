@@ -18,6 +18,7 @@ import { runFxCycle, sweepFxEvents } from '../services/currencyMarketService';
 import { runCarMarket, sweepCarProduction, sweepCarTradeAnnouncements } from '../services/carService';
 import { sweepMediaProjects, sweepMediaProjectNotices } from '../services/mediaProjectService';
 import { creditCycle } from '../services/financeService';
+import { sweepRevenueNotices } from '../services/revenueNoticeService';
 import { loadNation } from '../db/queries';
 import { settleContracts, settleExtractions, settleRefineries } from '../services/resourceService';
 import { expireTradeOffers, settleTradeDeals } from '../services/p2pTradeService';
@@ -109,6 +110,7 @@ export async function runScheduled(env: Env, db: Db, eventCron?: string, now = n
   await run('construction_notifications', async () => ({ processed: await sweepConstructionNotices(db, env, now) }));
   await run('income', () => incomeJob(db, settings, now));
   await run('global_profit', async () => ({ processed: await sweepGlobalProfit(db, env, settings, now) }));
+  await run('revenue_notifications', async () => ({ processed: await sweepRevenueNotices(db, env, now) }));
   await run('blockades', async () => ({ processed: await sweepExpiredBlockades(db, env, now) }));
   await run('military_messages', async () => ({ processed: await sweepMilitaryMessages(db, env, now) }));
   if (paused) {
@@ -143,12 +145,15 @@ async function resourceSettlementJob(db: Db, now: number): Promise<JobOutput> {
   return { processed };
 }
 
-/** Pay overdue daily cycles from persisted anchors; bounded work resumes next tick. */
+/** Pay overdue cycles in bounded, rotating pages so failed nations cannot starve others. */
 async function incomeJob(db: Db, settings: SettingsBundle, now: number): Promise<JobOutput> {
-  const rows = await db.all<{ id: number }>(sql`SELECT n.id FROM nations n LEFT JOIN nation_settings ns ON ns.nation_id = n.id
-    WHERE n.owner_user_id IS NOT NULL AND n.status NOT IN ('dissolved','banned')
+  const cursor = Math.max(0, Number((await getJobState(db, 'income:scan'))?.cursor ?? 0));
+  const after = (id: number) => db.all<{ id: number }>(sql`SELECT n.id FROM nations n JOIN users u ON u.id=n.owner_user_id AND u.status='active' LEFT JOIN nation_settings ns ON ns.nation_id = n.id
+    WHERE n.id > ${id} AND n.status IN ('active','at_war')
       AND n.income_anchor_at + (n.last_income_cycle + 2) * MAX(60, COALESCE(ns.income_cycle_seconds, ${settings.economy.incomeCycleSeconds})) <= ${now}
-    ORDER BY n.income_anchor_at + (n.last_income_cycle + 2) * MAX(60, COALESCE(ns.income_cycle_seconds, ${settings.economy.incomeCycleSeconds})), n.id LIMIT 25`);
+    ORDER BY n.id LIMIT 25`);
+  let rows = await after(cursor);
+  if (!rows.length && cursor > 0) rows = await after(0);
   let processed = 0; const errors: string[] = [];
   for (const row of rows) {
     try {
@@ -160,6 +165,8 @@ async function incomeJob(db: Db, settings: SettingsBundle, now: number): Promise
       }
     } catch (err) { errors.push(`${row.id}: ${err instanceof Error ? err.message : err}`); }
   }
+  // Advance even on per-nation errors; after the last page, retry from zero.
+  await markJob(db, 'income:scan', { cursor: rows.length === 25 ? Number(rows[rows.length - 1]!.id) : 0 });
   if (errors.length) throw new Error(`پرداخت خودکار ناتمام: ${errors.slice(0, 3).join('; ')}`);
   return { processed, detail: `${processed} cycles` };
 }
@@ -372,7 +379,7 @@ export async function triggerJobsManually(env: Env, db: Db, jobs: string[]): Pro
         await runOne(job, () => resourceSettlementJob(db, now));
         break;
       case 'income':
-        await runOne(job, () => incomeJob(db, settings, now));
+        await runOne(job, async () => { const r=await incomeJob(db, settings, now); await sweepRevenueNotices(db,env,now); return r; });
         break;
       case 'media_projects':
         await runOne(job, async () => ({ processed: await sweepMediaProjects(db, now, env) }));

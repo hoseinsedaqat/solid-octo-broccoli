@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STARTER_ECONOMY } from '@ww/shared';
-import { all, botCallback, botText, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
+import { all, botCallback, botText, createWorld, first, lastInlineCallback, onboardViaBot, run, type World } from '../helpers/harness';
 
 /** 🏗️ وزارت ساخت‌وساز و 🏆 رتبه‌بندی قدرت‌های جهان — از ربات و API */
 let world: World;
@@ -132,13 +132,15 @@ describe('ساخت‌وساز و رتبه‌بندی — ربات', () => {
     await botCallback(world, 990_001, 'build:ask:airbase');
     expect(sentTexts().join('\n')).toContain('پایگاه هوایی');
 
+    const firstBuild = lastInlineCallback(world, 'build:go:airbase:', 990_001);
     world.sent.length = 0;
-    await botCallback(world, 990_001, 'build:go:airbase');
+    await botCallback(world, 990_001, firstBuild);
     expect(sentTexts().join('\n')).toContain('ساخته شد');
 
     world.sent.length = 0;
-    await botCallback(world, 990_001, 'build:go:airbase');
-    // second attempt is an upgrade of the existing airbase, never a silent duplicate row
+    await botCallback(world, 990_001, 'build:ask:airbase');
+    await botCallback(world, 990_001, lastInlineCallback(world, 'build:go:airbase:', 990_001));
+    // a separate confirmation is an upgrade of the existing airbase, never a silent duplicate row
     expect(sentTexts().join('\n')).toContain('ارتقا');
     const built = await all<{ level: number }>(world.db, `SELECT level FROM nation_buildings WHERE nation_id = ? AND building_key = 'airbase'`, nation);
     expect(built).toHaveLength(1);

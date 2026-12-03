@@ -198,9 +198,11 @@ describe('🏗️ پروژه‌های ملی درآمدزا', () => {
     const ecoAfter = Number((await world.api('GET', '/api/player/economy', { token: tokenA })).json.economy.grossIncome ?? 0);
     expect(ecoAfter - ecoBefore).toBe(1_000_000);
 
-    // پروژهٔ ملی تک‌مرحله‌ای است — ساخت دوباره ۴۰۹ می‌گیرد
+    // پروژهٔ ملی حالا با ۶۰٪ قیمت پایه × سطح فعلی به سطح بعد ارتقا می‌یابد.
     const again = await world.api('POST', '/api/player/buildings', { token: tokenA, body: { buildingKey: 'airport' } });
-    expect(again.status).toBe(409);
+    expect(again.status).toBe(200);
+    expect(again.json.level).toBe(2);
+    expect(again.json.cost).toBe(420_000);
   }, 120_000);
 });
 

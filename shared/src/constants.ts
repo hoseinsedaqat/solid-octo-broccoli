@@ -320,7 +320,7 @@ export const BUILDINGS = [
 ] as const;
 /** سطح ارتقای یک ساختمان بعدی — هزینه = ۶۰٪ هزینه پایهٔ ساخت × سطح فعلی */
 export const BUILDING_UPGRADE_COST_FACTOR = 0.6;
-export const BUILDING_MAX_LEVEL = 10;
+export const BUILDING_MAX_LEVEL = 20;
 export const MAX_CONCURRENT_PROJECTS = 3;
 export type BuildingKey = (typeof BUILDINGS)[number]['key'];
 

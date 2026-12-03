@@ -62,31 +62,40 @@ export async function sendAttackTypeMenu(ctx: OpsCtx, chatId: number, opts: { ed
   else await ctx.tg.sendMessage(chatId, text, { inline: attackTypeRows(features) });
 }
 
-/** فهرست کشورهای فعالِ دارای مالک (خود و بی‌مالک‌ها پنهان) — طبق مشخصات */
+/** Ground targets include all assigned active countries, not only reachable borders. */
 export async function listActiveTargets(db: Db, excludeNationId: number, attackType?: AttackType) {
-  return db.all<{ id: number; name: string; flag: string }>(
-    sql`SELECT id, name, flag FROM nations
-         WHERE status = 'active' AND owner_user_id IS NOT NULL AND id <> ${excludeNationId}
-           AND (${attackType ?? ''} <> 'land' OR EXISTS (SELECT 1 FROM land_attack_routes r WHERE r.attacker_nation_id = ${excludeNationId} AND r.target_nation_id = nations.id))
-         ORDER BY name`,
-  );
+  if (attackType === 'land') return db.all<{ id:number; name:string; flag:string }>(sql`
+    SELECT n.id,n.name,n.flag FROM nations n JOIN users u ON u.id=n.owner_user_id
+    WHERE n.status IN ('active','at_war') AND u.status='active' AND n.id<>${excludeNationId} ORDER BY n.name,n.id`);
+  // Other attack types keep their existing selection policy.
+  return db.all<{ id:number; name:string; flag:string }>(sql`SELECT id,name,flag FROM nations
+    WHERE status='active' AND owner_user_id IS NOT NULL AND id<>${excludeNationId} ORDER BY name,id`);
 }
 
-/** «🎯 انتخاب کشور هدف» + نمایش نوع عملیات انتخاب‌شده */
-export async function sendAttackTargetGrid(ctx: OpsCtx, chatId: number, nationId: number, attackType: AttackType, opts: { editMessageId?: number } = {}) {
+/** The ground list is paginated and explains that actual route checks still apply. */
+export async function sendAttackTargetGrid(ctx: OpsCtx, chatId: number, nationId: number, attackType: AttackType,
+  opts: { editMessageId?: number; offset?: number } = {}) {
   const def = attackTypeDef(attackType);
   const targets = await listActiveTargets(ctx.db, nationId, attackType);
+  const size = 16;
+  const requested = Number(opts.offset ?? 0);
+  const offset = attackType === 'land' ? Math.max(0, Math.min(Math.floor((targets.length - 1) / size) * size,
+    Number.isSafeInteger(requested) ? Math.floor(requested / size) * size : 0)) : 0;
+  const page = attackType === 'land' ? targets.slice(offset, offset + size) : targets;
   const rows: KeyboardRow<InlineKeyboardButton>[] = [];
-  for (let i = 0; i < targets.length; i += 2) {
-    rows.push(targets.slice(i, i + 2).map((t) => ({ text: `${t.flag} ${t.name}`.slice(0, 40), callback_data: `atk:tgt:${attackType}:${t.id}` })));
+  for (let i = 0; i < page.length; i += 2) {
+    rows.push(page.slice(i, i + 2).map((t) => ({ text: `${t.flag} ${t.name}`.slice(0, 40), callback_data: `atk:tgt:${attackType}:${t.id}` })));
   }
-  rows.push([{ text: '⬅️ بازگشت', callback_data: 'atk:type' }]);
-  const text = [
-    '🎯 <b>انتخاب کشور هدف</b>',
-    '',
-    `نوع عملیات: <b>${def.emoji} ${def.label}</b> (${def.short})`,
-    '',
-    targets.length === 0 ? (attackType === 'land' ? 'هم‌مرز مستقیم یا هم‌مرز میزبان پایگاه فعال برای حملهٔ زمینی وجود ندارد.' : 'در حال حاضر هیچ کشور فعالی (دارای صاحب) برای هدف قرار دادن وجود ندارد.') : 'کشور هدف را انتخاب کنید:',
+  if (attackType === 'land' && targets.length > size) {
+    const navigation: InlineKeyboardButton[] = [];
+    if (offset > 0) navigation.push({text:'⬅️ قبلی',callback_data:`atk:page:land:${offset-size}`});
+    if (offset + size < targets.length) navigation.push({text:'بعدی ➡️',callback_data:`atk:page:land:${offset+size}`});
+    rows.push(navigation);
+  }
+  rows.push([{ text:'⬅️ بازگشت', callback_data:'atk:type' }]);
+  const text = ['🎯 <b>انتخاب کشور هدف</b>', '', `نوع عملیات: <b>${def.emoji} ${def.label}</b> (${def.short})`, '',
+    targets.length ? 'کشور هدف را انتخاب کنید:' : 'در حال حاضر هیچ کشور فعالی (دارای صاحب فعال) برای هدف قرار دادن وجود ندارد.',
+    ...(attackType === 'land' ? ['', '⚠️ اجرای حملهٔ زمینی همچنان به مرز مشترک یا پایگاه فعال نیاز دارد.'] : []),
   ].join('\n');
   if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
   else await ctx.tg.sendMessage(chatId, text, { inline: rows });

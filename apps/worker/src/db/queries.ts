@@ -163,35 +163,32 @@ export async function ensureNationExt(db: Db, nationId: number) {
     last_disaster_at: number | null;
     last_disaster_type: string | null;
     population_lost_total: number;
+    population_bonus: number;
+    admin_population_delta: number;
+    population_revision: number;
+    population_legacy_losses: number;
+    population_admin_losses: number;
   }>(
     sql`SELECT nation_id, police, border_level, infra_level, education_level, housing_level, hospital_level,
                fuel_level, ammo_level, equipment_health, satisfaction, stability, last_disaster_at, last_disaster_type,
-               population_lost_total
+               population_lost_total, population_bonus, admin_population_delta, population_revision, population_legacy_losses, population_admin_losses
           FROM nation_state_ext WHERE nation_id = ${nationId}`,
-  ).catch(async () => {
-    // ستون population_lost_total فقط بعد از مایگریشن 0016 وجود دارد — پیش از اعمال آن، رفتار قدیمی حفظ شود
+  ).catch(async (err) => {
+    // During a forward upgrade a 0032 database still contains growth and
+    // casualties. Never silently zero those columns just because 0035 is absent.
+    if (!String(err).includes('no such column')) throw err;
     return db.first<{
-      nation_id: number;
-      police: number;
-      border_level: number;
-      infra_level: number;
-      education_level: number;
-      housing_level: number;
-      hospital_level: number;
-      fuel_level: number;
-      ammo_level: number;
-      equipment_health: number;
-      satisfaction: number;
-      stability: number;
-      last_disaster_at: number | null;
-      last_disaster_type: string | null;
-      population_lost_total: number;
-    }>(
-      sql`SELECT nation_id, police, border_level, infra_level, education_level, housing_level, hospital_level,
-                 fuel_level, ammo_level, equipment_health, satisfaction, stability, last_disaster_at, last_disaster_type,
-                 0 AS population_lost_total
-            FROM nation_state_ext WHERE nation_id = ${nationId}`,
-    );
+      nation_id: number; police: number; border_level: number; infra_level: number;
+      education_level: number; housing_level: number; hospital_level: number; fuel_level: number;
+      ammo_level: number; equipment_health: number; satisfaction: number; stability: number;
+      last_disaster_at: number | null; last_disaster_type: string | null;
+      population_lost_total: number; population_bonus: number; admin_population_delta: number;
+      population_revision: number; population_legacy_losses: number; population_admin_losses: number;
+    }>(sql`SELECT nation_id, police, border_level, infra_level, education_level, housing_level, hospital_level,
+      fuel_level, ammo_level, equipment_health, satisfaction, stability, last_disaster_at, last_disaster_type,
+      population_lost_total, population_bonus, 0 AS admin_population_delta, 0 AS population_revision,
+      MAX(0,population_lost_total) AS population_legacy_losses, 0 AS population_admin_losses
+      FROM nation_state_ext WHERE nation_id = ${nationId}`);
   });
 }
 
@@ -231,6 +228,45 @@ export async function templateIncomeSums(db: Db, nationId: number) {
     nullIncomeFactories: Number(factories?.flat ?? 0),
     nullIncomeMines: Number(mines?.flat ?? 0),
   };
+}
+
+// For the requested 25 industries every owned, active unit earns its listed
+// amount, including units received in a starter pack. Legacy starter base is
+// retained only for non-catalogued industries, preventing double counting.
+const FULL_INCOME_INDUSTRIES = new Set([
+  'iron_mine','gold_mine','oil_field','copper_mine','coal_mine','uranium_mine','silver_mine','diamond_mine','lithium_mine','bauxite_mine',
+  'steel_plant','car_factory','weapons_factory','aircraft_plant','shipyard_factory','food_factory','military_factory','textile_factory',
+  'pharma_factory','cement_factory','electronics_factory','petrochemical_factory','glass_factory','rubber_factory','machinery_factory',
+]);
+async function historicalTemplateIncomeSums(db:Db,nationId:number,asOf:number) {
+  const rows=await db.all<{code:string;category:string;quantity:number;income:number|null;starter:number;level:number}>(sql`
+    SELECT t.code,c.key AS category,i.quantity,th.income,COALESCE(sh.quantity,0) AS starter,COALESCE(lh.level,1) AS level
+    FROM industry_income_inventory_history i JOIN equipment_templates t ON t.id=i.template_id JOIN equipment_categories c ON c.id=t.category_id
+    JOIN industry_income_template_history th ON th.id=(SELECT x.id FROM industry_income_template_history x
+      WHERE x.template_id=i.template_id AND x.effective_at<=${asOf} ORDER BY x.effective_at DESC,x.id DESC LIMIT 1)
+    LEFT JOIN industry_income_level_history lh ON lh.id=(SELECT x.id FROM industry_income_level_history x
+      WHERE x.nation_id=i.nation_id AND x.template_id=i.template_id AND x.effective_at<=${asOf} ORDER BY x.effective_at DESC,x.id DESC LIMIT 1)
+    LEFT JOIN industry_income_starter_history sh ON sh.id=(SELECT x.id FROM industry_income_starter_history x
+      WHERE x.nation_id=i.nation_id AND x.template_id=i.template_id AND x.effective_at<=${asOf} ORDER BY x.effective_at DESC,x.id DESC LIMIT 1)
+    WHERE i.nation_id=${nationId} AND i.effective_at<=${asOf} AND i.quantity>0 AND th.active=1 AND c.key IN ('factories','mines')
+      AND i.id=(SELECT x.id FROM industry_income_inventory_history x WHERE x.nation_id=i.nation_id AND x.template_id=i.template_id
+        AND x.effective_at<=${asOf} ORDER BY x.effective_at DESC,x.id DESC LIMIT 1)`);
+  const sums={activeStarterFactories:0,activeStarterMines:0,templateFactoryIncome:0,templateMineIncome:0,nullIncomeFactories:0,nullIncomeMines:0};
+  for(const r of rows) {
+    const quantity=Math.max(0,Number(r.quantity)); const starter=Math.min(quantity,Math.max(0,Number(r.starter)));
+    const level=Math.max(1,Number(r.level)); const exact=FULL_INCOME_INDUSTRIES.has(r.code);
+    const income=r.income===null ? null : Math.max(0,Number(r.income));
+    if(r.category==='factories') {
+      if(!exact) sums.activeStarterFactories+=starter;
+      if(income!==null) sums.templateFactoryIncome+=income*(exact ? quantity*level : Math.max(0,quantity-starter)+quantity*(level-1));
+      else if(!exact) sums.nullIncomeFactories+=Math.max(0,quantity-starter);
+    } else {
+      if(!exact) sums.activeStarterMines+=starter;
+      if(income!==null) sums.templateMineIncome+=income*(exact ? quantity : Math.max(0,quantity-starter));
+      else if(!exact) sums.nullIncomeMines+=Math.max(0,quantity-starter);
+    }
+  }
+  return sums;
 }
 
 /** Inventory category -> quantity (skips soldiers? no: includes everything). */
@@ -274,9 +310,21 @@ export async function computeNation(db: Db, nation: NationRow, settings: Setting
   const factoryCount = inventory.filter((i) => i.categoryKey === 'factories').reduce((s, i) => s + i.quantity, 0);
   const mineCount = inventory.filter((i) => i.categoryKey === 'mines').reduce((s, i) => s + i.quantity, 0);
   const perUnit = opts.forceZeroMaintenance ? 0 : await perUnitMaintenance(db, nation.id, settings.economy);
-  const tplIncome = await templateIncomeSums(db, nation.id);
+  // A paid cycle covers [start, end): changes recorded during its end second
+  // take effect in the next cycle. Live views remain inclusive of the current
+  // second. D1 stores these histories at one-second resolution.
+  const incomeAsOf=opts.projectAsOf === undefined ? nowSeconds() : opts.projectAsOf - 1;
+  const policy=await db.first<{activated_at:number}>(sql`SELECT activated_at FROM industry_income_policy WHERE id=1`)
+    .catch((err) => { if (String(err).includes('no such table') && String(err).includes('industry_income_policy')) return null; throw err; });
+  const tplIncome=policy && incomeAsOf>=Number(policy.activated_at)
+    ? await historicalTemplateIncomeSums(db,nation.id,incomeAsOf)
+    : await templateIncomeSums(db,nation.id);
   const ext = await ensureNationExt(db, nation.id);
-  // خسارت ساختاری (بازسازی کشور) درآمد ملی را کاهش می‌دهد؛ اگر جدول هنوز نباشد، بدون افت ادامه بده
+  // Missing tables are tolerated only while reading an older schema. Other
+  // database errors must abort settlement rather than silently pay zero or
+  // ignore structural damage.
+  const missingTable = (err: unknown, name: string) =>
+    String(err).includes('no such table') && String(err).includes(name);
   let incomeFactor = 1;
   try {
     const damageRows = await db.all<{ category: string; damage_percent: number }>(
@@ -284,27 +332,35 @@ export async function computeNation(db: Db, nation: NationRow, settings: Setting
     );
     incomeFactor = incomeFactorFromDamage(damageRows);
   } catch (err) {
-    console.error('[economy] خواندن خسارت ساختاری ناموفق بود (آیا مایگریشن 0017 اعمال شده؟):', err instanceof Error ? err.message : err);
+    if (!missingTable(err, 'nation_damage_sites')) throw err;
   }
 
-  // درآمد روزانهٔ پروژه‌های درآمدزا (فرودگاه…) و شهرهای فعال — در صورت نبود مایگریشن 0020، صفر و بدون خطا
-  let projectDailyIncome = 0;
+  // New history stores completed building levels. An older database can still
+  // be read during upgrade using its existing level-one building records.
+  const asOf = incomeAsOf;
+  let built: { building_key: string; level: number }[];
   try {
-    const built = await db.all<{ building_key: string }>(
-      sql`SELECT building_key FROM nation_buildings WHERE nation_id = ${nation.id} AND built_at <= ${opts.projectAsOf ?? nowSeconds()}`,
+    built = await db.all<{ building_key: string; level: number }>(
+      sql`SELECT h.building_key,h.level FROM nation_building_level_history h WHERE h.nation_id=${nation.id} AND h.effective_at<=${asOf}
+        AND h.id=(SELECT h2.id FROM nation_building_level_history h2 WHERE h2.nation_id=h.nation_id AND h2.building_key=h.building_key
+          AND h2.effective_at<=${asOf} ORDER BY h2.effective_at DESC,h2.id DESC LIMIT 1)`,
     );
-    const incomeByKey = new Map(ECONOMIC_PROJECTS.map((p) => [p.key, p.dailyIncome] as const));
-    for (const row of built) projectDailyIncome += incomeByKey.get(String(row.building_key)) ?? 0;
-    const cityRow = await db.first<{ c: number }>(
-      sql`SELECT COUNT(*) AS c FROM nation_cities WHERE nation_id = ${nation.id} AND status = 'active' AND built_at <= ${opts.projectAsOf ?? nowSeconds()}`,
-    );
-    projectDailyIncome += Number(cityRow?.c ?? 0) * CITY_DAILY_INCOME;
-    const media = await db.first<{ income: number }>(sql`SELECT COALESCE(SUM(daily_income), 0) AS income FROM media_projects
-      WHERE nation_id = ${nation.id} AND status = 'active' AND activated_at <= ${opts.projectAsOf ?? nowSeconds()}`);
-    projectDailyIncome += Number(media?.income ?? 0);
   } catch (err) {
-    console.error('[economy] خواندن پروژه‌های درآمدزا/شهرها ناموفق بود (مایگریشن 0020؟):', err instanceof Error ? err.message : err);
+    if (!missingTable(err, 'nation_building_level_history')) throw err;
+    built = await db.all<{ building_key: string; level: number }>(sql`SELECT building_key,COALESCE(level,1) AS level
+      FROM nation_buildings WHERE nation_id=${nation.id} AND built_at<=${asOf}`);
   }
+  const incomeByKey = new Map(ECONOMIC_PROJECTS.map((p) => [p.key, p.dailyIncome] as const));
+  let projectDailyIncome = 0;
+  for (const row of built) projectDailyIncome += (incomeByKey.get(String(row.building_key)) ?? 0) * Math.max(0, Number(row.level));
+  const cityRow = await db.first<{ c: number }>(
+    sql`SELECT COUNT(*) AS c FROM nation_cities WHERE nation_id = ${nation.id} AND status = 'active' AND built_at <= ${asOf}`,
+  ).catch((err) => { if (missingTable(err, 'nation_cities')) return null; throw err; });
+  projectDailyIncome += Number(cityRow?.c ?? 0) * CITY_DAILY_INCOME;
+  const media = await db.first<{ income: number }>(sql`SELECT COALESCE(SUM(daily_income), 0) AS income FROM media_projects
+    WHERE nation_id = ${nation.id} AND status = 'active' AND activated_at <= ${asOf}`)
+    .catch((err) => { if (missingTable(err, 'media_projects')) return null; throw err; });
+  projectDailyIncome += Number(media?.income ?? 0);
 
   const snap: EconomySnapshot = {
     factoryIncome: Number(economyRow?.factory_income ?? 0),

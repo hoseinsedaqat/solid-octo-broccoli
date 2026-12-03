@@ -18,6 +18,7 @@ import { sql as sqlTag } from '../core/sql';
 import { handleAdminCars } from './adminCars';
 import { handleAdminPacks } from './adminPacks';
 import { handleAdminFinance } from './adminFinance';
+import { handleAdminPopulation } from './adminPopulation';
 import { handleAdminNotices } from './adminNotices';
 
 const M = (text: string, data: string): InlineKeyboardButton => ({ text, callback_data: data });
@@ -92,6 +93,7 @@ export async function handleAdminCallback(
   void actorFull;
   if (await handleAdminNotices(ctx, cb, actor, rest)) return true;
   if (await handleAdminFinance(ctx, cb, actor, rest)) return true;
+  if (await handleAdminPopulation(ctx, cb, actor, rest)) return true;
   if (await handleAdminPacks(ctx, cb, actor, rest)) return true;
   if (await handleAdminCars(ctx, cb, actor, rest)) return true;
 

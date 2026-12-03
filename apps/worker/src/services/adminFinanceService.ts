@@ -9,6 +9,7 @@ import type { Env } from '../types';
 import { TelegramApi } from '../bot/telegram';
 import { CHANNEL_TAGLINE, channelIdOf } from './channelService';
 import { completedCycleIndex, creditCycle } from './financeService';
+import { sweepRevenueNotices } from './revenueNoticeService';
 
 const MAX = Number.MAX_SAFE_INTEGER;
 type Actor = { userId: number; telegramId: number };
@@ -112,13 +113,13 @@ export async function startGlobalProfit(db: Db, actor: Actor, token: string, cut
   const result = await db.batch([
     sql`INSERT OR IGNORE INTO global_profit_runs (id, day, admin_user_id, admin_telegram_id, request_token, cutoff, started_at, status, participant_count, report_next_at)
       SELECT ${id}, ${day}, ${actor.userId}, ${actor.telegramId}, ${token}, ${cutoff}, ${now}, 'running', ${expectedCount}, ${now}
-      WHERE (SELECT COUNT(*) FROM nations n JOIN users u ON u.id = n.owner_user_id WHERE n.status NOT IN ('dissolved','banned') AND u.status = 'active') = ${expectedCount}
+      WHERE (SELECT COUNT(*) FROM nations n JOIN users u ON u.id = n.owner_user_id WHERE n.status IN ('active','at_war') AND u.status = 'active') = ${expectedCount}
         AND EXISTS (SELECT 1 FROM bot_flow_states f WHERE f.user_id = ${actor.userId} AND f.state = 'finance:profit_confirm'
           AND (f.expires_at IS NULL OR f.expires_at > ${now}) AND json_valid(f.data) AND json_extract(f.data,'$.token') = ${token}
           AND json_extract(f.data,'$.cutoff') = ${cutoff} AND json_extract(f.data,'$.count') = ${expectedCount}) RETURNING id`,
     sql`INSERT INTO global_profit_participants (run_id, nation_id, next_attempt_at)
       SELECT ${id}, n.id, ${now} FROM nations n JOIN users u ON u.id = n.owner_user_id
-      WHERE n.status NOT IN ('dissolved','banned') AND u.status = 'active' AND EXISTS (SELECT 1 FROM global_profit_runs WHERE id = ${id})`,
+      WHERE n.status IN ('active','at_war') AND u.status = 'active' AND EXISTS (SELECT 1 FROM global_profit_runs WHERE id = ${id})`,
     sql`INSERT INTO audit_logs (actor_user_id, actor_telegram_id, action, target_type, after_json, created_at)
       SELECT ${actor.userId}, ${actor.telegramId}, 'finance.global_profit_start', 'global_profit',
         json_object('runId', id, 'day', day, 'cutoff', cutoff, 'participants', participant_count), ${now} FROM global_profit_runs WHERE id = ${id}`,
@@ -144,7 +145,7 @@ async function finishGlobalProfit(db: Db, runId: string, now: number) {
     COALESCE((SELECT json_group_array(json_object('name', top.name, 'flag', top.flag, 'cash', top.treasury)) FROM
       (SELECT n2.name, n2.flag, n2.treasury FROM global_profit_participants p2 JOIN nations n2 ON n2.id = p2.nation_id
        WHERE p2.run_id = ${runId} AND n2.status NOT IN ('dissolved','banned') ORDER BY n2.treasury DESC, n2.id LIMIT 3) top), '[]') AS ranking_json
-    FROM global_profit_participants p JOIN nations n ON n.id = p.nation_id WHERE p.run_id = ${runId} AND n.status NOT IN ('dissolved','banned')`);
+    FROM global_profit_participants p JOIN nations n ON n.id = p.nation_id WHERE p.run_id = ${runId} AND n.status IN ('active','at_war')`);
   if (!stats) throw new Error('آمار سود در دسترس نیست.');
   const rank = JSON.parse(stats.ranking_json) as { name: string; flag: string; cash: number }[];
   const medals = ['🥇','🥈','🥉']; const count = Number(stats.count);
@@ -171,7 +172,7 @@ export async function advanceGlobalProfit(db: Db, env: Env, settings: SettingsBu
   for (const item of participants) {
     try {
       let nation = await loadNation(db, Number(item.nation_id));
-      if (['dissolved','banned'].includes(nation.status)) {
+      if (!['active','at_war'].includes(nation.status) || !(await db.first(sql`SELECT 1 FROM users WHERE id=${nation.owner_user_id} AND status='active'`))) {
         await db.run(sql`UPDATE global_profit_participants SET status = 'done', last_error = 'ineligible_after_start' WHERE run_id = ${id} AND nation_id = ${nation.id} AND status = 'pending'`);
         processed++; continue;
       }
@@ -202,6 +203,7 @@ export async function advanceGlobalProfit(db: Db, env: Env, settings: SettingsBu
   const current = await db.first<{ status: string }>(sql`SELECT status FROM global_profit_runs WHERE id = ${id}`);
   const ready = current?.status === 'ready';
   if (ready) await deliverGlobalProfit(db, env, id, now);
+  await sweepRevenueNotices(db, env, now);
   return { processed, ready };
 }
 
