@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { STARTER_ECONOMY, RECONSTRUCTION_DEFS, reconstructionCost, splitTierBaseIncome, TIER_BASE_DAILY_INCOME } from '@ww/shared';
+import { STARTER_ECONOMY, RECONSTRUCTION_DEFS, reconstructionCost } from '@ww/shared';
 import { all, botCallback, botText, lastInlineCallback, createWorld, first, onboardViaBot, run, type World } from '../helpers/harness';
 
 /**
@@ -16,6 +16,7 @@ let nation = 0;
 let otherNation = 0;
 let token = '';
 let otherToken = '';
+let factoryIncomeBeforeDisaster = 0;
 
 const sentTexts = () =>
   world.sent
@@ -28,6 +29,7 @@ beforeAll(async () => {
   otherNation = await onboardViaBot(world, TID_OTHER, 'سالم‌آباد', 'سارا');
   token = (await world.api('POST', '/api/auth/dev-login', { body: { telegramId: TID } })).json.token;
   otherToken = (await world.api('POST', '/api/auth/dev-login', { body: { telegramId: TID_OTHER } })).json.token;
+  factoryIncomeBeforeDisaster = Number((await world.api('GET', '/api/player/economy', { token })).json.economy.factoryIncome);
 }, 240_000);
 
 afterAll(async () => {
@@ -112,7 +114,8 @@ describe('🌪️ ثبت خسارت از فاجعهٔ واقعی', () => {
     // درآمد کارخانه‌ها با ضریب خسارت مقیاس می‌شود — نیمی از نرخ می‌شود نه کامل
     const factories = await first<{ damage_percent: number }>(world.db, `SELECT damage_percent FROM nation_damage_sites WHERE nation_id = ? AND category = 'factories'`, nation);
     expect(Number(factories!.damage_percent)).toBeGreaterThan(0);
-    expect(Number(economy.json.economy.factoryIncome)).toBeLessThan(splitTierBaseIncome(TIER_BASE_DAILY_INCOME.regular).factory + 1); // ۱۵۰k افت‌داره
+    expect(factoryIncomeBeforeDisaster).toBeGreaterThan(0);
+    expect(Number(economy.json.economy.factoryIncome)).toBeLessThan(factoryIncomeBeforeDisaster);
   });
 });
 

@@ -2,11 +2,14 @@ import type { Db } from '../core/db';
 import { sql } from '../core/sql';
 import { loadNationOwnedBy, type NationRow } from '../db/queries';
 import { nowSeconds, formatNumber as fmtNum } from '../core/format';
+import { randomToken, uuid } from '../core/ids';
+import { ApiError } from '../core/errors';
 import type { InlineKeyboardButton, KeyboardRow } from './telegram';
 import { escapeHtml } from './telegram';
 import { backButton, formatNumber } from './ui';
 import { listAtWarNations, declarePeace } from '../services/declarationService';
-import { publishToChannel } from '../services/channelService';
+import { publishToChannel, channelIdOf, CHANNEL_TAGLINE } from '../services/channelService';
+import { deliverMilitaryMessage } from '../services/militaryOutboxService';
 import { listRankings } from '../services/newsService';
 import { sendTargetGrid } from './catalog';
 import type { OpsCtx } from './opsCtx';
@@ -33,14 +36,16 @@ export function diplomacyMenuRows(): KeyboardRow<InlineKeyboardButton>[] {
   ];
 }
 
-export const GOVERNMENTS: { key: string; label: string }[] = [
-  { key: 'پادشاهی', label: '👑 پادشاهی' },
-  { key: 'جمهوری', label: '🏛️ جمهوری' },
-  { key: 'نظامی', label: '🪖 حکومت نظامی' },
-  { key: 'کمونیستی', label: '☭ کمونیستی' },
-  { key: 'جمهوری اسلامی', label: '☪️ جمهوری اسلامی' },
-  { key: 'دموکراسی پارلمانی', label: '🗳️ دموکراسی پارلمانی' },
+/** Compact ASCII callbacks stay within Telegram's 64-byte limit. */
+export const GOVERNMENTS: { id: string; key: string; label: string }[] = [
+  { id:'king', key:'پادشاهی', label:'👑 پادشاهی' },
+  { id:'republic', key:'جمهوری', label:'🏛️ جمهوری' },
+  { id:'military', key:'نظامی', label:'🪖 حکومت نظامی' },
+  { id:'communist', key:'کمونیستی', label:'☭ کمونیستی' },
+  { id:'islamic', key:'جمهوری اسلامی', label:'☪️ جمهوری اسلامی' },
+  { id:'parliament', key:'دموکراسی پارلمانی', label:'🗳️ دموکراسی پارلمانی' },
 ];
+const governmentDef = (value:string) => GOVERNMENTS.find((g) => g.id===value || g.key===value);
 
 export const RELIGIONS: { key: string; label: string }[] = [
   { key: 'اسلام', label: '☪️ اسلام' },
@@ -99,7 +104,7 @@ export async function sendGovernmentMenu(ctx: OpsCtx, chatId: number, userId: nu
   if (!nation) return void noNation(ctx, chatId);
   const current = nation.government ?? 'جمهوری';
   const rows: KeyboardRow<InlineKeyboardButton>[] = [
-    ...pairRows(GOVERNMENTS.map((g) => M(`${g.label}${current === g.key ? ' ✅' : ''}`, `gov:set:${encodeURIComponent(g.key)}`))),
+    ...pairRows(GOVERNMENTS.map((g) => M(`${g.label}${current === g.key ? ' ✅' : ''}`, `gov:set:${g.id}`))),
     [M('⬅️ بازگشت به دیپلماسی', 'diplo:home')],
   ];
   const text = ['🏛️ <b>تنظیم نوع حکومت</b>', '', `حکومت فعلی: <b>${escapeHtml(current)}</b>`, '', 'نوع حکومت جدید را انتخاب کنید:'].join('\n');
@@ -184,80 +189,78 @@ export async function applyReligion(ctx: OpsCtx, chatId: number, userId: number,
   else await ctx.tg.sendMessage(chatId, text, { inline: rows });
 }
 
-/** مرحلهٔ اول: فقط پیام تأیید نشان می‌دهد — هیچ تغییری هنوز اعمال نشده */
-export async function setGovernment(ctx: OpsCtx, chatId: number, userId: number, governmentKey: string, opts: { editMessageId?: number } = {}) {
-  const def = GOVERNMENTS.find((g) => g.key === governmentKey);
-  if (!def) {
-    await ctx.tg.sendMessage(chatId, 'گزینهٔ نامعتبر است.');
-    return;
-  }
-  const nation = await loadNationOwnedBy(ctx.db, userId);
-  if (!nation) return void noNation(ctx, chatId);
-  const current = nation.government ?? 'جمهوری';
-  const text = [
-    '🏛️ <b>تأیید تغییر نوع حکومت</b>',
-    '',
-    `🌍 کشور: ${nation.flag} <b>${escapeHtml(nation.name)}</b>`,
-    `حکومت فعلی: <b>${escapeHtml(current)}</b>`,
-    `حکومت جدید: <b>${def.label}</b>`,
-    '',
-    'آیا از ثبت نوع حکومت جدید این کشور مطمئن هستید؟',
-  ].join('\n');
-  const rows: KeyboardRow<InlineKeyboardButton>[] = [
-    [M('✅ تأیید تغییر حکومت', `gov:confirm:${encodeURIComponent(governmentKey)}`)],
-    [M('❌ انصراف', 'gov:home')],
+/** A short-lived confirmation binds this choice to this user and country. */
+export async function setGovernment(ctx: OpsCtx, chatId:number, userId:number, governmentKey:string, opts:{editMessageId?:number}={}) {
+  const def=governmentDef(governmentKey);
+  if (!def) throw ApiError.validation('گزینهٔ حکومت نامعتبر است.');
+  const nation=await loadNationOwnedBy(ctx.db,userId);
+  if (!nation || !['active','at_war'].includes(nation.status)) throw ApiError.forbidden('کشور فعال متعلق به شما پیدا نشد.');
+  const current=nation.government ?? 'جمهوری', token=randomToken(16), at=nowSeconds();
+  await ctx.db.run(sql`INSERT INTO bot_flow_states(user_id,state,nation_id,data,updated_at,expires_at)
+    VALUES (${userId},'gov:confirm',${nation.id},${JSON.stringify({token,choice:def.id,previous:current})},${at},${at+900})
+    ON CONFLICT(user_id) DO UPDATE SET state=excluded.state,nation_id=excluded.nation_id,data=excluded.data,
+      updated_at=excluded.updated_at,expires_at=excluded.expires_at`);
+  const text=['🏛️ <b>تأیید تغییر نوع حکومت</b>','',
+    `🌍 کشور: ${escapeHtml(nation.flag)} <b>${escapeHtml(nation.name)}</b>`,
+    `حکومت فعلی: <b>${escapeHtml(current)}</b>`,`حکومت جدید: <b>${def.label}</b>`,'',
+    'آیا از ثبت نوع حکومت جدید این کشور مطمئن هستید؟'].join('\n');
+  const rows:KeyboardRow<InlineKeyboardButton>[]=[
+    [M('✅ تأیید تغییر حکومت',`gov:confirm:${def.id}:${token}`)],
+    [M('❌ انصراف','gov:home')],
   ];
-  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
-  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+  if(opts.editMessageId) await ctx.tg.editMessageText(chatId,opts.editMessageId,text,rows);
+  else await ctx.tg.sendMessage(chatId,text,{inline:rows});
 }
 
-/** مرحلهٔ دوم: اعمال قطعی — فقط وقتی حکومت واقعاً تغییر کرده باشد ثبت و یک‌بار در کانال اعلام می‌شود */
-export async function applyGovernment(ctx: OpsCtx, chatId: number, userId: number, governmentKey: string, opts: { editMessageId?: number } = {}) {
-  const def = GOVERNMENTS.find((g) => g.key === governmentKey);
-  if (!def) {
-    await ctx.tg.sendMessage(chatId, 'گزینهٔ نامعتبر است.');
-    return;
+/** Commit the owned country's change and channel queue together, once. */
+export async function applyGovernment(ctx:OpsCtx,chatId:number,userId:number,governmentKey:string,token:string,opts:{editMessageId?:number}={}) {
+  const def=governmentDef(governmentKey);
+  if(!def || !/^[a-z0-9]{16}$/.test(token)) throw ApiError.conflict('تأیید قدیمی یا نامعتبر است؛ دوباره انتخاب کنید.');
+  const at=nowSeconds();
+  const flow=await ctx.db.first<{nation_id:number;data:string}>(sql`SELECT nation_id,data FROM bot_flow_states
+    WHERE user_id=${userId} AND state='gov:confirm' AND (expires_at IS NULL OR expires_at>${at}) AND json_valid(data)
+      AND json_extract(data,'$.token')=${token} AND json_extract(data,'$.choice')=${def.id}`);
+  if(!flow) throw ApiError.conflict('پیش‌نمایش منقضی شده یا متعلق به شما نیست.');
+  const draft=JSON.parse(flow.data) as {previous:string};
+  const nation=await loadNationOwnedBy(ctx.db,userId,Number(flow.nation_id));
+  if(!nation || nation.id!==Number(flow.nation_id) || !['active','at_war'].includes(nation.status)) throw ApiError.forbidden('مالک یا وضعیت کشور تغییر کرده است.');
+  if(nation.government!==draft.previous) throw ApiError.conflict('حکومت کشور تغییر کرده است؛ دوباره انتخاب کنید.');
+  if(nation.government===def.key) {
+    await ctx.db.run(sql`DELETE FROM bot_flow_states WHERE user_id=${userId} AND state='gov:confirm' AND json_valid(data) AND json_extract(data,'$.token')=${token}`);
+    const text=`ℹ️ حکومت کشور ${escapeHtml(nation.flag)} <b>${escapeHtml(nation.name)}</b> هم‌اکنون <b>${def.label}</b> است و تغییری اعمال نشد.`;
+    const rows:KeyboardRow<InlineKeyboardButton>[]=[[M('🏛️ حکومت کشور','gov:home'),M('🌐 دیپلماسی','diplo:home')]];
+    if(opts.editMessageId) await ctx.tg.editMessageText(chatId,opts.editMessageId,text,rows); else await ctx.tg.sendMessage(chatId,text,{inline:rows});
+    return false;
   }
-  const nation = await loadNationOwnedBy(ctx.db, userId);
-  if (!nation) return void noNation(ctx, chatId);
-  const current = nation.government ?? 'جمهوری';
-  if (current === governmentKey) {
-    const text = `ℹ️ حکومت کشور ${nation.flag} <b>${escapeHtml(nation.name)}</b> هم‌اکنون <b>${def.label}</b> است و تغییری اعمال نشد.`;
-    const rows: KeyboardRow<InlineKeyboardButton>[] = [[M('🏛️ حکومت کشور', 'gov:home'), M('🌐 دیپلماسی', 'diplo:home')]];
-    if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
-    else await ctx.tg.sendMessage(chatId, text, { inline: rows });
-    return;
-  }
-  await ctx.db.run(sql`UPDATE nations SET government = ${governmentKey}, updated_at = ${nowSeconds()} WHERE id = ${nation.id}`);
-  // انتشار در کانال — فقط پس از موفق‌بودن ذخیره و دقیقاً یک‌بار
-  try {
-    await publishToChannel(ctx.db, ctx.env, {
-      kind: 'news',
-      title: '🏛️🌍 نظام حکومتی جدید یک کشور!',
-      body: [
-        `${nation.flag} <b>${escapeHtml(nation.name)}</b> نظام حکومتی خود را انتخاب کرد.`,
-        '',
-        `👑 نوع حکومت: ${def.label}`,
-        '📜 ساختار سیاسی این کشور رسماً ثبت شد.',
-        '',
-        '🌐 تحولات سیاسی جهان ادامه دارد!',
-      ].join('\n'),
-      nationId: nation.id,
-    });
-  } catch (err) {
-    console.error('[government] publish failed:', err instanceof Error ? err.message : err);
-  }
-  const text = [
-    '✅ تغییر حکومت با موفقیت انجام شد!',
-    '',
-    `🌍 کشور: ${nation.flag} <b>${escapeHtml(nation.name)}</b>`,
-    `حکومت قبلی: <b>${escapeHtml(current)}</b> → حکومت جدید: <b>${def.label}</b>`,
-    '',
-    '📈 اطلاعات حکومت کشور به‌روزرسانی شد.',
-  ].join('\n');
-  const rows: KeyboardRow<InlineKeyboardButton>[] = [[M('🌐 دیپلماسی', 'diplo:home'), M('🏠 منو', 'm')]];
-  if (opts.editMessageId) await ctx.tg.editMessageText(chatId, opts.editMessageId, text, rows);
-  else await ctx.tg.sendMessage(chatId, text, { inline: rows });
+  const eventId=`gov:${uuid()}`;
+  const plain=`🏛️ نظام حکومتی جدید یک کشور!\n\n${nation.flag} ${nation.name} نظام حکومتی خود را تغییر داد.\nحکومت جدید: ${def.label}\n\n${CHANNEL_TAGLINE}`;
+  const body=`${escapeHtml(nation.flag)} <b>${escapeHtml(nation.name)}</b> نظام حکومتی خود را انتخاب کرد.\n👑 نوع حکومت: ${def.label}`;
+  const result=await ctx.db.batch([
+    sql`INSERT INTO military_message_outbox(id,chat_id,text,status,next_attempt_at,created_at)
+      SELECT ${eventId},${channelIdOf(ctx.env)},${plain},'pending',${at},${at} FROM nations n JOIN users u ON u.id=n.owner_user_id
+      JOIN bot_flow_states f ON f.user_id=${userId} AND f.nation_id=n.id
+      WHERE n.id=${nation.id} AND n.owner_user_id=${userId} AND u.status='active' AND n.status IN ('active','at_war')
+        AND n.government=${draft.previous} AND f.state='gov:confirm' AND (f.expires_at IS NULL OR f.expires_at>${at})
+        AND json_valid(f.data) AND json_extract(f.data,'$.token')=${token} AND json_extract(f.data,'$.choice')=${def.id} RETURNING id`,
+    sql`UPDATE nations SET government=${def.key},updated_at=${at} WHERE id=${nation.id} AND owner_user_id=${userId}
+      AND government=${draft.previous} AND EXISTS(SELECT 1 FROM military_message_outbox WHERE id=${eventId})`,
+    sql`INSERT INTO announcements(kind,title,body,audience,nation_id,is_active,created_at)
+      SELECT 'news','🏛️🌍 نظام حکومتی جدید یک کشور!',${body},'global',${nation.id},1,${at}
+      WHERE EXISTS(SELECT 1 FROM military_message_outbox WHERE id=${eventId})`,
+    sql`INSERT INTO audit_logs(actor_user_id,action,target_type,target_id,before_json,after_json,created_at)
+      SELECT ${userId},'nation.government','nation',${nation.id},${JSON.stringify({government:draft.previous})},
+        ${JSON.stringify({government:def.key,eventId})},${at} WHERE EXISTS(SELECT 1 FROM military_message_outbox WHERE id=${eventId})`,
+    sql`DELETE FROM bot_flow_states WHERE user_id=${userId} AND state='gov:confirm' AND json_valid(data)
+      AND json_extract(data,'$.token')=${token} AND EXISTS(SELECT 1 FROM military_message_outbox WHERE id=${eventId})`,
+  ]);
+  if(!result[0]?.results?.length) throw ApiError.conflict('مالک، حکومت یا پیش‌نمایش تغییر کرده است؛ دوباره انتخاب کنید.');
+  try { await deliverMilitaryMessage(ctx.db,ctx.env,eventId,at); }
+  catch(err) { console.error('[government] channel queue failed',err instanceof Error?err.message:err); }
+  const text=['✅ تغییر حکومت با موفقیت انجام شد!','',`🌍 کشور: ${escapeHtml(nation.flag)} <b>${escapeHtml(nation.name)}</b>`,
+    `حکومت قبلی: <b>${escapeHtml(draft.previous)}</b> → حکومت جدید: <b>${def.label}</b>`,'','📈 اطلاعات حکومت کشور به‌روزرسانی شد.'].join('\n');
+  const rows:KeyboardRow<InlineKeyboardButton>[]=[[M('🌐 دیپلماسی','diplo:home'),M('🏠 منو','m')]];
+  if(opts.editMessageId) await ctx.tg.editMessageText(chatId,opts.editMessageId,text,rows); else await ctx.tg.sendMessage(chatId,text,{inline:rows});
+  return true;
 }
 
 /** «🕊 اعلام صلح» طبق مشخصات: همان فهرست کامل کشورها/گروهک‌ها (۲ دکمه در هر ردیف) */

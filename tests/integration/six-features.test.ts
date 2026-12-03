@@ -276,7 +276,7 @@ describe('صنعت: فروش، دارایی و درآمد فقط از واحد �
   });
 
   it('کال‌بک قدیمی کالاهای خارج از فروش یا محدودشده دکمهٔ خرید نمی‌دهد', async () => {
-    for (const code of ['plastic_factory', 'leopard_2a7']) {
+    for (const code of ['plastic_factory']) {
       const id = (await first<{ id: number }>(world.db, `SELECT id FROM equipment_templates WHERE code = ?`, code))!.id;
       const before = await treasury(playerNation);
       world.sent.length = 0;
@@ -298,7 +298,7 @@ describe('صنعت: فروش، دارایی و درآمد فقط از واحد �
     const before = await treasury(playerNation);
     await botCallback(world, PLAYER, `buy:${petro.id}:1`);
     expect(await treasury(playerNation)).toBe(before);
-    await botCallback(world, PLAYER, `bought:${petro.id}:1`);
+    await botCallback(world, PLAYER, lastInlineCallback(world, 'bought:', PLAYER));
     expect(await treasury(playerNation)).toBe(before - 9_000_000);
     world.sent.length = 0;
     await botText(world, PLAYER, '💰 دارایی');

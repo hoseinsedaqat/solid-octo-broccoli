@@ -1,14 +1,12 @@
-import type { EconomyRules } from '@ww/shared';
+import { GAME_SETTING_KEYS, type EconomyRules } from '@ww/shared';
 import type { Db } from '../core/db';
 import { sql } from '../core/sql';
 import { ApiError } from '../core/errors';
 import { nowSeconds, toIso } from '../core/format';
 import { purchaseIdempotencyKey, uuid } from '../core/ids';
 import { loadInventory, refreshNationStats, type NationRow } from '../db/queries';
-import type { SettingsBundle } from '../core/settings';
-import { audit } from './auditService';
+import { loadSettings, type SettingsBundle } from '../core/settings';
 import { notify } from './notificationService';
-import { nationTier, canBuyWithTier, tierLockReason } from './tierService';
 
 export interface CatalogItem {
   templateId: number;
@@ -19,7 +17,7 @@ export interface CatalogItem {
   price: number | null;
   /** درآمد روزانهٔ هر کارخانه/معدن فعال (دلار) */
   incomePerDay: number | null;
-  /** حداقل سطح کشور برای خرید ('group'|'regular'|'medium'|'vip') — NULL یعنی بدون محدودیت */
+  /** Legacy API field: purchase tier restrictions are no longer applied. */
   minTier: string | null;
   ownedQuantity: number;
   purchasable: boolean;
@@ -84,7 +82,6 @@ export async function listCategoryItems(
   );
 
   const cycleWindow = await currentCycleWindow(db, nation, settings);
-  const myTier = await nationTier(db, nation.id);
   const items: CatalogItem[] = [];
   for (const r of rows) {
     const price = r.price === null || r.price === undefined ? null : Number(r.price);
@@ -94,13 +91,11 @@ export async function listCategoryItems(
     if (limit) boughtThisCycle = await boughtInWindow(db, nation.id, Number(r.templateId), cycleWindow);
     const remaining = limit ? Math.max(0, limit - boughtThisCycle) : null;
 
-    const minTier = r.minTier === null || r.minTier === undefined ? null : String(r.minTier);
 
     let disabledReason: string | null = null;
     if (!settings.features.shopEnabled) disabledReason = 'فروشگاه غیرفعال است';
     else if (Number(r.isActive) !== 1) disabledReason = 'این تجهیزات غیرفعال است';
     else if (Number(r.isForSale) !== 1) disabledReason = 'فروش متوقف شده است';
-    else if (!canBuyWithTier(myTier, minTier)) disabledReason = tierLockReason(minTier!);
     else if (price === null) disabledReason = 'قیمت توسط مدیر تعیین نشده است';
     else if (price <= 0) disabledReason = 'قیمت نامعتبر است';
     else if (remaining === 0) disabledReason = 'سقف خرید این دوره تکمیل شده است';
@@ -114,7 +109,7 @@ export async function listCategoryItems(
       description: String(r.description ?? ''),
       price,
       incomePerDay: r.incomePerDay == null ? null : Number(r.incomePerDay),
-      minTier,
+      minTier: null,
       ownedQuantity: owned,
       purchasable: disabledReason === null,
       disabledReason,
@@ -141,13 +136,14 @@ export async function listCategoryItems(
   };
 }
 
-async function currentCycleWindow(db: Db, nation: NationRow, settings: SettingsBundle): Promise<{ from: number; to: number }> {
+async function currentCycleWindow(db: Db, nation: NationRow, settings: SettingsBundle, at = nowSeconds()): Promise<{ from: number; to: number; override: number | null }> {
   const override = await db.first<{ income_cycle_seconds: number | null }>(
     sql`SELECT income_cycle_seconds FROM nation_settings WHERE nation_id = ${nation.id}`,
   );
   const cycle = Math.max(60, override?.income_cycle_seconds ?? settings.economy.incomeCycleSeconds);
-  const completed = Math.max(0, Math.floor((nowSeconds() - nation.income_anchor_at) / cycle));
-  return { from: nation.income_anchor_at + completed * cycle, to: nation.income_anchor_at + (completed + 1) * cycle };
+  const completed = Math.max(0, Math.floor((at - nation.income_anchor_at) / cycle));
+  return { from: nation.income_anchor_at + completed * cycle, to: nation.income_anchor_at + (completed + 1) * cycle,
+    override: override?.income_cycle_seconds ?? null };
 }
 
 async function boughtInWindow(db: Db, nationId: number, templateId: number, window: { from: number; to: number }): Promise<number> {
@@ -166,6 +162,8 @@ export interface PurchaseInput {
   templateId: number;
   quantity: number;
   idempotencyKey: string;
+  /** Optional Telegram preview, checked and consumed atomically with the purchase. */
+  confirmation?: { token: string; unitPrice: number };
 }
 
 export interface PurchaseResult {
@@ -202,144 +200,158 @@ export async function purchase(
   actor: { userId: number; telegramId: number },
   botToken?: string,
 ): Promise<PurchaseResult> {
-  if (!settings.features.shopEnabled) throw ApiError.disabled('فروشگاه');
-  if (nation.status !== 'active') throw ApiError.forbidden('این کشور امکان خرید ندارد.');
-  if (!Number.isInteger(input.quantity) || input.quantity <= 0) throw ApiError.validation('تعداد نامعتبر است.');
-  if (input.quantity > 100000) throw ApiError.validation('حداکثر تعداد در هر خرید ۱۰۰,۰۰۰ عدد است.');
-
-  const tpl = await db.first<Record<string, unknown>>(
-    sql`SELECT t.id, t.code, t.name_fa, t.unit_fa, t.price, t.is_for_sale, t.is_active, t.purchase_limit_per_cycle,
-               t.maintenance_per_unit, t.min_tier AS min_tier, c.label_fa AS category_label, c.key AS category_key
-          FROM equipment_templates t JOIN equipment_categories c ON c.id = t.category_id
-         WHERE t.id = ${input.templateId}`,
-  );
-  if (!tpl) throw ApiError.notFound('تجهیزات یافت نشد.');
-  if (Number(tpl.is_active) !== 1) throw ApiError.forbidden('این تجهیزات غیرفعال است.');
-  if (Number(tpl.is_for_sale) !== 1) throw ApiError.forbidden('فروش این تجهیزات متوقف شده است.');
-  const tplMinTier = tpl.min_tier === null || tpl.min_tier === undefined ? null : String(tpl.min_tier);
-  if (tplMinTier) {
-    const myTier = await nationTier(db, nation.id);
-    if (!canBuyWithTier(myTier, tplMinTier)) throw ApiError.forbidden(tierLockReason(tplMinTier));
+  if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0 || input.quantity > 100000) {
+    throw ApiError.validation('تعداد باید بین ۱ تا ۱۰۰٬۰۰۰ باشد.');
   }
-  const unitPrice = tpl.price === null || tpl.price === undefined ? null : Number(tpl.price);
-  if (unitPrice === null) {
-    throw ApiError.validation(`قیمت «${tpl.name_fa}» هنوز توسط مدیر تعیین نشده است؛ خرید آن غیرفعال است.`);
-  }
-  if (!(unitPrice > 0)) throw ApiError.validation('قیمت این تجهیزات نامعتبر است (صفر یا منفی).');
-
-  const limit = tpl.purchase_limit_per_cycle === null || tpl.purchase_limit_per_cycle === undefined ? null : Number(tpl.purchase_limit_per_cycle);
-  if (limit) {
-    const window = await currentCycleWindow(db, nation, settings);
-    const already = await boughtInWindow(db, nation.id, input.templateId, window);
-    if (already + input.quantity > limit) {
-      throw ApiError.validation(`سقف خرید این تجهیزات در هر دوره ${limit} عدد است (تاکنون ${already} خرید شده).`);
-    }
-  }
-
-  const totalCost = unitPrice * input.quantity;
-  if (totalCost > nation.treasury) {
-    throw ApiError.insufficientFunds(
-      `موجودی خزانه کافی نیست. هزینه: ${totalCost.toLocaleString('en-US')}$ — موجودی: ${nation.treasury.toLocaleString('en-US')}$.`,
-      { required: totalCost, available: nation.treasury },
-    );
-  }
-
-  const key = purchaseIdempotencyKey(nation.id, input.idempotencyKey);
-  const txUuid = uuid();
+  if (!Number.isSafeInteger(input.templateId) || input.templateId <= 0 || !input.idempotencyKey) throw ApiError.validation('درخواست خرید نامعتبر است.');
   const now = nowSeconds();
-  const maintenancePerUnit = tpl.maintenance_per_unit === null || tpl.maintenance_per_unit === undefined ? 0 : Number(tpl.maintenance_per_unit);
+  const current = await db.first<NationRow & { owner_status: string | null; owner_telegram_id: number | null }>(sql`
+    SELECT n.*, u.status AS owner_status, u.telegram_user_id AS owner_telegram_id
+      FROM nations n LEFT JOIN users u ON u.id = n.owner_user_id WHERE n.id = ${nation.id}`);
+  if (!current) {
+    console.error('[shop.purchase] nation_not_found', { nationId: nation.id, userId: actor.userId });
+    throw ApiError.notFound('کشور پیدا نشد.');
+  }
+  if (Number(current.owner_user_id) !== actor.userId || Number(current.owner_telegram_id) !== actor.telegramId || current.owner_status !== 'active') {
+    console.error('[shop.purchase] owner_mismatch_or_inactive', { nationId: nation.id, userId: actor.userId, ownerStatus: current.owner_status });
+    throw ApiError.forbidden('مالک فعال این کشور با حساب شما مطابقت ندارد.');
+  }
+  if (!['active', 'at_war'].includes(current.status)) {
+    console.error('[shop.purchase] nation_inactive', { nationId: nation.id, status: current.status });
+    throw ApiError.forbidden(`وضعیت کشور اجازهٔ خرید نمی‌دهد: ${current.status}.`);
+  }
+  const key = purchaseIdempotencyKey(current.id, input.idempotencyKey);
+  // A retry is answered before checking the current price, funds or stock: the
+  // original payment has already happened, even if the shop has since changed.
+  const replay = async (): Promise<PurchaseResult | null> => {
+    const existing = await db.first<Record<string, unknown>>(sql`
+      SELECT t.id, t.uuid, t.amount, t.balance_before, t.balance_after, ti.template_id,
+        ti.name_snapshot, ti.quantity, ti.unit_price, ti.total_price
+      FROM transactions t JOIN transaction_items ti ON ti.transaction_id = t.id
+      WHERE t.idempotency_key = ${key} AND t.created_by_user_id = ${actor.userId} LIMIT 1`);
+    if (!existing) return null;
+    if (Number(existing.template_id) !== input.templateId || Number(existing.quantity) !== input.quantity) {
+      throw ApiError.conflict('شناسهٔ درخواست قبلاً برای خرید دیگری استفاده شده است.');
+    }
+    return {
+      duplicate: true, transactionId: Number(existing.id), transactionUuid: String(existing.uuid),
+      templateId: Number(existing.template_id), nameFa: String(existing.name_snapshot),
+      quantity: Number(existing.quantity), unitPrice: Number(existing.unit_price), totalCost: Number(existing.total_price),
+      treasuryBefore: Number(existing.balance_before), treasuryAfter: Number(existing.balance_after),
+      newQuantity: await quantityOf(db, current.id, input.templateId), maintenanceImpact: 0,
+    };
+  };
+  const previous = await replay();
+  if (previous) return previous;
+  if (!settings.features.shopEnabled) throw ApiError.disabled('فروشگاه');
 
+  const tpl = await db.first<Record<string, unknown>>(sql`
+    SELECT t.id,t.code,t.name_fa,t.price,t.is_for_sale,t.is_active,t.purchase_limit_per_cycle,t.maintenance_per_unit,
+      c.is_active AS category_active,c.key AS category_key
+    FROM equipment_templates t JOIN equipment_categories c ON c.id=t.category_id WHERE t.id=${input.templateId}`);
+  if (!tpl) throw ApiError.notFound('تجهیزات یافت نشد.');
+  if (Number(tpl.is_active) !== 1 || Number(tpl.category_active) !== 1) throw ApiError.forbidden('این تجهیزات یا دستهٔ آن غیرفعال است.');
+  if (Number(tpl.is_for_sale) !== 1) throw ApiError.forbidden('فروش این تجهیزات متوقف شده است.');
+  const unitPrice = tpl.price == null ? null : Number(tpl.price);
+  if (unitPrice === null) throw ApiError.validation(`قیمت «${tpl.name_fa}» هنوز توسط مدیر تعیین نشده است.`);
+  if (!Number.isSafeInteger(unitPrice) || unitPrice <= 0 || !Number.isSafeInteger(unitPrice * input.quantity)) throw ApiError.validation('قیمت یا مبلغ کل نامعتبر است.');
+  if (input.confirmation && (input.confirmation.unitPrice !== unitPrice || !/^[a-z0-9]{16}$/.test(input.confirmation.token))) {
+    throw ApiError.conflict('قیمت یا پیش‌نمایش تغییر کرده؛ دوباره سفارش را بررسی کنید.');
+  }
+  const totalCost = unitPrice * input.quantity;
+  if (totalCost > Number(current.treasury)) throw ApiError.insufficientFunds(`موجودی خزانه کافی نیست. هزینه: ${totalCost.toLocaleString('en-US')}$ — موجودی: ${Number(current.treasury).toLocaleString('en-US')}$.`);
+  // The purchase limit uses the persisted cycle setting. Guard both the
+  // nation override and global rules while checking it in the transaction.
+  const revision = await db.first<{version:number}>(sql`SELECT version FROM income_global_revision WHERE id=1`);
+  if (!revision) throw ApiError.conflict('نسخهٔ تنظیمات آماده نیست؛ مهاجرت پایگاه داده را بررسی کنید.');
+  const freshSettings = await loadSettings(db, { force: true });
+  const window = await currentCycleWindow(db, current, settings, now);
+  if (window.override === null && freshSettings.economy.incomeCycleSeconds !== settings.economy.incomeCycleSeconds)
+    throw ApiError.conflict('مدت چرخه تغییر کرده است؛ دوباره سفارش را بررسی کنید.');
+  const limit = tpl.purchase_limit_per_cycle == null ? null : Number(tpl.purchase_limit_per_cycle);
+  if (limit && (await boughtInWindow(db, current.id, input.templateId, window)) + input.quantity > limit) {
+    throw ApiError.validation(`سقف خرید این تجهیزات در هر دوره ${limit} عدد است.`);
+  }
+  const txUuid = uuid();
+  const token = input.confirmation?.token ?? '';
+  const needsConfirmation = input.confirmation ? 1 : 0;
+  const statements = [
+    sql`INSERT INTO transactions (uuid,nation_id,type,amount,balance_before,balance_after,currency,idempotency_key,
+      reference_type,reference_id,reason,created_by_user_id,meta,created_at)
+      SELECT ${txUuid},n.id,'purchase',${-totalCost},n.treasury,n.treasury-${totalCost},'coin',${key},
+        'equipment_template',${input.templateId},'خرید تجهیزات',${actor.userId},
+        ${JSON.stringify({ templateId: input.templateId, quantity: input.quantity, unitPrice })},${now}
+      FROM nations n JOIN users u ON u.id=n.owner_user_id
+      JOIN equipment_templates t ON t.id=${input.templateId} JOIN equipment_categories c ON c.id=t.category_id
+      WHERE n.id=${current.id} AND n.owner_user_id=${actor.userId} AND u.telegram_user_id=${actor.telegramId} AND u.status='active'
+        AND n.status IN ('active','at_war') AND n.treasury>=${totalCost} AND n.income_anchor_at=${current.income_anchor_at}
+        AND (SELECT income_cycle_seconds FROM nation_settings WHERE nation_id=n.id) IS ${window.override}
+        AND (SELECT version FROM income_global_revision WHERE id=1)=${Number(revision.version)} AND unixepoch()<${window.to}
+        AND COALESCE((SELECT CASE WHEN json_valid(value) THEN json_extract(value,'$.shopEnabled') ELSE NULL END
+          FROM game_settings WHERE key=${GAME_SETTING_KEYS.features}),1)<>0
+        AND t.is_active=1 AND t.is_for_sale=1 AND c.is_active=1 AND t.price=${unitPrice}
+        AND (t.purchase_limit_per_cycle IS NULL OR t.purchase_limit_per_cycle <= 0 OR
+          (SELECT COALESCE(SUM(ti.quantity),0) FROM transaction_items ti JOIN transactions tx ON tx.id=ti.transaction_id
+           WHERE tx.nation_id=n.id AND tx.type='purchase' AND ti.template_id=t.id
+             AND tx.created_at>=${window.from} AND tx.created_at<${window.to}) + ${input.quantity} <= t.purchase_limit_per_cycle)
+        AND (${needsConfirmation}=0 OR EXISTS (SELECT 1 FROM bot_flow_states f WHERE f.user_id=${actor.userId} AND f.nation_id=n.id
+          AND f.state='shop:confirm' AND (f.expires_at IS NULL OR f.expires_at>MAX(${now},unixepoch())) AND json_valid(f.data)
+          AND json_extract(f.data,'$.token')=${token} AND json_extract(f.data,'$.templateId')=t.id
+          AND json_extract(f.data,'$.quantity')=${input.quantity} AND json_extract(f.data,'$.unitPrice')=t.price))
+      RETURNING id,balance_before,balance_after`,
+    sql`INSERT INTO transaction_items(transaction_id,template_id,name_snapshot,category_snapshot,quantity,unit_price,total_price,created_at)
+      SELECT id,${input.templateId},${String(tpl.name_fa)},${String(tpl.category_key)},${input.quantity},${unitPrice},${totalCost},${now}
+      FROM transactions WHERE uuid=${txUuid}`,
+    sql`INSERT INTO nation_inventory(nation_id,template_id,quantity,created_at,updated_at)
+      SELECT nation_id,${input.templateId},${input.quantity},${now},${now} FROM transactions WHERE uuid=${txUuid}
+      ON CONFLICT(nation_id,template_id) DO UPDATE SET quantity=nation_inventory.quantity+excluded.quantity,updated_at=excluded.updated_at`,
+    sql`UPDATE nations SET treasury=(SELECT balance_after FROM transactions WHERE uuid=${txUuid}),updated_at=${now}
+      WHERE id=${current.id} AND EXISTS (SELECT 1 FROM transactions WHERE uuid=${txUuid})`,
+    sql`UPDATE nation_economy SET total_spent=total_spent+${totalCost},updated_at=${now}
+      WHERE nation_id=${current.id} AND EXISTS (SELECT 1 FROM transactions WHERE uuid=${txUuid})`,
+    sql`INSERT INTO audit_logs(actor_user_id,actor_telegram_id,action,target_type,target_id,after_json,reason,created_at)
+      SELECT ${actor.userId},${actor.telegramId},'shop.purchase','nation',nation_id,
+        ${JSON.stringify({templateId:input.templateId, code:tpl.code, quantity:input.quantity, unitPrice, totalCost})},'marketplace',${now}
+      FROM transactions WHERE uuid=${txUuid}`,
+    sql`DELETE FROM bot_flow_states WHERE ${needsConfirmation}=1 AND user_id=${actor.userId} AND nation_id=${current.id}
+      AND state='shop:confirm' AND json_valid(data) AND json_extract(data,'$.token')=${token}
+      AND EXISTS (SELECT 1 FROM transactions WHERE uuid=${txUuid})`,
+  ];
+  let first: { id: number; balance_before: number; balance_after: number } | undefined;
   try {
-    await db.batch([
-      sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
-                                     idempotency_key, reference_type, reference_id, reason, created_by_user_id, meta, created_at)
-           VALUES (${txUuid}, ${nation.id}, 'purchase', ${-totalCost}, ${nation.treasury}, ${nation.treasury - totalCost}, 'coin',
-                   ${key}, 'equipment_template', ${input.templateId}, 'خرید تجهیزات', ${actor.userId},
-                   ${JSON.stringify({ templateId: input.templateId, quantity: input.quantity, unitPrice })}, ${now})`,
-      sql`INSERT INTO transaction_items (transaction_id, template_id, name_snapshot, category_snapshot, quantity, unit_price, total_price, created_at)
-           VALUES (
-             (SELECT id FROM transactions WHERE idempotency_key = ${key}),
-             ${input.templateId}, ${String(tpl.name_fa)}, ${String(tpl.category_key)}, ${input.quantity}, ${unitPrice}, ${totalCost}, ${now})`,
-      sql`INSERT INTO nation_inventory (nation_id, template_id, quantity, created_at, updated_at)
-           VALUES (${nation.id}, ${input.templateId}, ${input.quantity}, ${now}, ${now})
-           ON CONFLICT (nation_id, template_id) DO UPDATE SET quantity = quantity + ${input.quantity}, updated_at = ${now}`,
-      sql`UPDATE nations SET treasury = treasury - ${totalCost}, updated_at = ${now} WHERE id = ${nation.id}`,
-      sql`UPDATE nation_economy SET total_spent = total_spent + ${totalCost}, updated_at = ${now} WHERE nation_id = ${nation.id}`,
-    ]);
+    const result = await db.batch(statements);
+    first = result[0]?.results?.[0] as typeof first;
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (isDuplicateKeyError(message, 'idempotency_key') || isDuplicateKeyError(message, 'sqlite_autoindex')) {
-      const existing = await db.first<Record<string, unknown>>(
-        sql`SELECT t.id, t.uuid, t.amount, t.balance_after, ti.quantity, ti.unit_price, ti.total_price
-               FROM transactions t JOIN transaction_items ti ON ti.transaction_id = t.id
-              WHERE t.idempotency_key = ${key} LIMIT 1`,
-      );
-      if (existing) {
-        return {
-          duplicate: true,
-          transactionId: Number(existing.id),
-          transactionUuid: String(existing.uuid),
-          templateId: input.templateId,
-          nameFa: String(tpl.name_fa),
-          quantity: Number(existing.quantity),
-          unitPrice: Number(existing.unit_price ?? unitPrice),
-          totalCost: Math.abs(Number(existing.amount)),
-          treasuryBefore: Number(existing.balance_after) + Math.abs(Number(existing.amount)),
-          treasuryAfter: Number(existing.balance_after),
-          newQuantity: await quantityOf(db, nation.id, input.templateId),
-          maintenanceImpact: 0,
-        };
-      }
-      throw ApiError.conflict('درخواست تکراری رد شد؛ نتیجه خرید قبلی در دسترس نیست.');
-    }
-    if (message.toLowerCase().includes('check constraint')) {
-      throw ApiError.insufficientFunds('موجودی خزانه برای این خرید کافی نیست (ممنوعیت موجودی منفی).');
-    }
+    // Only the exact idempotency key can make this a replay. Other constraint
+    // failures must remain visible in technical logs, not be labelled 'funds'.
+    const already = await replay();
+    if (already) return already;
+    console.error('[shop.purchase] transaction_failed', { nationId: current.id, templateId: input.templateId, error: err instanceof Error ? err.message : String(err) });
     throw err;
   }
-
-  const after = await db.first<{ treasury: number; tx_id: number | null }>(
-    sql`SELECT n.treasury AS treasury,
-               (SELECT t.id FROM transactions t WHERE t.idempotency_key = ${key}) AS tx_id
-          FROM nations n WHERE n.id = ${nation.id}`,
-  );
-  const treasuryAfter = Number(after?.treasury ?? nation.treasury - totalCost);
-  await refreshNationStats(db, { ...nation, treasury: treasuryAfter }, settings);
-  await audit(db, {
-    actor: { userId: actor.userId, telegramId: actor.telegramId },
-    action: 'shop.purchase',
-    targetType: 'nation',
-    targetId: nation.id,
-    after: { templateId: input.templateId, code: tpl.code, quantity: input.quantity, unitPrice, totalCost },
-    reason: 'marketplace',
-  });
-  await notify(db, {
-    nationId: nation.id,
-    kind: 'purchase',
-    title: '✅ خرید انجام شد',
-    body: `${input.quantity.toLocaleString('en-US')} × ${tpl.name_fa} برای ${nation.name} خریداری شد (${totalCost.toLocaleString('en-US')}$).`,
-    telegram: botToken ? { botToken, chatId: actor.telegramId, text: `✅ خرید موفق\n${input.quantity} عدد ${tpl.name_fa}\nهزینه: ${totalCost.toLocaleString('en-US')}$` } : null,
-  });
-
-  return {
-    duplicate: false,
-    transactionId: Number(after?.tx_id ?? 0),
-    transactionUuid: txUuid,
-    templateId: input.templateId,
-    nameFa: String(tpl.name_fa),
-    quantity: input.quantity,
-    unitPrice,
-    totalCost,
-    treasuryBefore: nation.treasury,
-    treasuryAfter,
-    newQuantity: await quantityOf(db, nation.id, input.templateId),
-    maintenanceImpact: maintenancePerUnit * input.quantity,
-  };
-}
-
-function isDuplicateKeyError(message: string, indexName: string): boolean {
-  const m = message.toLowerCase();
-  return (m.includes('unique') || m.includes('constraint failed')) && (m.includes(indexName) || m.includes('transactions'));
+  if (!first) {
+    // Another request may have committed the same token while this batch waited.
+    const already = await replay();
+    if (already) return already;
+    const state = await db.first<{ treasury:number; status:string; owner_user_id:number }>(sql`SELECT treasury,status,owner_user_id FROM nations WHERE id=${current.id}`);
+    console.error('[shop.purchase] guarded_purchase_rejected', { nationId:current.id, templateId:input.templateId, status:state?.status ?? 'missing' });
+    if (state && Number(state.treasury) < totalCost) throw ApiError.insufficientFunds('موجودی خزانه برای این خرید کافی نیست.');
+    throw ApiError.conflict('مالک، وضعیت، قیمت، سقف خرید یا پیش‌نمایش تغییر کرده است؛ دوباره سفارش را بررسی کنید.');
+  }
+  const treasuryAfter = Number(first.balance_after);
+  // These follow-up effects must not make a successfully committed purchase
+  // appear to have failed or cause a second debit on retry.
+  try { await refreshNationStats(db, { ...current, treasury: treasuryAfter }, settings); }
+  catch (err) { console.error('[shop.purchase] stats_refresh_failed', err instanceof Error ? err.message : String(err)); }
+  try {
+    await notify(db, { nationId: current.id, kind:'purchase', title:'✅ خرید انجام شد',
+      body:`${input.quantity.toLocaleString('en-US')} × ${tpl.name_fa} برای ${current.name} خریداری شد (${totalCost.toLocaleString('en-US')}$).`,
+      telegram:botToken ? {botToken,chatId:actor.telegramId,text:`✅ خرید موفق\n${input.quantity} عدد ${tpl.name_fa}\nهزینه: ${totalCost.toLocaleString('en-US')}$`} : null });
+  } catch (err) { console.error('[shop.purchase] notification_failed', err instanceof Error ? err.message : String(err)); }
+  return { duplicate:false, transactionId:Number(first.id), transactionUuid:txUuid, templateId:input.templateId,
+    nameFa:String(tpl.name_fa), quantity:input.quantity, unitPrice, totalCost, treasuryBefore:Number(first.balance_before),
+    treasuryAfter, newQuantity:await quantityOf(db,current.id,input.templateId),
+    maintenanceImpact:Number(tpl.maintenance_per_unit ?? 0)*input.quantity };
 }
 
 async function quantityOf(db: Db, nationId: number, templateId: number): Promise<number> {

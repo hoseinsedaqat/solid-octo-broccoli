@@ -6,7 +6,7 @@ import { all, botCallback, botText, lastInlineCallback, createWorld, first, onbo
  *  - بودجهٔ اولیهٔ خزانه بر اساس tier: VIP ۲۰M · متوسط ۱۵M · معمولی ۱۴M · گروهک ۱۴M
  *  - درآمد پایه روزانه: VIP ۵۰۰k · متوسط ۳۵۰k · معمولی ۲۵۰k · گروهک ۲۵۰k
  *  - ۲۵ ساختمان اقتصادی (۱۰ معدن + ۱۵ کارخانه) با قیمت/درآمد دقیق مشخصات (معدن‌ها ۷–۹M، کارخانه‌ها ۸–۱۰M، همه ۸–۱۳M درآمد)
- *  - دسترسی تجهیزات بر اساس tier (گروهک < معمولی < متوسط < VIP) در یک فروشگاه مشترک
+ *  - خرید تجهیزات برای همهٔ سطوح آزاد است؛ موجودی و سقف کالای واقعی همچنان بررسی می‌شوند
  *  - «🎛️ کنترل وضعیت جنگ‌ها»: سه کلید مستقل groundAttackEnabled/airAttackEnabled/navalAttackEnabled
  *  - رتبه‌بندی جهان با قدرت نظامی (رتبه ۱ بالاترین قدرت) + به‌روزرسانی خودکار پس از هر تغییر امتیاز
  */
@@ -184,7 +184,10 @@ describe('۲۵ ساختمان اقتصادی طبق مشخصات (۱۰ معدن 
   });
 });
 
-describe('دسترسی تجهیزات بر اساس سطح کشور (یک فروشگاه مشترک)', () => {
+describe('دسترسی بدون محدودیت سطح کشور در یک فروشگاه مشترک', () => {
+  beforeAll(async () => {
+    await run(world.db, `UPDATE nations SET treasury=100000000 WHERE id IN (?,?,?,?)`, nationReg, nationMed, nationVip, nationGrp);
+  });
   const buyAs = async (token: string, code: string, key: string) => {
     const tpl = await first<{ id: number; min_tier: string | null }>(world.db, `SELECT id, min_tier FROM equipment_templates WHERE code = ?`, code);
     expect(tpl, code).toBeTruthy();
@@ -197,36 +200,33 @@ describe('دسترسی تجهیزات بر اساس سطح کشور (یک فرو
     expect(res.status, JSON.stringify(res.json)).toBe(200);
   });
 
-  it('معمولی: خرید تانک نسل جدید (Leopard 2A7، مخصوص VIP) رد می‌شود', async () => {
+  it('معمولی: خرید تانک نسل جدید Leopard 2A7 هم مجاز است', async () => {
     const { res } = await buyAs(regToken, 'leopard_2a7', 'reg-2a7-0001');
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(String(res.json?.error?.message ?? '')).toContain('VIP');
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
   });
 
-  it('معمولی: خرید سوخو-۵۷ (VIP) و هواپیماسازی فانتوم/اف-۲۲ رد می‌شود اما Yak-130 مجاز است', async () => {
+  it('معمولی: خرید سوخو-۵۷ و Yak-130 مجاز است', async () => {
     const su57 = await buyAs(regToken, 'su57', 'reg-su57-0001');
-    expect(su57.res.status).toBeGreaterThanOrEqual(400);
+    expect(su57.res.status, JSON.stringify(su57.res.json)).toBe(200);
     const yak = await buyAs(regToken, 'yak130', 'reg-yak-0001');
     expect(yak.res.status, JSON.stringify(yak.res.json)).toBe(200);
   });
 
-  it('معمولی: فهرست فروشگاه کالاهای قفل‌شده را با دلیل نشان می‌دهد', async () => {
+  it('معمولی: فهرست فروشگاه کالای قبلاً VIP را باز نشان می‌دهد', async () => {
     const res = await world.api('GET', '/api/shop/category/fighters', { token: regToken });
     expect(res.status).toBe(200);
     const locked = res.json.items.find((i: any) => i.code === 'su57');
-    expect(locked.purchasable).toBe(false);
-    expect(locked.minTier).toBe('vip');
-    expect(String(locked.disabledReason)).toContain('VIP');
+    expect(locked.purchasable).toBe(true);
+    expect(locked.disabledReason).toBeFalsy();
     const open = res.json.items.find((i: any) => i.code === 'yak130');
     expect(open.purchasable).toBe(true);
   });
 
-  it('متوسط: Type 99A (تانک قوی معمولی→متوسط) مجاز است اما Leopard 2A7 (VIP) نه', async () => {
+  it('متوسط: Type 99A و Leopard 2A7 هر دو مجازند', async () => {
     const type99a = await buyAs(medToken, 'type99a', 'med-t99-0001');
     expect(type99a.res.status, JSON.stringify(type99a.res.json)).toBe(200);
     const vipTank = await buyAs(medToken, 'leopard_2a7', 'med-2a7-0001');
-    expect(vipTank.res.status).toBeGreaterThanOrEqual(400);
-    expect(String(vipTank.res.json?.error?.message ?? '')).toContain('VIP');
+    expect(vipTank.res.status, JSON.stringify(vipTank.res.json)).toBe(200);
   });
 
   it('VIP: می‌تواند کالاهای انحصاری (Leopard 2A7 و F-22) بخرد', async () => {
@@ -234,14 +234,14 @@ describe('دسترسی تجهیزات بر اساس سطح کشور (یک فرو
     expect(vipTank.res.status, JSON.stringify(vipTank.res.json)).toBe(200);
   });
 
-  it('متوسط: موشک DF-41 (دوربرد VIP) رد می‌شود اما Brahmos (میان‌برد متوسط) مجاز است', async () => {
+  it('متوسط: موشک DF-41 و Brahmos هر دو مجازند', async () => {
     const df41 = await buyAs(medToken, 'df41', 'med-df41-0001');
-    expect(df41.res.status).toBeGreaterThanOrEqual(400);
+    expect(df41.res.status, JSON.stringify(df41.res.json)).toBe(200);
     const brahmos = await buyAs(medToken, 'brahmos', 'med-brahmos-0001');
     expect(brahmos.res.status, JSON.stringify(brahmos.res.json)).toBe(200);
   });
 
-  it('گروهک: موشک نصر۱ (کوتاه‌برد) در فهرست قابل‌خرید است اما T-90MS رد می‌شود', async () => {
+  it('گروهک: موشک نصر۱ و تانک T-90MS هم قابل‌خرید هستند', async () => {
     // خزانهٔ گروهک بعد از خریدهای قانونی ته کشیده شده است — برای بازار آن را تقویت می‌کنیم (شبیه واریز واقعی)
     await run(world.db, `UPDATE nations SET treasury = treasury + 10000000 WHERE id = ?`, nationGrp);
     const list = await world.api('GET', '/api/shop/category/missiles', { token: grpToken });
@@ -249,8 +249,7 @@ describe('دسترسی تجهیزات بر اساس سطح کشور (یک فرو
     const nasr = list.json.items.find((i: any) => i.code === 'nasr1');
     expect(nasr.purchasable).toBe(true);
     const tank = await buyAs(grpToken, 't90ms', 'grp-t90-0001');
-    expect(tank.res.status).toBeGreaterThanOrEqual(400);
-    expect(String(tank.res.json?.error?.message ?? '')).not.toContain('موجودی');
+    expect(tank.res.status, JSON.stringify(tank.res.json)).toBe(200);
   });
 });
 

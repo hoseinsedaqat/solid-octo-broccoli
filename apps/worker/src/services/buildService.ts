@@ -84,7 +84,7 @@ async function announceProjectCompletion(
     const def = lookupDef(project.building_key);
     let effectLine = '';
     if (def && isEconomicDef(def)) {
-      effectLine = `درآمد روزانه: <b>+${def.dailyIncome.toLocaleString('en-US')}$</b> (از این پس به درآمد ملی افزوده می‌شود)`;
+      effectLine = `درآمد روزانهٔ سطح ${project.level}: <b>+${(def.dailyIncome * project.level).toLocaleString('en-US')}$</b> (از این پس به درآمد ملی افزوده می‌شود)`;
     } else if (def && def.grant.kind === 'fortification') {
       effectLine = `اثر پروژه: <b>+${def.grant.quantity}</b> سطح استحکامات`;
     } else if (def && def.grant.kind === 'units') {
@@ -158,6 +158,11 @@ export async function sweepBuildProjects(db: Db, nationId: number, now = nowSeco
         WHERE p.id = ${project.id} AND EXISTS (SELECT 1 FROM construction_notices WHERE event_id = ${eventId} AND attempt_key = ${attempt})
         ON CONFLICT (nation_id, building_key) DO UPDATE SET level = excluded.level`,
     ];
+    // Sweeps can run late. Record the scheduled completion time as well as the
+    // trigger's processing time, so overdue income never sees future upgrades.
+    statements.push(sql`INSERT INTO nation_building_level_history(nation_id,building_key,level,effective_at)
+      SELECT p.nation_id,p.building_key,p.level,p.completes_at FROM nation_build_projects p
+      WHERE p.id=${project.id} AND EXISTS (SELECT 1 FROM construction_notices WHERE event_id=${eventId} AND attempt_key=${attempt})`);
     if (!isEconomicDef(building) && building.grant.kind === 'units') {
       statements.push(sql`INSERT INTO nation_inventory (nation_id, template_id, quantity, created_at, updated_at)
         SELECT ${nationId}, ${grantTemplateId}, ${building.grant.quantity}, ${now}, ${now}
@@ -218,27 +223,20 @@ export async function buildState(db: Db, nation: NationRow, now = nowSeconds(), 
   const economicViews: BuildingView[] = ECONOMIC_PROJECTS.map((p) => {
     const row = built.get(p.key);
     const proj = projectByKey.get(p.key);
+    const level = row?.level ?? 0;
     const isBuilt = Boolean(row);
+    const atMax = isBuilt && level >= BUILDING_MAX_LEVEL;
+    const nextAction: BuildingView['nextAction'] = !isBuilt ? 'build' : atMax ? 'max' : 'upgrade';
+    const nextCost = !isBuilt ? p.cost : atMax ? 0 : upgradeCost(p.cost, level);
     return {
-      key: p.key,
-      emoji: p.emoji,
-      nameFa: p.nameFa,
-      descFa: p.descFa,
-      cost: p.cost,
-      built: isBuilt,
-      builtAt: row ? toIso(row.builtAt) : null,
-      level: isBuilt ? 1 : 0,
-      nextAction: 'max' as const, // وقتی ساخته شد، دیگر ارتقا ندارد
-      nextCost: 0,
-      nextDurationSeconds: p.durationSeconds,
-      upgradeCost: 0,
-      grant: { kind: 'income', quantity: p.dailyIncome },
-      capacityNow: null,
-      capacityAfter: null,
-      activeProjectId: proj?.id ?? null,
-      dailyIncome: p.dailyIncome,
+      key:p.key, emoji:p.emoji, nameFa:p.nameFa, descFa:p.descFa, cost:p.cost,
+      built:isBuilt, builtAt:row ? toIso(row.builtAt) : null, level, nextAction,
+      nextCost, nextDurationSeconds:p.durationSeconds, upgradeCost:isBuilt && !atMax ? nextCost : 0,
+      grant:{ kind:'income', quantity:p.dailyIncome * Math.max(1,level) },
+      capacityNow:null, capacityAfter:null, activeProjectId:proj?.id ?? null,
+      dailyIncome:p.dailyIncome * Math.max(1,level),
     };
-  }).map((v) => (v.built ? v : { ...v, nextAction: 'build' as const, nextCost: v.cost }));
+  });
 
   const buildings: BuildingView[] = BUILDINGS.map((b) => {
     const row = built.get(b.key);
@@ -339,11 +337,10 @@ export async function construct(
   now = nowSeconds(),
   speed = 1,
   env?: Partial<Env>,
+  confirmation?: { userId:number; token:string; expectedLevel:number; expectedCost:number },
 ): Promise<ConstructResult> {
   const building = lookupDef(key);
   if (!building) throw ApiError.validation('سازهٔ انتخاب‌شده معتبر نیست.');
-  const isEconomic = isEconomicDef(building);
-
   await sweepBuildProjects(db, nation.id, now, env);
 
   const existing = await db.first<{ level: number }>(
@@ -352,9 +349,6 @@ export async function construct(
   const active = await db.all<{ id: string }>(
     sql`SELECT id FROM nation_build_projects WHERE nation_id = ${nation.id}`,
   );
-  if (isEconomic && existing) {
-    throw ApiError.conflict('این پروژهٔ ملی قبلاً تکمیل شده است.');
-  }
   const kind: 'build' | 'upgrade' = existing ? 'upgrade' : 'build';
   const currentLevel = Number(existing?.level ?? 0);
   if (kind === 'upgrade' && currentLevel >= BUILDING_MAX_LEVEL) {
@@ -372,6 +366,10 @@ export async function construct(
 
   const targetLevel = kind === 'build' ? 1 : currentLevel + 1;
   const cost = kind === 'build' ? building.cost : upgradeCost(building.cost, currentLevel);
+  if (confirmation && (!/^[a-z0-9]{16}$/.test(confirmation.token) || confirmation.userId !== nation.owner_user_id
+      || confirmation.expectedLevel !== currentLevel || confirmation.expectedCost !== cost)) {
+    throw ApiError.conflict('سطح یا پیش‌نمایش تغییر کرده است؛ دوباره بررسی کنید.');
+  }
   const durationSeconds = Math.max(0, Math.round(building.durationSeconds * speed));
   const projectId = uuid();
   const completesAt = now + durationSeconds;
@@ -388,6 +386,10 @@ export async function construct(
         AND (SELECT COUNT(*) FROM nation_build_projects p WHERE p.nation_id = n.id) < ${MAX_CONCURRENT_PROJECTS}
         AND NOT EXISTS (SELECT 1 FROM nation_build_projects p WHERE p.nation_id = n.id AND p.building_key = ${building.key})
         AND COALESCE((SELECT COALESCE(b.level,1) FROM nation_buildings b WHERE b.nation_id = n.id AND b.building_key = ${building.key}), 0) = ${currentLevel}
+        AND (${confirmation ? 1 : 0}=0 OR EXISTS(SELECT 1 FROM bot_flow_states f WHERE f.user_id=${confirmation?.userId ?? 0}
+          AND f.nation_id=n.id AND f.state='build:confirm' AND (f.expires_at IS NULL OR f.expires_at>${now}) AND json_valid(f.data)
+          AND json_extract(f.data,'$.token')=${confirmation?.token ?? ''} AND json_extract(f.data,'$.key')=${building.key}
+          AND json_extract(f.data,'$.level')=${currentLevel} AND json_extract(f.data,'$.cost')=${cost}))
       RETURNING id`,
     sql`INSERT INTO transactions (uuid, nation_id, type, amount, balance_before, balance_after, currency,
                                   idempotency_key, reference_type, reference_id, reason, meta, created_at)
@@ -401,6 +403,9 @@ export async function construct(
     sql`UPDATE nation_economy SET total_spent = total_spent + ${cost}, updated_at = ${now}
       WHERE nation_id = ${nation.id} AND EXISTS (SELECT 1 FROM nation_build_projects WHERE id = ${projectId})`,
   ];
+  if (confirmation) statements.push(sql`DELETE FROM bot_flow_states WHERE user_id=${confirmation.userId} AND nation_id=${nation.id}
+    AND state='build:confirm' AND json_valid(data) AND json_extract(data,'$.token')=${confirmation.token}
+    AND EXISTS(SELECT 1 FROM nation_build_projects WHERE id=${projectId})`);
   if (durationSeconds > 0) {
     const title = kind === 'build' ? '🏗️ پروژه ساخت آغاز شد' : '⏫ ارتقای سازه آغاز شد';
     const body = `${building.emoji} ${building.nameFa} — آماده‌سازی ${humanDuration(durationSeconds)} دیگر. هزینه ${cost.toLocaleString('en-US')}$ از خزانه کسر شد.`;

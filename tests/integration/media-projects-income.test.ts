@@ -31,8 +31,8 @@ describe('بازی و فیلم و درآمد خودکار', () => {
     expect([...BUILDINGS, ...ECONOMIC_PROJECTS].every((b) => b.durationSeconds === 1800)).toBe(true);
     expect(MEDIA_PROJECTS).toHaveLength(18);
     const expected: Record<string, [number, number, boolean]> = {
-      studio: [2e9, 3e8, false], dream_league_2026: [4e9, 6e8, true], delta_force: [5e9, 8e8, true], free_fire: [6e9, 9e8, true], cod_mobile: [10e9, 3e9, true], pubg_mobile: [10e9, 3e9, true],
-      godal: [1e9, 2e8, true], ramo: [1.2e9, 3e8, true], silver_horizon: [2e9, 4e8, false], silent_storm: [3e9, 6e8, true], neon_rift: [4e9, 8e8, true], midnight_echo: [5e9, 1e9, false], nova_quest: [6e9, 1.2e9, false], frozen_echo: [7e9, 1.5e9, false], lunar_veil: [10e9, 2.5e9, false], ghost_river: [15e9, 3.7e9, true], crimson_twilight: [20e9, 6e9, false], sino: [30e9, 10e9, false],
+      studio: [1000000, 120000, false], dream_league_2026: [2000000, 220000, true], delta_force: [2500000, 300000, true], free_fire: [3000000, 380000, true], cod_mobile: [5000000, 650000, true], pubg_mobile: [5500000, 750000, true],
+      godal: [1500000, 180000, true], ramo: [2000000, 250000, true], silver_horizon: [2500000, 300000, false], silent_storm: [3000000, 380000, true], neon_rift: [3500000, 450000, true], midnight_echo: [4500000, 550000, false], nova_quest: [5500000, 650000, false], frozen_echo: [6500000, 800000, false], lunar_veil: [8000000, 1000000, false], ghost_river: [9000000, 1200000, true], crimson_twilight: [11000000, 1500000, false], sino: [14000000, 1900000, false],
     };
     for (const p of MEDIA_PROJECTS) expect([p.cost, p.dailyIncome, p.unique], p.key).toEqual(expected[p.key]);
     await botCallback(world, PLAYER, 'build:home');
@@ -53,7 +53,7 @@ describe('بازی و فیلم و درآمد خودکار', () => {
     expect(all).toHaveLength(1);
     expect(all[0].status).toBe('building');
     expect(Number(all[0].completes_at) - Number(all[0].started_at)).toBe(1800);
-    expect(await balance()).toBe(before - 4e9);
+    expect(await balance()).toBe(before - 2000000);
     expect(Number((await first<any>(world.db, `SELECT COUNT(*) AS c FROM transactions WHERE nation_id = ? AND reference_type = 'media_project'`, nation))!.c)).toBe(1);
     await botCallback(world, PLAYER, 'media:ask:dream_league_2026');
     expect(await rows()).toHaveLength(1);
@@ -92,6 +92,13 @@ describe('بازی و فیلم و درآمد خودکار', () => {
   });
 
   it('درآمد خودکار و دریافت دستی دوره‌های معوق را فقط یک‌بار می‌پردازند، بدون درآمد پیش از تکمیل پروژه', async () => {
+    // The second cycle must end after the starter assets existed. Timestamp
+    // the synthetic history explicitly rather than racing within one second.
+    const historicalAt = Math.floor(Date.now() / 1000) - 100;
+    await run(world.db, 'UPDATE industry_income_policy SET activated_at=? WHERE id=1', historicalAt);
+    await run(world.db, 'UPDATE industry_income_template_history SET effective_at=?', historicalAt);
+    for (const table of ['industry_income_inventory_history','industry_income_level_history','industry_income_starter_history'])
+      await run(world.db, `UPDATE ${table} SET effective_at=? WHERE nation_id=?`, historicalAt, nation);
     await run(world.db, `UPDATE nations SET income_anchor_at = strftime('%s','now') - 172800, last_income_cycle = -1 WHERE id = ?`, nation);
     const before = await balance();
     const [cron] = await Promise.all([
@@ -101,11 +108,11 @@ describe('بازی و فیلم و درآمد خودکار', () => {
     expect(cron.jobs[0].ok).toBe(true);
     const cycles = await all<any>(world.db, `SELECT * FROM revenue_cycles WHERE nation_id = ? ORDER BY cycle_index`, nation);
     expect(cycles).toHaveLength(2);
-    expect(cycles.map((c) => Number(c.net_amount))).toEqual([250000, 600250000]);
-    expect(await balance()).toBe(before + 600500000);
+    expect(cycles.map((c) => Number(c.net_amount))).toEqual([250000, 90220000]);
+    expect(await balance()).toBe(before + 90470000);
     expect(Number((await first<any>(world.db, `SELECT COUNT(*) AS c FROM transactions WHERE nation_id = ? AND reference_type = 'revenue_cycle'`, nation))!.c)).toBe(2);
     await runCron(world, adminToken, ['income']);
-    expect(await balance()).toBe(before + 600500000);
+    expect(await balance()).toBe(before + 90470000);
   });
 
   it('خطای ثبت دفتر، پرداخت و پیشرفت چرخه را بازمی‌گرداند', async () => {
@@ -120,6 +127,6 @@ describe('بازی و فیلم و درآمد خودکار', () => {
     await run(world.db, `DROP TRIGGER test_income_fail`);
     const retry = await runCron(world, adminToken, ['income']);
     expect(retry.jobs[0].ok).toBe(true);
-    expect(await balance()).toBe(before + 600250000);
+    expect(await balance()).toBe(before + 90220000);
   });
 });
